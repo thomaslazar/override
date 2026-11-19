@@ -46,6 +46,7 @@ function build() {
   N.gate = ctx.createConvolver(); N.gate.buffer = impulse(.24, 0); N.gate.connect(gain(.3)).connect(N.master);   // the gated snare room
   // guitar: two takes, each its own amp (tight high-pass and mid push, heavy smooth drive) and cabinet, panned apart
   N.gtr = gain(.07); N.gtr.connect(N.tone); N.drive = [];
+  N.gtr.connect(gain(.55)).connect(N.verb); N.gtr.connect(gain(.3)).connect(N.delay);   // the room and the echo an amp gets on stage
   N.amps = [-.65, .65].map(p => {
     const pre = gain(1), pan = ctx.createStereoPanner(); pan.pan.value = p; N.drive.push(pre);
     pre.connect(filt('highpass', 110)).connect(filt('peaking', 720, .8, 6)).connect(shaper(10, .12, '4x'))
@@ -151,18 +152,18 @@ function pad(t, chord, len) {
   }
 }
 function guitar(t, root, kind, len) {   // 'chug': the root, palm-muted; 'chord': root, fifth and octave, ringing
-  const g = gtrNote(root), chord = kind === 'chord', dur = chord ? Math.min(len, 1.4) : Math.min(len, .16);
+  const g = gtrNote(root), chord = kind === 'chord', dur = chord ? Math.min(len, 1.4) : Math.min(len, .24);
   const notes = (chord ? [g, g + 7, g + 12] : [g]).map(m => gtrBuf.get(m)).filter(Boolean);   // a note not rendered yet is skipped
   if (!notes.length) return;
   N.amps.forEach((amp, i) => {
-    const t0 = t + i * .006, lp = filt('lowpass', chord ? 4000 : 850), e = ctx.createGain(), p = e.gain;   // the second take a hair late
+    const t0 = t + i * .006, lp = filt('lowpass', chord ? 4000 : 1100), e = ctx.createGain(), p = e.gain;   // the second take a hair late
     p.setValueAtTime(chord ? .45 : .9, t0);
-    if (chord) { p.setValueAtTime(.45, t0 + dur - .03); p.linearRampToValueAtTime(0, t0 + dur); }
-    else { p.exponentialRampToValueAtTime(.02, t0 + dur); p.linearRampToValueAtTime(0, t0 + dur + .02); }
+    if (chord) { p.linearRampToValueAtTime(.32, t0 + dur); p.setTargetAtTime(0, t0 + dur, .06); }   // rings, then lets go softly
+    else { p.exponentialRampToValueAtTime(.12, t0 + dur); p.setTargetAtTime(0, t0 + dur, .04); }
     lp.connect(e).connect(amp);
     for (const b of notes) {
       const s = ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = 2 ** ((i ? 7 : -7) / 1200);
-      s.connect(lp); s.start(t0); s.stop(t0 + dur + .05);
+      s.connect(lp); s.start(t0); s.stop(t0 + dur + .3);
     }
   });
 }
@@ -175,6 +176,7 @@ function sectionAt(bar) {   // [section, bar within it]: sections in order, then
   while (bar >= S[i].bars) bar -= S[i++].bars;
   return [S[i], bar];
 }
+const ring = (p, s) => { let k = s + 1; while (k < STEPS && p[k] !== 'chord') k++; return k - s; };   // a power chord rings on under the chugs until the next chord or the bar line
 const gap = (p, s) => { let k = s + 1; while (k < STEPS && p[k] === null) k++; return k - s; };   // steps until the next note or the bar line
 function play(t) {
   const sp = 60 / song.bpm / 4, s = step % STEPS, bar = Math.floor(step / STEPS), [X, b] = sectionAt(bar), L = X.layers, P = song.pat;
@@ -197,7 +199,7 @@ function play(t) {
     const line = P.lead[X.lead], d = line[s], sc = SCALES[song.scale];
     if (d !== null) lead(t, song.root + 24 + 12 * Math.floor(d / 7) + sc[((d % 7) + 7) % 7], Math.min(6, gap(line, s)) * sp);
   }
-  if (L.guitar && P.guitar[s]) guitar(t, chord[0], P.guitar[s], gap(P.guitar, s) * sp);
+  if (L.guitar && P.guitar[s]) guitar(t, chord[0], P.guitar[s], (P.guitar[s] === 'chord' ? ring(P.guitar, s) : gap(P.guitar, s)) * sp);
 }
 function fade(t, sec) {   // stop placing notes; a waiting song starts once the fade is over
   const g = N.master.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + sec);

@@ -397,6 +397,9 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
 - `audio.js` is the player: `unlock` (first gesture builds the context), `playSong` (same id keeps playing; a new
   one switches on the next bar line), `stopSong`, `setOn`, `setHidden`, `setVolume`, `position()` (state, song,
   section, bar, step). Without a gesture the wanted track waits.
+- Guitar: Karplus-Strong notes rendered after the first unlock, two takes through an amp and cabinet each, panned
+  apart, with sends to the reverb and the tempo delay. A power chord rings on under the chugs until the next chord
+  or the bar line; chugs are palm-muted (about a quarter second) and every note lets go with a short soft release.
 - In `ui.js`: window capture listeners (pointerup, touchend, keydown, pointerdown) call `unlock`. `start()` calls
   `playLevel()` (`playSong(songFor(S.level))` when music is on), so retries keep the track and a new level switches
   on its Start. `visibilitychange` calls `setHidden`.
