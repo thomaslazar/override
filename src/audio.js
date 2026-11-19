@@ -178,7 +178,7 @@ function sectionAt(bar) {   // [section, bar within it]: sections in order, then
 const gap = (p, s) => { let k = s + 1; while (k < STEPS && p[k] === null) k++; return k - s; };   // steps until the next note or the bar line
 function play(t) {
   const sp = 60 / song.bpm / 4, s = step % STEPS, bar = Math.floor(step / STEPS), [X, b] = sectionAt(bar), L = X.layers, P = song.pat;
-  const chord = song.chords[bar % song.chords.length], half = X.half && song.feel !== 'half';   // a half-feel track is already half time
+  const n = song.chords.length, chord = song.chords[(((bar - song.sections[0].bars) % n) + n) % n], half = X.half && song.feel !== 'half';   // a half-feel track is already half time
   if (s === 0) {
     const c = X.cut, sweep = Array.isArray(c), v = cutHz(sweep ? c[0] + (c[1] - c[0]) * (b + 1) / X.bars : c);
     if (Math.abs(v - toneV) > 1) toneTo(t, v, sweep ? STEPS * sp : .3);
@@ -206,6 +206,7 @@ function fade(t, sec) {   // stop placing notes; a waiting song starts once the 
 function pump() {
   if (!ctx || ctx.state !== 'running') return;
   if (!song && want && ctx.currentTime >= wantAt) start(ctx.currentTime + .06);
+  if (song) at = Math.max(at, ctx.currentTime + .01);   // after a stall, skip the steps that are already past
   while (song && at < ctx.currentTime + LOOK) {
     if (want && step === swap) start(at);   // the next track takes over on the bar line
     play(at); at += 60 / song.bpm / 4; step++;

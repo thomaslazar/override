@@ -742,7 +742,7 @@ let toastTimer; function toast(s){ const el = $('#toast'); el.textContent = s; e
 let dismissable = false;
 let artTimer;
 const closeSheet = () => { $('#sheet').classList.remove('on'); clearInterval(artTimer); grace = performance.now() + 400 };
-const closeMenu = () => { $('#menu').hidden = true; grace = performance.now() + 400; if (juked) { juked = false; if (music) playLevel(); else SND.stopSong() } };
+const closeMenu = () => { $('#menu').hidden = true; grace = performance.now() + 400; if (juked) { juked = false; SND.setOn(music); if (music) playLevel(); else SND.stopSong() } };
 const closeSheets = () => { closeSheet(); closeMenu() };
 // buttons: [label, fn, main]. dismiss: tap outside the card or Escape closes it (win and loss sheets never dismiss).
 function showSheet(title, text, buttons, dismiss, art){
@@ -805,7 +805,7 @@ const MROWS = ['kick', 'snare', 'hat', 'open', 'metal', 'bass', 'lead', 'guitar'
 function musicTab(body){
   const max = DEV ? MAX_LEVEL : run.best, inp = el('input'), facts = el('p'), where = el('p', null, 'where'), grid = el('div', null, 'mgrid');
   Object.assign(inp, { type: 'number', min: 1, max, value: juked && SND.position().song ? SND.position().song.level : S.level, inputMode: 'numeric' }); inp.setAttribute('aria-label', t('pickLevel'));
-  const lv = () => clampLevel(inp.value, max, S.level), song = () => songFor(lv());
+  const lv = () => clampLevel(inp.value, max, S.level), cached = [0, null], song = () => { const n = lv(); return cached[0] === n ? cached[1] : (cached = [n, songFor(n)])[1] };
   const live = () => { const p = SND.position(); return p.state === 'play' && p.song.id === song().id ? p : null };
   const play = btn('', () => {
     SND.unlock(); juked = true;
@@ -876,7 +876,7 @@ function renderMenu(){
     const mseg = el('div', null, 'seg');
     for (const [on, l] of [[false, t('off')], [true, t('on')]]) mseg.append(btn(l, () => {
       if (on === music) return;
-      music = on; store.set('override-music', on ? '1' : '0'); SND.setOn(on); if (on) playLevel(); renderMenu();
+      music = on; store.set('override-music', on ? '1' : '0'); SND.setOn(on); if (on) playLevel(); else SND.stopSong(); renderMenu();
     }, on === music ? 'on' : ''));
     const vol = el('input'); Object.assign(vol, { type: 'range', min: 0, max: 100, step: 5, value: volume }); vol.setAttribute('aria-label', t('volume'));
     vol.oninput = () => { volume = +vol.value; SND.setVolume(volume / 100); store.set('override-volume', String(volume)) };
