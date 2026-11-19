@@ -135,6 +135,21 @@ export function songFor(level){
     drive: guitar ? .7 + .3 * r() : 0, gate: D === 'darksynth' ? 1 : 0, metal: metal ? .6 : 0,
     reverb: parts.pad === 'noir' ? .45 : D === 'industrial' ? .15 : .28, delay: Ls === 'noir' ? .4 : .25, delaySteps: pick(r, [3, 3, 6]),
   };
+  const loop = r() < .35 ? 2 : 1;
+
+  // fills: a snare pattern for each section's last bar, keyed on what comes next, never the same shape twice running.
+  // Their own stream, so they shift no other draw. None out of the intro or into a breakdown.
+  const fr = rngFor(level, 59, 2);
+  const roll = from => steps(i => i >= from ? Math.round(40 + 60 * (i - from) / (15 - from)) / 100 : 0);
+  const FILLS = [roll(8), roll(12), steps(i => [8, 10, 12, 13, 14, 15].includes(i) ? (i > 11 ? .9 : .6) : 0),
+    steps(i => [12, 14, 15].includes(i) ? 1 : 0), steps(i => [6, 9, 12, 14, 15].includes(i) ? .8 : 0), steps(i => i === 10 || i >= 12 ? (i % 2 ? .8 : .65) : 0)];
+  let last = -1;
+  sections.forEach((x, i) => {
+    const next = (sections[i + 1] ?? sections[loop]).name;
+    if (x.name === 'intro' || next === 'breakdown') { x.fill = null; return }
+    const pool = (next === 'drop' || next === 'climax' ? [0, 1, 5] : [2, 3, 4, 5, 1]).filter(k => k !== last);
+    x.fill = FILLS[last = pick(fr, pool)];
+  });
   return { id: String(level), level, style, parts, bpm, root, scale: scaleName, feel, chords,
-    pat: { kick, snare, hat, open, metal: metalPat, bass, lead, guitar: gtr }, sections, loop: r() < .35 ? 2 : 1, mix };
+    pat: { kick, snare, hat, open, metal: metalPat, bass, lead, guitar: gtr }, sections, loop, mix };
 }

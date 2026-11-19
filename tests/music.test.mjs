@@ -41,3 +41,10 @@ test('styles sound different: industrial has guitar, noir runs slower than darks
   const avg = a => a.reduce((x, s) => x + s.bpm, 0) / a.length;
   assert.ok(avg(by('noir')) < avg(by('darksynth')));
 });
+test('fills: null or one bar long, and at least two different ones per track', () => {
+  for (const l of L) {
+    const S = songFor(l).sections;
+    for (const x of S) assert.ok(x.fill === null || (x.fill.length === STEPS && x.fill.some(v => v > 0)));
+    assert.ok(new Set(S.filter(x => x.fill).map(x => String(x.fill))).size >= 2, `level ${l}`);
+  }
+});

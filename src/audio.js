@@ -186,9 +186,11 @@ function play(t) {
     if (L.sub) sub(t, chord[0], STEPS * sp);
   }
   if (L.kick && P.kick[s] && (!half || s === 0 || s >= 10)) kick(t, P.kick[s]);
-  if (L.snare && (half ? s === 8 : P.snare[s])) snare(t, half ? 1 : P.snare[s]);
-  if (L.hat && P.hat[s]) hat(t, P.hat[s], .035);
-  if (L.open && P.open[s]) hat(t, .7, .16);
+  const F = b === X.bars - 1 && X.fill, filling = F && s >= F.findIndex(v => v > 0);   // the section's last bar: its fill takes the snare from its first hit on
+  if (filling) { if (F[s]) snare(t, F[s]); }
+  else if (L.snare && (half ? s === 8 : P.snare[s])) snare(t, half ? 1 : P.snare[s]);
+  if (L.hat && P.hat[s] && !(filling && F[s])) hat(t, P.hat[s], .035);
+  if (L.open && P.open[s] && !(filling && F[s])) hat(t, .7, .16);
   if (L.metal && P.metal[s]) metal(t, P.metal[s]);
   if (L.bass && P.bass[s] !== null) bass(t, chord[0] + P.bass[s], gap(P.bass, s) * sp);
   if (L.lead && X.lead !== undefined) {
@@ -216,7 +218,7 @@ function start(t) {
   N.fb.gain.value = M.delay; N.delay.delayTime.value = M.delaySteps * 15 / song.bpm; N.vret.gain.value = M.reverb; N.padF.frequency.value = cutHz(M.padCut);
   for (const d of N.drive) d.gain.value = .35 + .65 * M.drive;
   toneV = cutHz([].concat(song.sections[0].cut)[0]); const f = N.tone.frequency; f.cancelScheduledValues(t); f.setValueAtTime(toneV, t);
-  const g = N.master.gain; g.cancelScheduledValues(t); g.setValueAtTime(0, t); g.linearRampToValueAtTime(on ? VOL : 0, t + 1);
+  const g = N.master.gain; g.cancelScheduledValues(t + 1e-4); g.setValueAtTime(0, t);   // past t: a switch's fade-out ends at t and must stay g.linearRampToValueAtTime(on ? VOL : 0, t + 1);
   queue(song);
 }
 function wake() {
