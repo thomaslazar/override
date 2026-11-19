@@ -153,3 +153,24 @@ playback in the game, Settings, docs.
 Tempo ranges per style, the section kinds and their order rules, chord progressions, scales, the exact
 instruments and mix, how blends pick their parts, how the Music tab draws its patterns (follow Splice's
 look), and the file split (`src/music.js` pure generator, `src/audio.js` player, as in Splice).
+
+## Changed after the first listen (owner feedback, 2026-11-19)
+
+- **Guitar** (research: `docs/research/2026-11-19-guitar-synthesis.md`): fix the lopsided distortion curve (scale by
+  the larger side, small bias); palm mutes rendered as damped strings (short, darker buffers), not a volume ramp
+  in front of the clipper; several renders per pitch with different seeds and pick positions, a different one per
+  take, takes near hard-panned with small random timing and level; the guitar bypasses the synths' section filter;
+  a chord stops at the next guitar note (short fade) and its strings are strummed a few ms apart. Turned down (it
+  was overpowering) with less harsh mids.
+- **Guitar riffs:** a few riff variations per track, with notes other than the root (fifth, octave, the flat second
+  and others by scale), varying by section like the lead. The guitar fades or swells in when a section brings it
+  and lets its last chord ring out when the next section drops it, never a hard on or off.
+- **Lead and bass fit:** the lead's rhythm is built on the bass's grid (notes on bass hits, deliberate rests,
+  occasional syncopation), with held notes, a short motif that repeats and answers itself, and chord tones on strong
+  beats. Songs 3 and 11 were the examples of the old, disjointed rhythm.
+- **Transitions:** the old track closes its filter and fades over two bars; every track opens with a two-bar intro
+  (filter opening, no kick in its first bar). Noir runs at a tempo near the other styles in half time, so changes
+  between styles feel like a change of intensity, not a break.
+- **Instrument variety:** each track draws its own instrument settings (guitar amp gain, tone, cab, effects;
+  bass waveform, filter, drive; lead voices, detune, filter, delay; pad and drum colour), so no two tracks sound
+  alike even in the same style. Anti-goals still bind (no square, no glitch, no bitcrusher, not chiptune).
