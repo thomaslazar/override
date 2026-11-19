@@ -169,7 +169,7 @@ look), and the file split (`src/music.js` pure generator, `src/audio.js` player,
   occasional syncopation), with held notes, a short motif that repeats and answers itself, and chord tones on strong
   beats. Songs 3 and 11 were the examples of the old, disjointed rhythm.
 - **Transitions:** the old track closes its filter and fades over two bars; every track opens with a two-bar intro
-  (filter opening, no kick in its first bar). Noir runs at a tempo near the other styles in half time, so changes
+  (filter opening, no kick in its first bar). Noir runs at 100 to 116 bpm (near the other styles) in half time, so changes
   between styles feel like a change of intensity, not a break.
 - **Instrument variety:** each track draws its own instrument settings (guitar amp gain, tone, cab, effects;
   bass waveform, filter, drive; lead voices, detune, filter, delay; pad and drum colour), so no two tracks sound

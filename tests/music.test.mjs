@@ -43,7 +43,7 @@ test('sections differ: not every section has the same layers', () => {
 test('styles sound different: industrial has guitar, noir in half time near the others\u2019 tempo', () => {
   const by = st => L.map(songFor).filter(s => s.style === st);
   assert.ok(by('industrial').every(s => s.sections.some(x => x.layers.guitar)));
-  for (const s of by('noir')) assert.ok(s.bpm >= 100 && s.bpm <= 124 && s.feel === 'half', `level ${s.level}`);
+  for (const s of by('noir')) assert.ok(s.bpm >= 100 && s.bpm <= 116 && s.feel === 'half', `level ${s.level}`);
 });
 test('intro: two bars, no kick in its first bar, the filter opening', () => {
   for (const l of L) {

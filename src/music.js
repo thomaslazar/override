@@ -172,7 +172,7 @@ export function songFor(level){
     drive: guitar ? .7 + .3 * r() : 0, gate: D === 'darksynth' ? 1 : 0, metal: metal ? .6 : 0,
     reverb: parts.pad === 'noir' ? .45 : D === 'industrial' ? .15 : .28, delay: Ls === 'noir' ? .4 : .25, delaySteps: pick(r, [3, 3, 6]),
   };
-  // per-track instrument colour, from its own stream so no musical draw moves; rounded so the Music tab can show them
+  // per-track instrument colour, from its own stream so no musical draw moves; rounded to keep them readable
   const q = rngFor(level, 59, 3), U = (a, b, k = 100) => Math.round((a + (b - a) * q()) * k) / k, I = (a, b) => a + Math.floor(q() * (b - a + 1));
   Object.assign(mix, {
     gtrGain: U(.4, 1), gtrTone: I(3500, 6000), gtrMid: [I(500, 1200), U(2, 6, 10)], gtrVerb: U(.2, .6), gtrDelay: U(0, .35),

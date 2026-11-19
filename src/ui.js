@@ -811,16 +811,17 @@ function musicTab(body){
     SND.unlock(); juked = true;
     if (live()) SND.stopSong(); else { SND.setOn(true); SND.playSong(song()) }
   });
-  let last;
-  const draw = () => {
-    inp.value = lv(); const g = song(), notes = t('noteNames').split(','), b = x => `<b>${x}</b>`;
+  let last, shown;   // shown: the section whose riff and lead line the grid shows
+  const draw = (X = null) => {
+    shown = X; inp.value = lv(); const g = song(), riff = g.pat.guitar[X?.gtr ?? 0],
+      R = { lead: g.pat.lead[X?.lead ?? 0], guitar: riff, bass: g.bassLock && X?.gtr !== undefined ? riff.map(v => v ? v.n : null) : g.pat.bass }, notes = t('noteNames').split(','), b = x => `<b>${x}</b>`;
     const odd = Object.entries(g.parts).filter(([, v]) => v !== g.style).map(([k, v]) => `${mn(v)} ${mn(k)}`);
     facts.innerHTML = (odd.length ? t('musicBlend', { main: b(mn(g.style)), odd: odd.join(', ') }) : b(mn(g.style)))
       + '<br>' + t('musicMeta', { bpm: b(g.bpm), key: b(notes[g.root % 12]), scale: b(mn(g.scale)) });
     const cells = [];
     for (const k of MROWS) {
       const l = el('span', mn(k, 'lane')); l.dataset.k = k; cells.push(l);
-      (k === 'lead' || k === 'guitar' ? g.pat[k][0] : g.pat[k]).forEach((v, i) => { const c = el('i'); c.dataset.k = k; c.dataset.i = i; if (k === 'bass' || k === 'lead' || k === 'guitar' ? v !== null : +v > 0) { c.className = 'on'; c.style.setProperty('--v', k === 'bass' || k === 'lead' || k === 'guitar' ? 1 : v) } cells.push(c) });
+      (R[k] ?? g.pat[k]).forEach((v, i) => { const c = el('i'); c.dataset.k = k; c.dataset.i = i; if (k === 'bass' || k === 'lead' || k === 'guitar' ? v !== null : +v > 0) { c.className = 'on'; c.style.setProperty('--v', k === 'bass' || k === 'lead' || k === 'guitar' ? 1 : v) } cells.push(c) });
     }
     grid.replaceChildren(...cells); last = null;
   };
@@ -833,6 +834,7 @@ function musicTab(body){
   const frame = () => {   // light the step that sounds now; stops with the tab or the menu
     if ($('#menu').hidden || !where.isConnected) return;
     const p = live(), key = p ? p.section.name + p.bar + ':' + p.step : '';
+    if (p && p.section !== shown) draw(p.section);   // the playing section's own riff and lead line
     if (key !== last) {
       last = key; const X = p?.section;
       for (const c of grid.children) { c.classList.toggle('off', !!X && !X.layers[c.dataset.k]); if (c.tagName === 'I') c.classList.toggle('now', !!p && +c.dataset.i === p.step) }

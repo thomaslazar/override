@@ -11,13 +11,17 @@ let ctx = null, on = true, hidden = false, vol = 1, nap = 0, song = null, want =
 let N = {};   // the node graph, built once
 let hits = 0, leadHz = 0, leadEnd = 0;   // guitar hits so far (picks the render per take); the lead's last note (glide)
 const hz = m => 440 * 2 ** ((m - 69) / 12), rnd = mulberry32(0x0e7a11);   // seeded, like everything in src/
-let toneV = 18000;   // where the section filter is headed: ramps chain from it (repeated setTargetAtTime can run away)
+let toneV = 18000;   // where the section filter is headed (play() compares against it)
+// Every move of the section filter: hold the cutoff where the running automation has it at t, then ramp from there,
+// so a retarget never jumps. Bar-line moves pass t + 1e-4 so the ramp that ends on the bar line stays.
 function toneTo(t, v, sec, exp = false) {
-  const p = N.tone.frequency; p.cancelScheduledValues(t); p.setValueAtTime(toneV, t);
+  const p = N.tone.frequency;
+  if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(t); else { const now = p.value; p.cancelScheduledValues(t); p.setValueAtTime(now, t); }
   if (exp) p.exponentialRampToValueAtTime(v, t + sec); else p.linearRampToValueAtTime(v, t + sec); toneV = v;
 }
 const cutHz = c => 160 * 2 ** (Math.max(0, Math.min(1, c)) * 6.6);
 const gtrBuf = new Map(), gtrTodo = [];   // guitar strings rendered by Karplus-Strong, keyed 'midi mute take', kept across tracks
+// ponytail: gtrBuf is never pruned; every guitar pitch rendered is about 10 MB at worst. Prune to the playing and wanted songs' keys in start() if memory bites.
 
 /* ---------- graph ---------- */
 const filt = (type, freq, Q = .7, gain = 0) => { const n = ctx.createBiquadFilter(); n.type = type; n.frequency.value = freq; n.Q.value = Q; n.gain.value = gain; return n; };
@@ -213,13 +217,14 @@ function sectionAt(bar) {   // [section, bar within it]: sections in order, then
   return [S[i], bar];
 }
 const gap = (p, s, wrap) => { let k = s + 1; while (k < (wrap ? s + STEPS : STEPS) && p[k % STEPS] == null) k++; return k - s; };   // steps to the next note (or the bar line)
+const cutAt = (X, b) => { const c = X.cut; return cutHz(Array.isArray(c) ? c[0] + (c[1] - c[0]) * (b + 1) / X.bars : c); };   // where bar b of section X takes the filter
 function play(t) {
   const sp = 60 / song.bpm / 4, s = step % STEPS, bar = Math.floor(step / STEPS), [X, b] = sectionAt(bar), L = X.layers, P = song.pat;
   const n = song.chords.length, ci = (((bar - song.sections[0].bars) % n) + n) % n, chord = song.chords[ci], half = X.half && song.feel !== 'half';   // a half-feel track is already half time
   const has = x => L[x] && !(b < (X.enter?.[x] ?? 0));   // enter: a layer that starts later in the section
   if (s === 0) {
-    const c = X.cut, sweep = Array.isArray(c), v = cutHz(sweep ? c[0] + (c[1] - c[0]) * (b + 1) / X.bars : c);
-    if (swap < 0 && Math.abs(v - toneV) > 1) toneTo(t, v, sweep ? STEPS * sp : .3);   // not while a switch closes it
+    const v = cutAt(X, b);
+    if (swap < 0 && Math.abs(v - toneV) > 1) toneTo(t + 1e-4, v, Array.isArray(X.cut) ? STEPS * sp : .3);   // not while a switch closes it
     if (has('pad')) pad(t, chord, STEPS * sp);
     if (has('sub')) sub(t, chord[0], STEPS * sp);
     if (has('guitar') && !b && !(bar && sectionAt(bar - 1)[0].layers.guitar))   // the guitar comes back: it swells in over a beat
@@ -290,7 +295,10 @@ export function unlock() { if (!ctx) try { build(); } catch (e) { return; } if (
 // filter and fades out over those bars.
 export function playSong(s) {
   if (song && song.id === s.id) {   // asked back before the switch: keep this one (its filter reopens on the next bar)
-    if (want && ctx) { want = null; swap = -1; const g = N.master.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(on ? VOL : 0, t + .3); }
+    if (want && ctx) {
+      want = null; swap = -1; const g = N.master.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(on ? VOL : 0, t + .3);
+      toneTo(t, cutAt(...sectionAt(Math.floor(step / STEPS))), .3);   // reopen from where the closing filter is now
+    }
     return;
   }
   if (want?.id === s.id) return;
