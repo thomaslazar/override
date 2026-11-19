@@ -218,7 +218,8 @@ function start(t) {
   N.fb.gain.value = M.delay; N.delay.delayTime.value = M.delaySteps * 15 / song.bpm; N.vret.gain.value = M.reverb; N.padF.frequency.value = cutHz(M.padCut);
   for (const d of N.drive) d.gain.value = .35 + .65 * M.drive;
   toneV = cutHz([].concat(song.sections[0].cut)[0]); const f = N.tone.frequency; f.cancelScheduledValues(t); f.setValueAtTime(toneV, t);
-  const g = N.master.gain; g.cancelScheduledValues(t + 1e-4); g.setValueAtTime(0, t);   // past t: a switch's fade-out ends at t and must stay g.linearRampToValueAtTime(on ? VOL : 0, t + 1);
+  // cancel past t: a switch's fade-out ends at t and must stay
+  const g = N.master.gain; g.cancelScheduledValues(t + 1e-4); g.setValueAtTime(0, t); g.linearRampToValueAtTime(on ? VOL : 0, t + 1);
   queue(song);
 }
 function wake() {
