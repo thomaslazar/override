@@ -3,23 +3,29 @@
 // The scheduler looks ahead (LOOK seconds, every TICK ms) and places notes on the audio clock.
 // Scheduler and iOS handling come from Splice's player; the instruments are Override's own.
 import { mulberry32 } from './core.js';
-import { STEPS, SCALES } from './music.js';
+import { STEPS, leadMidi } from './music.js';
 
 const LOOK = .12, TICK = 25, VOL = .45, FADE = .06;   // FADE: seconds to fade out before suspending (a hard suspend squeaked on iOS)
+const GTR = .12;   // guitar level: under the synths, it was overpowering
 let ctx = null, on = true, hidden = false, vol = 1, nap = 0, song = null, want = null, wantAt = 0, swap = -1, step = 0, at = 0, timer = 0;
 let N = {};   // the node graph, built once
+let hits = 0, leadHz = 0, leadEnd = 0;   // guitar hits so far (picks the render per take); the lead's last note (glide)
 const hz = m => 440 * 2 ** ((m - 69) / 12), rnd = mulberry32(0x0e7a11);   // seeded, like everything in src/
 let toneV = 18000;   // where the section filter is headed: ramps chain from it (repeated setTargetAtTime can run away)
-function toneTo(t, v, sec) { const p = N.tone.frequency; p.cancelScheduledValues(t); p.setValueAtTime(toneV, t); p.linearRampToValueAtTime(v, t + sec); toneV = v; }
+function toneTo(t, v, sec, exp = false) {
+  const p = N.tone.frequency; p.cancelScheduledValues(t); p.setValueAtTime(toneV, t);
+  if (exp) p.exponentialRampToValueAtTime(v, t + sec); else p.linearRampToValueAtTime(v, t + sec); toneV = v;
+}
 const cutHz = c => 160 * 2 ** (Math.max(0, Math.min(1, c)) * 6.6);
-const gtrBuf = new Map(), gtrTodo = [];   // guitar notes rendered by Karplus-Strong, by MIDI note, kept across tracks
+const gtrBuf = new Map(), gtrTodo = [];   // guitar strings rendered by Karplus-Strong, keyed 'midi mute take', kept across tracks
 
 /* ---------- graph ---------- */
 const filt = (type, freq, Q = .7, gain = 0) => { const n = ctx.createBiquadFilter(); n.type = type; n.frequency.value = freq; n.Q.value = Q; n.gain.value = gain; return n; };
 const gain = (v = 1) => { const n = ctx.createGain(); n.gain.value = v; return n; };
-function shaper(k, bias = 0, over = 'none') {   // a smooth tanh curve; drive is set by the gain in front of it, so the curve is set once
-  const n = ctx.createWaveShaper(), c = new Float32Array(4096), z = Math.tanh(k * bias), top = Math.tanh(k * (1 + bias)) - z;
-  for (let i = 0; i < c.length; i++) c[i] = (Math.tanh(k * (i / 2047.5 - 1 + bias)) - z) / top;
+function shaper(k, bias = 0, over = 'none') {   // a smooth tanh curve, scaled by its larger side so both halves stay within ±1; 0 in, 0 out
+  const n = ctx.createWaveShaper(), c = new Float32Array(4096), z = Math.tanh(k * bias);
+  const s = Math.max(Math.tanh(k * (1 + bias)) - z, z - Math.tanh(k * (bias - 1)));
+  for (let i = 0; i < c.length; i++) c[i] = (Math.tanh(k * (i / 2047.5 - 1 + bias)) - z) / s;
   n.curve = c; n.oversample = over; return n;
 }
 function build() {
@@ -29,13 +35,13 @@ function build() {
   N.master = gain(0); N.comp = ctx.createDynamicsCompressor(); N.comp.threshold.value = -14; N.comp.ratio.value = 4;
   N.lim = ctx.createDynamicsCompressor(); N.lim.threshold.value = -3; N.lim.knee.value = 0; N.lim.ratio.value = 20; N.lim.attack.value = .001; N.lim.release.value = .08;
   N.out = gain(0); N.master.connect(N.comp).connect(N.out).connect(N.lim).connect(ctx.destination);   // out: the volume setting and the fade around a suspend
-  N.tone = filt('lowpass', 18000, .5); N.tone.connect(N.master);   // the synths' section filter (drums bypass it)
+  N.tone = filt('lowpass', 18000, .5); N.tone.connect(N.master);   // the synths' section filter (drums and guitar bypass it)
   // drums: clean, or through a drive for industrial kits
   N.clean = gain(.8); N.clean.connect(N.master);
   N.dirty = gain(1.6); N.dirty.connect(shaper(1.6)).connect(gain(.55)).connect(N.master);
   N.duck = gain(1); N.duck.connect(N.tone);   // bass, lead, pad and sub, ducked on every kick
   N.bass = gain(.5); N.bass.connect(N.duck);
-  N.grind = gain(3); N.grind.connect(shaper(2.2)).connect(filt('lowpass', 2400)).connect(gain(.25)).connect(N.duck);   // industrial bass drive
+  N.grind = gain(0); N.grind.connect(shaper(2.2)).connect(filt('lowpass', 2400)).connect(gain(.25)).connect(N.duck);   // bass drive, per track
   N.sub = gain(.32); N.sub.connect(N.duck);
   N.lead = gain(.2); N.lead.connect(N.duck);
   N.delay = ctx.createDelay(2); N.fb = gain(0); N.dret = gain(.35); N.lead.connect(N.delay); N.delay.connect(N.fb).connect(N.delay); N.delay.connect(N.dret).connect(N.tone);
@@ -44,15 +50,25 @@ function build() {
   N.verb = ctx.createConvolver(); N.verb.buffer = impulse(2.4, 3); N.vret = gain(.3); N.verb.connect(N.vret).connect(N.tone);
   N.pad.connect(N.verb); N.lead.connect(gain(.4)).connect(N.verb);
   N.gate = ctx.createConvolver(); N.gate.buffer = impulse(.24, 0); N.gate.connect(gain(.3)).connect(N.master);   // the gated snare room
-  // guitar: two takes, each its own amp (tight high-pass and mid push, heavy smooth drive) and cabinet, panned apart
-  N.gtr = gain(.07); N.gtr.connect(N.tone); N.drive = [];
-  N.gtr.connect(gain(.55)).connect(N.verb); N.gtr.connect(gain(.3)).connect(N.delay);   // the room and the echo an amp gets on stage
-  N.amps = [-.65, .65].map(p => {
-    const pre = gain(1), pan = ctx.createStereoPanner(); pan.pan.value = p; N.drive.push(pre);
-    pre.connect(filt('highpass', 110)).connect(filt('peaking', 720, .8, 6)).connect(shaper(10, .12, '4x'))
-      .connect(filt('highpass', 90)).connect(filt('peaking', 420, 1, -3)).connect(filt('peaking', 1900, 1.2, 4))
-      .connect(filt('lowpass', 5200)).connect(filt('lowpass', 5200)).connect(pan).connect(N.gtr);
-    return pre;
+  // guitar: two takes, each its own amp (two milder clipping stages) and cabinet, near hard-panned, straight to the master.
+  // The room and the echo come from the left take only: a mono sum of both would comb.
+  N.gtr = gain(GTR); N.gtr.connect(N.master);
+  N.gv = gain(0); N.gv.connect(N.verb); N.gd = gain(0); N.gd.connect(N.delay);
+  N.amps = [-.95, .95].map((p, i) => {
+    const A = { pre: gain(1), mid: filt('peaking', 800, .8, 4), lp: [filt('lowpass', 5000), filt('lowpass', 5000)], fade: gain(1), ch: gain(0), dep: gain(0) };
+    const pan = ctx.createStereoPanner(); pan.pan.value = p;
+    const cab = gain(1);
+    A.pre.connect(filt('highpass', 110)).connect(A.mid).connect(shaper(3, .025, '2x'))   // tight low end, the track's mid push, stage one
+      .connect(filt('highpass', 40)).connect(filt('lowshelf', 720, .7, -6)).connect(filt('lowpass', 6500)).connect(gain(1.2))
+      .connect(shaper(4, 0, '4x'))   // stage two
+      .connect(filt('highpass', 90)).connect(filt('peaking', 110, 1.5, 3)).connect(filt('peaking', 420, 1, -3))   // the cabinet: closed-back thump, a scoop,
+      .connect(filt('peaking', 2700, 1, 1.5)).connect(A.lp[0]).connect(A.lp[1]).connect(cab);   // a gentle presence peak, 24 dB per octave roll-off
+    cab.connect(A.fade);
+    const d = ctx.createDelay(.05); d.delayTime.value = .012; cab.connect(d).connect(A.ch).connect(A.fade);   // chorus, on some tracks
+    const lfo = ctx.createOscillator(); lfo.frequency.value = .5 + .17 * i; lfo.connect(A.dep).connect(d.delayTime); lfo.start();
+    A.fade.connect(pan).connect(N.gtr);
+    if (!i) { A.fade.connect(N.gv); A.fade.connect(N.gd); }
+    return A;
   });
   N.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const d = N.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = rnd() * 2 - 1;
@@ -65,27 +81,41 @@ function impulse(sec, curve) {   // a stereo noise tail for the reverb; curve 0 
 }
 
 /* ---------- guitar: Karplus-Strong ---------- */
+const GSR = 24000, TAKES = [2, 3];   // render rate (the cab rolls off near 5 kHz); renders per pitch, open and muted
 const gtrNote = m => { while (m < 36) m += 12; while (m > 47) m -= 12; return m; };   // a low tuned guitar, C2 to B2
-function pluck(m) {   // one plucked string, 1.6 s, normalised
-  const sr = ctx.sampleRate, n = Math.floor(sr * 1.6), y = new Float32Array(n), p = sr / hz(m) - .5, P = Math.floor(p), fr = p - P, r = mulberry32(m * 7919 + 1);
-  // excitation: one period of noise, a little brightened (first difference), a pick-position comb, no DC
-  const ex = new Float32Array(P + 1); let prev = 0, mean = 0;
-  for (let i = 0; i <= P; i++) { const x = r() * 2 - 1; ex[i] = x - .35 * prev; prev = x; }
-  const pp = Math.max(1, Math.round(P * .14)); for (let i = P; i >= pp; i--) ex[i] -= .8 * ex[i - pp];
+// One string, normalised. Open strings ring (60 dB down in 3.5 s); a palm mute is the same string damped by the palm:
+// a 60 dB fall in about .2 s and a one-pole low-pass in the loop, so it loses its highs first. v: the take (seed,
+// pick position, brightness).
+function pluck(m, mute, v) {
+  const sr = GSR, f = hz(m), n = Math.floor(sr * (mute ? .35 : 1.2)), y = new Float32Array(n), r = mulberry32(m * 7919 + v * 104729 + mute * 31 + 1);
+  const g = Math.exp(-6.91 / f / (mute ? .17 + .03 * v : 3.5)), a = mute ? 1 - Math.exp(-2 * Math.PI * (750 + 150 * v) / sr) : 1;
+  const w = 2 * Math.PI * f / sr, pd = Math.atan2((1 - a) * Math.sin(w), 1 - (1 - a) * Math.cos(w)) / w;   // the one-pole's delay at f
+  const p = sr / f - .5 - pd, P = Math.floor(p), fr = p - P;
+  // excitation: one period of noise, brightened (first difference), a pick-position comb, no DC
+  const ex = new Float32Array(P + 1), br = .25 + .1 * v + .1 * r(); let prev = 0, mean = 0;
+  for (let i = 0; i <= P; i++) { const x = r() * 2 - 1; ex[i] = x - br * prev; prev = x; }
+  const pp = Math.max(1, Math.round(P * (.1 + .04 * v + .03 * r()))); for (let i = P; i >= pp; i--) ex[i] -= .8 * ex[i - pp];
   for (const x of ex) mean += x / ex.length;
-  let last = 0, peak = 0;
-  for (let i = 0; i < n; i++) {   // delay line with a fractional read, the two-point average as the string's loss
-    const a = i - P, dl = a > 0 ? (1 - fr) * y[a] + fr * y[a - 1] : a === 0 ? (1 - fr) * y[0] : 0;
-    y[i] = (i <= P ? ex[i] - mean : 0) + .996 * .5 * (dl + last); last = dl;
+  let last = 0, lp = 0, peak = 0, c = 0;
+  for (let i = 0; i < n; i++) {   // delay line with a fractional read, the two-point average (and the palm) as the loss
+    const k = i - P, dl = k > 0 ? (1 - fr) * y[k] + fr * y[k - 1] : k === 0 ? (1 - fr) * y[0] : 0;
+    lp += a * (.5 * (dl + last) - lp); last = dl;
+    y[i] = (i <= P ? ex[i] - mean : 0) + g * lp;
   }
-  const click = Math.floor(sr * .003); for (let i = 0; i < click; i++) y[i] += (r() * 2 - 1) * .4 * (1 - i / click);   // the pick
+  const click = Math.floor(sr * .003); for (let i = 0; i < click; i++) { c += .3 * (r() * 2 - 1 - c); y[i] += c * .3 * (1 - i / click); }   // the pick, soft
   for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(y[i]));
-  const fade = Math.floor(sr * .01); for (let i = 0; i < n; i++) y[i] *= (i > n - fade ? (n - i) / fade : 1) / peak;
+  const fade = Math.floor(sr * .02); for (let i = 0; i < n; i++) y[i] *= (i > n - fade ? (n - i) / fade : 1) / peak;
   const b = ctx.createBuffer(1, n, sr); b.getChannelData(0).set(y); return b;
 }
-function queue(s) {   // roots first (the chugs), then fifths and octaves; rendered a few per tick in pump
-  if (!s.pat.guitar.some(Boolean)) return;
-  for (const k of [0, 7, 12]) for (const c of s.chords) { const m = gtrNote(c[0]) + k; if (!gtrBuf.has(m) && !gtrTodo.includes(m)) gtrTodo.push(m); }
+const key = (m, mute, v) => m + ' ' + mute + ' ' + v;
+function queue(s) {   // every string the riffs use: muted chugs first, then the open power chords (and the ringing last notes)
+  const mutes = [], opens = [];
+  for (const riff of s.pat.guitar) for (const x of riff) if (x) for (const c of s.chords) {
+    const m = gtrNote(c[0]) + x.n;
+    if (x.k === 'chug') for (let v = 0; v < TAKES[1]; v++) mutes.push(key(m, 1, v));
+    for (const k of [0, 7, 12]) for (let v = 0; v < TAKES[0]; v++) opens.push(key(m + k, 0, v));
+  }
+  for (const k of [...mutes, ...opens]) if (!gtrBuf.has(k) && !gtrTodo.includes(k)) gtrTodo.push(k);
 }
 
 /* ---------- voices ---------- */
@@ -103,13 +133,13 @@ function noise(t, len, out) {
 const kit = () => song.parts.drums === 'industrial' ? N.dirty : N.clean;
 const KICK = { darksynth: [160, 45, .38, .35], industrial: [200, 50, .3, .55], noir: [115, 38, .6, .15] };   // start and end Hz, decay, click
 function kick(t, v) {
-  const [f0, f1, dec, clk] = KICK[song.parts.drums], e = env(t, v, .002, dec); e.connect(kit());
+  const M = song.mix, [a, b, d, clk] = KICK[song.parts.drums], f0 = a * M.kickPitch, f1 = b * M.kickPitch, dec = d * M.kickDecay, e = env(t, v, .002, dec); e.connect(kit());
   const o = osc('sine', f0, t, t + dec + .05, e); o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + .08);
   const c = env(t, v * clk, .001, .012), hp = filt('highpass', 2500); noise(t, .02, hp); hp.connect(c).connect(kit());
-  if (v > .6) { const d = N.duck.gain; d.cancelScheduledValues(t); d.setValueAtTime(.35, t); d.linearRampToValueAtTime(1, t + .2); }
+  if (v > .6) { const g = N.duck.gain; g.cancelScheduledValues(t); g.setValueAtTime(.35, t); g.linearRampToValueAtTime(1, t + .2); }
 }
-function snare(t, v) {   // noise through a band-pass plus a body tone; darksynth sends it to the gated room
-  const D = song.parts.drums, bp = filt('bandpass', D === 'noir' ? 1400 : 1900, .8), e = env(t, v * .75, .001, D === 'industrial' ? .14 : .2);
+function snare(t, v) {   // noise through a band-pass (the track's tone) plus a body tone; darksynth sends it to the gated room
+  const D = song.parts.drums, bp = filt('bandpass', song.mix.snareTone, .8), e = env(t, v * .75, .001, D === 'industrial' ? .14 : .2);
   noise(t, .3, bp); bp.connect(e); e.connect(kit()); e.connect(song.mix.gate ? N.gate : N.verb);
   const b = env(t, v * .5, .001, .09); b.connect(kit()); const o = osc('triangle', 200, t, t + .12, b); o.frequency.setValueAtTime(200, t); o.frequency.exponentialRampToValueAtTime(150, t + .08);
 }
@@ -121,50 +151,56 @@ function metal(t, v) {   // a short inharmonic hit: partials at non-integer rati
   for (const k of [1, 1.47, 2.09, 2.83]) osc('sine', f0 * k, t, t + .2, e);
   const c = env(t, v * .2, .001, .01), hp = filt('highpass', 4000); noise(t, .015, hp); hp.connect(c).connect(kit());
 }
-function bass(t, m, len) {   // darksynth: two saws, resonant low-pass with an envelope; industrial: the same into the drive; noir: a round sub
-  const M = song.mix, B = song.parts.bass, lo = cutHz(M.bassCut), end = t + Math.max(.06, len * .9), e = ctx.createGain(), p = e.gain;
-  const lp = filt('lowpass', lo * 1.5, B === 'noir' ? .7 : M.res);
-  if (B !== 'noir') { lp.frequency.setValueAtTime(lo * (B === 'industrial' ? 3 : 5), t); lp.frequency.exponentialRampToValueAtTime(lo, t + .12); }
+function bass(t, m, len) {   // two saws (noir: one round triangle), a resonant low-pass falling from bassEnv times its cut, a drive on some tracks
+  const M = song.mix, noir = song.parts.bass === 'noir', lo = cutHz(M.bassCut), end = t + Math.max(.06, len * .9), e = ctx.createGain(), p = e.gain;
+  const lp = filt('lowpass', lo, noir ? .7 : M.res);
+  if (M.bassEnv > 1) { lp.frequency.setValueAtTime(lo * M.bassEnv, t); lp.frequency.exponentialRampToValueAtTime(lo, t + .12); }
   p.setValueAtTime(0, t); p.linearRampToValueAtTime(.5, t + .004); p.exponentialRampToValueAtTime(.3, end); p.linearRampToValueAtTime(0, end + .03);
-  lp.connect(e).connect(B === 'industrial' ? N.grind : N.bass);
-  for (const dt of B === 'noir' ? [0] : [-6, 6]) osc(M.bassWave, hz(m), t, end + .05, lp, dt);
+  lp.connect(e); e.connect(N.bass); e.connect(N.grind);
+  for (const dt of noir ? [0] : [-6, 6]) osc(M.bassWave, hz(m), t, end + .05, lp, dt);
 }
 function sub(t, m, len) {   // the bar's chord root, low
   while (m > 45) m -= 12; while (m < 30) m += 12;
   const e = ctx.createGain(), p = e.gain; p.setValueAtTime(0, t); p.linearRampToValueAtTime(.5, t + .03); p.setValueAtTime(.5, t + len - .06); p.linearRampToValueAtTime(0, t + len);
   e.connect(N.sub); osc(song.mix.subWave, hz(m), t, t + len + .02, e);
 }
-function lead(t, m, len) {   // detuned saws spread across the stereo field, a low-pass, a delay
-  const M = song.mix, n = M.leadVoices, end = t + Math.max(.08, len * .9), e = ctx.createGain(), p = e.gain;
-  const lp = filt('lowpass', M.leadWave === 'sawtooth' ? 3400 : 6000, 1);
+function lead(t, m, len) {   // detuned voices spread across the stereo field, a low-pass with an envelope, a glide on some tracks, a delay
+  const M = song.mix, n = M.leadVoices, f = hz(m), end = t + Math.max(.08, len - .02), e = ctx.createGain(), p = e.gain;
+  const lp = filt('lowpass', M.leadCut, 1);
+  if (M.leadEnv > 0) { lp.frequency.setValueAtTime(Math.min(16000, M.leadCut * (1 + 2 * M.leadEnv)), t); lp.frequency.exponentialRampToValueAtTime(M.leadCut, t + .25); }
   p.setValueAtTime(0, t); p.linearRampToValueAtTime(.3, t + .01); p.linearRampToValueAtTime(.22, end); p.linearRampToValueAtTime(0, end + .12);
   lp.connect(e).connect(N.lead);
+  const glide = M.leadGlide && leadHz && t - leadEnd < .3;   // slide in from the note just before
   for (let k = 0; k < n; k++) {
     const x = n > 1 ? k - (n - 1) / 2 : 0, pan = ctx.createStereoPanner(); pan.pan.value = x * .7; pan.connect(lp);
-    osc(M.leadWave, hz(m), t, end + .14, pan, x * M.detune);
+    const o = osc(M.leadWave, f, t, end + .14, pan, x * M.detune);
+    if (glide) { o.frequency.setValueAtTime(leadHz, t); o.frequency.exponentialRampToValueAtTime(f, t + M.leadGlide); }
   }
+  leadHz = f; leadEnd = end;
 }
 function pad(t, chord, len) {
-  const tones = song.parts.pad === 'noir' ? chord.slice(0, 4) : chord.slice(0, 3);
-  for (const m of tones) for (const dt of [-9, 9]) {
-    const e = ctx.createGain(), p = e.gain; p.setValueAtTime(0, t); p.linearRampToValueAtTime(.1, t + .5); p.setValueAtTime(.1, t + len); p.linearRampToValueAtTime(0, t + len + .8);
+  const tones = song.parts.pad === 'noir' ? chord.slice(0, 4) : chord.slice(0, 3), v = song.mix.padVoices, a = .2 / v;
+  for (const m of tones) for (let k = 0; k < v; k++) {
+    const dt = v > 1 ? (k / (v - 1) * 2 - 1) * 10 : 0;
+    const e = ctx.createGain(), p = e.gain; p.setValueAtTime(0, t); p.linearRampToValueAtTime(a, t + .5); p.setValueAtTime(a, t + len); p.linearRampToValueAtTime(0, t + len + .8);
     e.connect(N.padF); osc(song.mix.padWave, hz(m + 24), t, t + len + .85, e, dt);
   }
 }
-function guitar(t, root, kind, len) {   // 'chug': the root, palm-muted; 'chord': root, fifth and octave, ringing
-  const g = gtrNote(root), chord = kind === 'chord', dur = chord ? Math.min(len, 1.4) : Math.min(len, .24);
-  const notes = (chord ? [g, g + 7, g + 12] : [g]).map(m => gtrBuf.get(m)).filter(Boolean);   // a note not rendered yet is skipped
-  if (!notes.length) return;
-  N.amps.forEach((amp, i) => {
-    const t0 = t + i * .006, lp = filt('lowpass', chord ? 4000 : 1100), e = ctx.createGain(), p = e.gain;   // the second take a hair late
-    p.setValueAtTime(chord ? .45 : .9, t0);
-    if (chord) { p.linearRampToValueAtTime(.32, t0 + dur); p.setTargetAtTime(0, t0 + dur, .06); }   // rings, then lets go softly
-    else { p.exponentialRampToValueAtTime(.12, t0 + dur); p.setTargetAtTime(0, t0 + dur, .04); }
-    lp.connect(e).connect(amp);
-    for (const b of notes) {
-      const s = ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = 2 ** ((i ? 7 : -7) / 1200);
-      s.connect(lp); s.start(t0); s.stop(t0 + dur + .3);
-    }
+// One guitar hit on both takes. A chug is a palm-muted string at a constant level; a chord is root, fifth and octave, open,
+// strummed low to high. Each take picks its own render, a few ms of its own timing and its own level. The hit lasts dur
+// seconds (to the next guitar note: the hand chokes it), then fades over out seconds.
+function guitar(t, m, chord, dur, out) {
+  const ms = chord ? [m, m + 7, m + 12] : [m], n = TAKES[chord ? 0 : 1], h = hits++;
+  N.amps.forEach((A, i) => {
+    const v = (h + i) % n, bufs = ms.map(x => gtrBuf.get(key(x, chord ? 0 : 1, v)));
+    if (!bufs.every(Boolean)) return;   // not rendered yet: skipped
+    const t0 = t + .002 + rnd() * .005, e = ctx.createGain(), p = e.gain, lvl = (chord ? .5 : 1) * (.87 + rnd() * .26);
+    p.setValueAtTime(lvl, t0); p.setValueAtTime(lvl, t + dur); p.linearRampToValueAtTime(0, t + dur + out);
+    e.connect(A.pre);
+    bufs.forEach((b, j) => {
+      const s = ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = 2 ** ((i ? 4 : -4) / 1200);   // a fixed few cents per take
+      s.connect(e); s.start(t0 + j * .008 + (j ? rnd() * .006 - .003 : 0)); s.stop(t + dur + out + .02);
+    });
   });
 }
 
@@ -176,30 +212,35 @@ function sectionAt(bar) {   // [section, bar within it]: sections in order, then
   while (bar >= S[i].bars) bar -= S[i++].bars;
   return [S[i], bar];
 }
-const ring = (p, s) => { let k = s + 1; while (k < STEPS && p[k] !== 'chord') k++; return k - s; };   // a power chord rings on under the chugs until the next chord or the bar line
-const gap = (p, s) => { let k = s + 1; while (k < STEPS && p[k] === null) k++; return k - s; };   // steps until the next note or the bar line
+const gap = (p, s, wrap) => { let k = s + 1; while (k < (wrap ? s + STEPS : STEPS) && p[k % STEPS] == null) k++; return k - s; };   // steps to the next note (or the bar line)
 function play(t) {
   const sp = 60 / song.bpm / 4, s = step % STEPS, bar = Math.floor(step / STEPS), [X, b] = sectionAt(bar), L = X.layers, P = song.pat;
-  const n = song.chords.length, chord = song.chords[(((bar - song.sections[0].bars) % n) + n) % n], half = X.half && song.feel !== 'half';   // a half-feel track is already half time
+  const n = song.chords.length, ci = (((bar - song.sections[0].bars) % n) + n) % n, chord = song.chords[ci], half = X.half && song.feel !== 'half';   // a half-feel track is already half time
+  const has = x => L[x] && !(b < (X.enter?.[x] ?? 0));   // enter: a layer that starts later in the section
   if (s === 0) {
     const c = X.cut, sweep = Array.isArray(c), v = cutHz(sweep ? c[0] + (c[1] - c[0]) * (b + 1) / X.bars : c);
-    if (Math.abs(v - toneV) > 1) toneTo(t, v, sweep ? STEPS * sp : .3);
-    if (L.pad) pad(t, chord, STEPS * sp);
-    if (L.sub) sub(t, chord[0], STEPS * sp);
+    if (swap < 0 && Math.abs(v - toneV) > 1) toneTo(t, v, sweep ? STEPS * sp : .3);   // not while a switch closes it
+    if (has('pad')) pad(t, chord, STEPS * sp);
+    if (has('sub')) sub(t, chord[0], STEPS * sp);
+    if (has('guitar') && !b && !(bar && sectionAt(bar - 1)[0].layers.guitar))   // the guitar comes back: it swells in over a beat
+      for (const A of N.amps) { const g = A.fade.gain; g.cancelScheduledValues(t); g.setValueAtTime(.05, t); g.linearRampToValueAtTime(1, t + 4 * sp); }
   }
-  if (L.kick && P.kick[s] && (!half || s === 0 || s >= 10)) kick(t, P.kick[s]);
+  if (has('kick') && P.kick[s] && (!half || s === 0 || s >= 10)) kick(t, P.kick[s]);
   const F = b === X.bars - 1 && X.fill, filling = F && s >= F.findIndex(v => v > 0);   // the section's last bar: its fill takes the snare from its first hit on
   if (filling) { if (F[s]) snare(t, F[s]); }
-  else if (L.snare && (half ? s === 8 : P.snare[s])) snare(t, half ? 1 : P.snare[s]);
-  if (L.hat && P.hat[s] && !(filling && F[s])) hat(t, P.hat[s], .035);
-  if (L.open && P.open[s] && !(filling && F[s])) hat(t, .7, .16);
-  if (L.metal && P.metal[s]) metal(t, P.metal[s]);
-  if (L.bass && P.bass[s] !== null) bass(t, chord[0] + P.bass[s], gap(P.bass, s) * sp);
-  if (L.lead && X.lead !== undefined) {
-    const line = P.lead[X.lead], d = line[s], sc = SCALES[song.scale];
-    if (d !== null) lead(t, song.root + 24 + 12 * Math.floor(d / 7) + sc[((d % 7) + 7) % 7], Math.min(6, gap(line, s)) * sp);
+  else if (has('snare') && (half ? s === 8 : P.snare[s])) snare(t, half ? 1 : P.snare[s]);
+  if (has('hat') && P.hat[s] && !(filling && F[s])) hat(t, P.hat[s], song.mix.hatDecay);
+  if (has('open') && P.open[s] && !(filling && F[s])) hat(t, .7, .16);
+  if (has('metal') && P.metal[s]) metal(t, P.metal[s]);
+  const riff = X.gtr !== undefined && P.guitar[X.gtr], bl = song.bassLock && riff ? riff.map(g => g ? g.n : null) : P.bass;   // a locked bass plays the section's riff
+  if (has('bass') && bl[s] !== null) bass(t, chord[0] + bl[s], gap(bl, s) * sp);
+  if (has('lead') && X.lead !== undefined) { const x = P.lead[X.lead][s]; if (x) lead(t, leadMidi(song, ci, x.d), x.len * sp); }
+  const g = riff && riff[s];
+  if (has('guitar') && g) {
+    const m = gtrNote(chord[0]) + g.n, d = gap(riff, s, true);
+    if (b === X.bars - 1 && s + d >= STEPS && !sectionAt(bar + 1)[0].layers.guitar) guitar(t, m, true, (STEPS - s) * sp, 4 * sp);   // the section's last note before one without guitar rings and fades over a beat
+    else guitar(t, m, g.k === 'chord', g.k === 'chord' ? d * sp : Math.min(d * sp, .3), .03);
   }
-  if (L.guitar && P.guitar[s]) guitar(t, chord[0], P.guitar[s], (P.guitar[s] === 'chord' ? ring(P.guitar, s) : gap(P.guitar, s)) * sp);
 }
 function fade(t, sec) {   // stop placing notes; a waiting song starts once the fade is over
   const g = N.master.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + sec);
@@ -213,13 +254,21 @@ function pump() {
     if (want && step === swap) start(at);   // the next track takes over on the bar line
     play(at); at += 60 / song.bpm / 4; step++;
   }
-  for (let k = 0; k < 2 && gtrTodo.length; k++) { const m = gtrTodo.shift(); if (!gtrBuf.has(m)) gtrBuf.set(m, pluck(m)); }   // a few per tick: Start never stalls
+  for (let k = 0; k < 3 && gtrTodo.length; k++) { const x = gtrTodo.shift(); if (!gtrBuf.has(x)) gtrBuf.set(x, pluck(...x.split(' ').map(Number))); }   // a few per tick: Start never stalls
 }
 function start(t) {
-  song = want; want = null; swap = -1; step = 0; at = t;
+  song = want; want = null; swap = -1; step = 0; at = t; leadHz = 0;
   const M = song.mix;
   N.fb.gain.value = M.delay; N.delay.delayTime.value = M.delaySteps * 15 / song.bpm; N.vret.gain.value = M.reverb; N.padF.frequency.value = cutHz(M.padCut);
-  for (const d of N.drive) d.gain.value = .35 + .65 * M.drive;
+  N.bass.gain.value = .5 * (1 - .8 * M.bassDrive); N.grind.gain.value = 2.4 * M.bassDrive;
+  // guitar: gtrGain is the amp's gain into the first stage (drive is not used); the track's mid push, cab roll-off, sends, chorus
+  for (const A of N.amps) {
+    A.pre.gain.value = 1 + 2 * M.gtrGain; A.mid.frequency.value = M.gtrMid[0]; A.mid.gain.value = M.gtrMid[1];
+    for (const f of A.lp) f.frequency.value = M.gtrTone;
+    A.ch.gain.value = M.gtrChorus ? .5 : 0; A.dep.gain.value = M.gtrChorus;
+    A.fade.gain.cancelScheduledValues(t); A.fade.gain.setValueAtTime(1, t);
+  }
+  N.gv.gain.value = 2 * GTR * M.gtrVerb; N.gd.gain.value = 2 * GTR * M.gtrDelay;
   toneV = cutHz([].concat(song.sections[0].cut)[0]); const f = N.tone.frequency; f.cancelScheduledValues(t); f.setValueAtTime(toneV, t);
   // cancel past t: a switch's fade-out ends at t and must stay
   const g = N.master.gain; g.cancelScheduledValues(t + 1e-4); g.setValueAtTime(0, t); g.linearRampToValueAtTime(on ? VOL : 0, t + 1);
@@ -237,9 +286,10 @@ function wake() {
 /* ---------- api ---------- */
 // Call from a pointerdown or keydown handler; safe to call often.
 export function unlock() { if (!ctx) try { build(); } catch (e) { return; } if (want) queue(want); wake(); }
-// The same track keeps playing; a new one takes over on the next bar line while the old one fades over that bar.
+// The same track keeps playing; a new one takes over on a bar line about two bars on, while the old one closes its
+// filter and fades out over those bars.
 export function playSong(s) {
-  if (song && song.id === s.id) {   // asked back before the switch: keep this one
+  if (song && song.id === s.id) {   // asked back before the switch: keep this one (its filter reopens on the next bar)
     if (want && ctx) { want = null; swap = -1; const g = N.master.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(on ? VOL : 0, t + .3); }
     return;
   }
@@ -248,10 +298,10 @@ export function playSong(s) {
   if (!ctx) return;   // waits for unlock
   queue(s);
   if (!song) return;
-  const sp = 60 / song.bpm / 4; let k = Math.ceil(step / STEPS) * STEPS;
-  if ((k - step) * sp + at - ctx.currentTime < .3) k += STEPS;   // too close to the bar line: the one after
+  const sp = 60 / song.bpm / 4, k = Math.ceil((step + 24) / STEPS) * STEPS, end = at + (k - step) * sp, t = ctx.currentTime;   // 1.5 to 2.5 bars on
   swap = k;
-  const g = N.master.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, at + (k - step) * sp);
+  const g = N.master.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, end);
+  toneTo(t, cutHz(.05), end - t, true);
 }
 export function stopSong() { want = null; if (song && ctx) fade(ctx.currentTime, .4); }
 export function setOn(v) { on = !!v; if (ctx && song) { const g = N.master.gain; g.cancelScheduledValues(ctx.currentTime); g.setTargetAtTime(on ? VOL : 0, ctx.currentTime, .1); } wake(); }

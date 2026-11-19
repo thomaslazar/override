@@ -405,9 +405,22 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
 - `audio.js` is the player: `unlock` (first gesture builds the context), `playSong` (same id keeps playing; a new
   one switches on the next bar line), `stopSong`, `setOn`, `setHidden`, `setVolume`, `position()` (state, song,
   section, bar, step). Without a gesture the wanted track waits.
-- Guitar: Karplus-Strong notes rendered after the first unlock, two takes through an amp and cabinet each, panned
-  apart, with sends to the reverb and the tempo delay. A power chord rings on under the chugs until the next chord
-  or the bar line; chugs are palm-muted (about a quarter second) and every note lets go with a short soft release.
+- Guitar: Karplus-Strong strings rendered after the first unlock at 24 kHz, two renders per open pitch and three per
+  palm-muted one (seed, pick position, brightness). A palm mute is a damped string (60 dB down in about .2 s, a
+  one-pole low-pass in the loop), played at a constant level with a 30 ms end fade; a power chord (root, fifth,
+  octave, strummed 0, 8, 16 ms) rings until the next guitar note chokes it. Two takes, each its own render, a few
+  ms of timing and a level of its own, through their own amp: a high-pass, the track's mid push (`gtrMid`), two
+  mild tanh stages (curves scaled by their larger side, so no DC), a cabinet (110 Hz bump, 420 Hz scoop, gentle
+  2.7 kHz presence, two low-passes at `gtrTone`), optional chorus (`gtrChorus`), panned ±.95. The amp gain is
+  `gtrGain` (`drive` is not used). Reverb and delay sends come from the left take only. The guitar goes straight to
+  the master, not through the synths' section filter, about 7 dB below its first version. A section that brings the
+  guitar back swells it in over a beat; the last note before a section without it rings and fades over a beat.
+- The other instruments read the track's `mix`: bass cut, resonance, filter envelope (`bassEnv`) and drive
+  (`bassDrive`, a parallel drive bus); lead voices, detune, `leadCut`, `leadEnv`, `leadGlide`; pad wave, cut and
+  voices; kick pitch and decay, snare band-pass, closed hat length. The lead plays `leadMidi` notes held `len`
+  steps; with `bassLock` the bass plays the section's riff; `enter` holds a layer until that bar of the section.
+- Transitions: a new track takes over on the bar line 1.5 to 2.5 bars on; until then the old one's synth filter
+  closes and its master fades to silence. The new one starts with its two-bar intro.
 - In `ui.js`: window capture listeners (pointerup, touchend, keydown, pointerdown) call `unlock`. `start()` calls
   `playLevel()` (`playSong(songFor(S.level))` when music is on), so retries keep the track and a new level switches
   on its Start. `visibilitychange` calls `setHidden`.
