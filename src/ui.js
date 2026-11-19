@@ -805,7 +805,7 @@ const MROWS = ['kick', 'snare', 'hat', 'open', 'metal', 'bass', 'lead', 'guitar'
 function musicTab(body){
   const max = DEV ? MAX_LEVEL : run.best, inp = el('input'), facts = el('p'), where = el('p', null, 'where'), grid = el('div', null, 'mgrid');
   Object.assign(inp, { type: 'number', min: 1, max, value: juked && SND.position().song ? SND.position().song.level : S.level, inputMode: 'numeric' }); inp.setAttribute('aria-label', t('pickLevel'));
-  const lv = () => clampLevel(inp.value, max, S.level), cached = [0, null], song = () => { const n = lv(); return cached[0] === n ? cached[1] : (cached = [n, songFor(n)])[1] };
+  const lv = () => clampLevel(inp.value, max, S.level), cached = [0, null], song = () => { const n = lv(); return cached[0] === n ? cached[1] : (cached[0] = n, cached[1] = songFor(n)) };
   const live = () => { const p = SND.position(); return p.state === 'play' && p.song.id === song().id ? p : null };
   const play = btn('', () => {
     SND.unlock(); juked = true;
