@@ -1,0 +1,155 @@
+# Music
+
+Status: for the owner's review. Branch: `feat/music`.
+
+## Intent
+
+Override gets generated music, one track per level, in a gritty cyberpunk sound: sawtooth basses and
+leads, and a grungy distorted guitar made in code. The owner wants three styles, each on its own and
+mixed with each other, and more variety than Splice, whose dark techno is good but wears thin after a
+while ("a bit of pep and divergence").
+
+## Goals
+
+- One track per level, generated from the level number, the same on every retry and different on the
+  next level.
+- Three styles and blends of them:
+  - **Darksynth** (Perturbator, Carpenter Brut): driving sawtooth bass, big detuned saw leads, gated
+    drums, about 110 to 130 bpm.
+  - **Industrial** (Nine Inch Nails): distorted guitar chugs and power chords, mechanical drums,
+    metallic hits, more grind than melody.
+  - **Noir** (Cyberpunk 2077, Deus Ex): heavy sub bass, dark pads, a slower or half-time feel,
+    tension over drive.
+  - **Blend:** a level may take its parts from different styles (for example darksynth drums under an
+    industrial guitar).
+- Variety between levels: style, tempo, key, chord progression, drum feel (straight, half-time,
+  broken), lead instrument. Neighbouring levels never share a style (the same rule as goal colours).
+- Variety within a track: a short intro (1 or 2 bars, so the groove is there within seconds), then 4 to
+  6 distinct sections before anything repeats: for example a breakdown with only guitar and kick, a
+  half-time drop, a lead that changes on its repeat, fills that differ per section.
+- A Music tab in the menu, in the form of Splice's: a player for any level's track up to the best level
+  (any level on a local build), with the track's facts and its patterns lit step by step.
+- A Music switch and a volume slider in Settings.
+
+## Non-goals
+
+- Sound effects (matches, specials, payout): a later round. The owner wants to concentrate on music.
+- Music that reacts to play (intensity as moves run low): left out for now, levels are quick.
+- Win and loss endings (a rising run, a power-down): left out for now.
+- One track per run of levels: later, if one track per level turns out too short (see Later).
+
+## Anti-goals
+
+- **No glitch sounds.** None of Splice's falling square-wave blip (`blip`), no static noise bursts
+  (`grit`), no bitcrusher (`crush`). The owner dislikes them.
+- **Not chiptune.** No square or pulse leads, no 8-bit arps.
+- Not Splice's dark techno: not a kick on every beat on every level, not one chord most of the time, not
+  the same section order on every track.
+- No audio files: every sound is made in code, as in Splice.
+
+## Constraints
+
+- Vanilla ES modules, no dependencies, no build step (CLAUDE.md).
+- The generator is pure (no DOM, no audio) and seeded from the level with its own channel
+  (`hash(level, 59)`, unused so far), so the music never shifts a level's other draws.
+- iOS: audio starts only from a gesture; the silent switch must mute it; suspending must not squeak.
+  Splice's player already handles all three.
+- Storage keys start with `override-`: `override-music` (on or off, on by default) and
+  `override-volume` (0 to 100 in steps of 5, default 100).
+- New files go into `SHELL` in `sw.js` (rename `CACHE` to `override-8`) and into the workflow's copy step.
+- No em-dashes in copy; typographic apostrophes; all visible text in `lang/en.json`.
+
+## Approaches
+
+1. **Reuse Splice's player, new music and instruments (picked by the owner).** Take Splice's
+   `src/audio.js` scheduler and its iOS handling (unlock on gesture, ambient audio session, fade before
+   suspend, lookahead on the audio clock); rewrite the generator and every instrument. Keeps what is
+   proven on the owner's phone.
+2. A new engine from scratch. Solves the same iOS problems again for no gain.
+3. Recorded samples for guitar and drums. The most real guitar, but audio files, a bigger download and
+   licence questions; a fallback only if the code guitar disappoints.
+
+## How it plays (decided with the owner)
+
+- **Per level.** The level's track starts when the player presses Start on the level start screen,
+  fading in on the next bar line.
+- **Fail, try again, restart level:** the same track keeps playing, not restarted. The loss sheet and the
+  start screen do not stop it.
+- **Win:** the track plays on through the win sheet and the next level's start screen; the next track
+  starts on Start.
+- **Menu:** the track keeps playing (except while the Music tab plays another one, see below).
+- **Hidden page:** the audio pauses (Splice's fade then suspend) and continues on return.
+- **Music off:** silence; the Music tab still plays when asked, like Splice.
+
+## Sound (the builder's calls, within the styles above)
+
+- **Guitar:** a plucked string by Karplus-Strong, rendered once into buffers when the music starts (per
+  needed pitch, or one per string and pitch-shifted by playback rate), through heavy distortion (a
+  wave shaper) and a speaker cabinet (low-pass and a mid peak). Palm-muted chugs (short, damped) and
+  power chords (root, fifth, octave). Tried early; if it does not convince the owner, recorded samples
+  are the fallback (approach 3) and come back to the owner first.
+- **Darksynth:** detuned saw stacks for leads, saw bass with a filter envelope, gated snare (short
+  reverb, hard cut), driving 8th or 16th bass.
+- **Industrial:** guitar, distorted drums, metallic hits (a short inharmonic tone, not a glitch blip),
+  steady mechanical patterns.
+- **Noir:** sine or triangle sub bass, slow saw pads through a low-pass, sparse drums, half time.
+- Splice's reverb (generated impulse), delay, compressor and kick ducking can stay.
+
+## Music tab
+
+A new menu tab, Music, between Run and Settings. Like Splice's:
+
+- a level picker (minus, number, plus) up to the best level, any level on a local build;
+- play and stop;
+- the track's facts: style or blend, tempo, key, scale;
+- its patterns lit step by step, with the section name and the bar;
+- it opens on the current level, so the running track shows live;
+- while it plays another level's track, the game's track stops; closing the menu goes back to the
+  level's own track (or silence when music is off).
+
+No ICE choice, moods or endings (Splice's tab has them; Override has none of them).
+
+## Order of work
+
+The first deliverable is the engine and the Music tab, so the owner can listen early on the local server
+from their phone (`http://<laptop-ip>:8081`, over the home wifi) before the rest is wired in. Then the
+playback in the game, Settings, docs.
+
+## Tests
+
+- `tests/music.test.mjs`: the same level gives the same track; neighbouring levels differ in style;
+  every track has a short intro and 4 to 6 sections before it loops; no part uses a square wave; every
+  pattern has 16 steps per bar; tempo, key and notes in range.
+- The player is not unit tested (Web Audio), as in Splice; checked by ear on the owner's phone.
+
+## Later
+
+- One track per run (4 to 6 levels) instead of per level, if a track per level is over too soon: the
+  game asks one place which track is current, so that is a small change. Today the five-level difficulty
+  wave (peak every 5th level, then a breather) would be the unit; real runs are roadmap item 6.
+- Sound effects, reaction to play, endings.
+- The comms lines in story order per run.
+
+## Calls made after the builder check (my calls, for the owner to check)
+
+- **Neighbour rule:** a track has a main style (the style of most of its parts; a blend names one). Level
+  n and level n + 1 never share the main style; built like `goalColours` (odd levels draw freely, even
+  levels avoid both neighbours). Tested over levels 1 to 300.
+- **Loudness:** volume 100 is about as loud as Splice at 100. The guitar and saw stacks are mixed down to
+  fit, with the compressor plus a limiter at the end so a full blend never clips.
+- **Guitar first:** the first deliverable includes the guitar, so the owner can judge it before the
+  other styles are polished. Its buffers render after the first unlock, in small pieces, so the Start
+  tap never stalls; a track whose guitar is not ready yet starts without it for a bar or two.
+- **Phone listening:** a local build is any host but `github.io` (`DEV` in `src/ui.js`), so the phone on
+  `http://<laptop-ip>:8081` gets every level in the Music tab and the level picker.
+- **When a track starts:** whenever a level is in play and audio is unlocked. That is the Start tap
+  normally; after a reload that resumes a saved board (no start screen), the first tap on the page.
+  Switching Music on in Settings starts the level's track at once.
+- **Section length:** 4 or 8 bars by section kind (the intro 1 or 2), so a track runs about 1 to 2 minutes
+  before it repeats. If that repeats too soon in play, longer sections or more of them are a tuning step.
+
+## Left to the builder
+
+Tempo ranges per style, the section kinds and their order rules, chord progressions, scales, the exact
+instruments and mix, how blends pick their parts, how the Music tab draws its patterns (follow Splice's
+look), and the file split (`src/music.js` pure generator, `src/audio.js` player, as in Splice).
