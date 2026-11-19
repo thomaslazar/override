@@ -804,7 +804,7 @@ const mn = (k, pre = '') => k === 'bass' && pre === 'lane' ? t('lane_bass') : k 
 const MROWS = ['kick', 'snare', 'hat', 'open', 'metal', 'bass', 'lead', 'guitar'];
 function musicTab(body){
   const max = DEV ? MAX_LEVEL : run.best, inp = el('input'), facts = el('p'), where = el('p', null, 'where'), grid = el('div', null, 'mgrid');
-  Object.assign(inp, { type: 'number', min: 1, max, value: S.level, inputMode: 'numeric' }); inp.setAttribute('aria-label', t('pickLevel'));
+  Object.assign(inp, { type: 'number', min: 1, max, value: juked && SND.position().song ? SND.position().song.level : S.level, inputMode: 'numeric' }); inp.setAttribute('aria-label', t('pickLevel'));
   const lv = () => clampLevel(inp.value, max, S.level), song = () => songFor(lv());
   const live = () => { const p = SND.position(); return p.state === 'play' && p.song.id === song().id ? p : null };
   const play = btn('', () => {
@@ -823,12 +823,12 @@ function musicTab(body){
       (k === 'lead' ? g.pat.lead[0] : g.pat[k]).forEach((v, i) => { const c = el('i'); c.dataset.k = k; c.dataset.i = i; if (k === 'bass' || k === 'lead' || k === 'guitar' ? v !== null : +v > 0) { c.className = 'on'; c.style.setProperty('--v', k === 'bass' || k === 'lead' || k === 'guitar' ? 1 : v) } cells.push(c) });
     }
     grid.replaceChildren(...cells); last = null;
-    if (juked && SND.position().state !== 'idle') SND.playSong(g);   // follow the picker while playing
   };
-  const step = d => { inp.value = clampLevel(+lv() + d, max, S.level); draw() };
+  const follow = () => { draw(); if (juked && SND.position().state !== 'idle') SND.playSong(song()) };   // the picker moves the playing track
+  const step = d => { inp.value = clampLevel(+lv() + d, max, S.level); follow() };
   const dn = btn('−', () => step(-1)), up = btn('+', () => step(1));
   dn.setAttribute('aria-label', t('levelDown')); up.setAttribute('aria-label', t('levelUp'));
-  inp.onchange = draw; inp.onkeydown = e => { if (e.key === 'Enter') inp.blur() };
+  inp.onchange = follow; inp.onkeydown = e => { if (e.key === 'Enter') inp.blur() };
   const row = el('div', null, 'seg pick'); row.append(dn, inp, up);
   const frame = () => {   // light the step that sounds now; stops with the tab or the menu
     if ($('#menu').hidden || !where.isConnected) return;
