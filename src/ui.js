@@ -2,6 +2,8 @@
 import { move, tool, finale, won, lost, fromSave, toSave, hash, mulberry32, validMoves, dead, isDrop, applyGear } from './core.js';
 import { ITEMS, deckFrom, payout, lootFor, gearFor, buy, take, add } from './deck.js';
 import { paletteFor } from './palette.js';
+import { songFor, STEPS } from './music.js';
+import * as SND from './audio.js';
 import { PLAYS_MAX, logFrom, attemptOf, startAttempt, resume, logMove, entryOf, close, setOn, trim, fileOf } from './plays.js';
 import { chapterOf, ENC_FROM, FW_FROM, DROP_FROM, MAX_LEVEL, clampLevel } from './levels.js';
 
@@ -68,11 +70,16 @@ let deck; try { deck = deckFrom(JSON.parse(store.get('override-deck'))) } catch 
 export const saveDeck = () => store.set('override-deck', JSON.stringify(deck));
 const priceOf = id => ITEMS.find(x => x.id === id).price;
 /* ---------- play log ---------- */
+let music = store.get('override-music') !== '0', volume = 100;   // volume: percent of the mix level
+{ const v = parseInt(store.get('override-volume'), 10); if (v >= 0 && v <= 100) volume = v }
+SND.setOn(music); SND.setVolume(volume / 100);
+for (const ev of ['pointerup', 'touchend', 'keydown', 'pointerdown']) addEventListener(ev, SND.unlock, { capture: true, passive: true });
+const playLevel = () => { if (music && S) SND.playSong(songFor(S.level)) };
 let plog; try { plog = logFrom(JSON.parse(store.get('override-plays'))) } catch { plog = logFrom(null) }
 let t0 = Date.now(), base = 0;   // seconds played: base from before a reload, plus time since t0 (page visible)
 const secs = () => Math.round(base + (document.hidden ? 0 : (Date.now() - t0) / 1000));
 // pause the clock while the page is hidden: fold elapsed time into base, restart t0 on return
-document.addEventListener('visibilitychange', () => { if (document.hidden) { base += (Date.now() - t0) / 1000 } else t0 = Date.now() });
+document.addEventListener('visibilitychange', () => { SND.setHidden(document.hidden); if (document.hidden) { base += (Date.now() - t0) / 1000 } else t0 = Date.now() });
 const savePlays = () => { trim(plog, PLAYS_MAX); store.set('override-plays', JSON.stringify(plog)) };
 const openAttempt = () => { const a = plog.attempts.at(-1); return a && a.end === null ? a : null };
 // fresh: a new attempt (level start, restart); else continue the saved one after a reload.
@@ -181,7 +188,7 @@ function shop(back){
 }
 function start(){
   busy = false; grace = performance.now() + 400; sel = -1; armed = null;
-  sync(); fit(); hud(); unlockScene(false);
+  sync(); fit(); hud(); unlockScene(false); playLevel();
   prefetch(S.level, S.fails, Number.isInteger(S.pick) ? S.pick : 0);
   if (won(S)) win(); else if (lost(S)) lose(true);
 }
@@ -735,7 +742,7 @@ let toastTimer; function toast(s){ const el = $('#toast'); el.textContent = s; e
 let dismissable = false;
 let artTimer;
 const closeSheet = () => { $('#sheet').classList.remove('on'); clearInterval(artTimer); grace = performance.now() + 400 };
-const closeMenu = () => { $('#menu').hidden = true; grace = performance.now() + 400 };
+const closeMenu = () => { $('#menu').hidden = true; grace = performance.now() + 400; if (juked) { juked = false; if (music) playLevel(); else SND.stopSong() } };
 const closeSheets = () => { closeSheet(); closeMenu() };
 // buttons: [label, fn, main]. dismiss: tap outside the card or Escape closes it (win and loss sheets never dismiss).
 function showSheet(title, text, buttons, dismiss, art){
@@ -783,10 +790,63 @@ let tab = 0;
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e };
 const btn = (label, fn, cls = 'btn') => { const b = el('button', label, cls); b.onclick = fn; return b };
 const confirmSheet = (text, fn) => showSheet(text, '', [[t('yes'), fn, true], [t('cancel'), () => {}]], true);
+// Music tab: any level's track (up to the best reached; every level on a local build), its facts and patterns lit as it plays.
+// It plays even with music off; closing the menu goes back to the level's own track (or silence).
+let juked = false;
+const MNAME = {
+  darksynth: () => t('style_darksynth'), industrial: () => t('style_industrial'), noir: () => t('style_noir'),
+  drums: () => t('part_drums'), bass: () => t('part_bass'), lead: () => t('part_lead'), pad: () => t('part_pad'),
+  minor: () => t('scale_minor'), phrygian: () => t('scale_phrygian'), dorian: () => t('scale_dorian'), harmonic: () => t('scale_harmonic'),
+  kick: () => t('lane_kick'), snare: () => t('lane_snare'), hat: () => t('lane_hat'), open: () => t('lane_open'), metal: () => t('lane_metal'), guitar: () => t('lane_guitar'),
+  intro: () => t('sec_intro'), verse: () => t('sec_verse'), build: () => t('sec_build'), drive: () => t('sec_drive'), breakdown: () => t('sec_breakdown'), drop: () => t('sec_drop'), climax: () => t('sec_climax'),
+};
+const mn = (k, pre = '') => k === 'bass' && pre === 'lane' ? t('lane_bass') : k === 'lead' && pre === 'lane' ? t('lane_lead') : MNAME[k]();
+const MROWS = ['kick', 'snare', 'hat', 'open', 'metal', 'bass', 'lead', 'guitar'];
+function musicTab(body){
+  const max = DEV ? MAX_LEVEL : run.best, inp = el('input'), facts = el('p'), where = el('p', null, 'where'), grid = el('div', null, 'mgrid');
+  Object.assign(inp, { type: 'number', min: 1, max, value: S.level, inputMode: 'numeric' }); inp.setAttribute('aria-label', t('pickLevel'));
+  const lv = () => clampLevel(inp.value, max, S.level), song = () => songFor(lv());
+  const live = () => { const p = SND.position(); return p.state === 'play' && p.song.id === song().id ? p : null };
+  const play = btn('', () => {
+    SND.unlock(); juked = true;
+    if (live()) SND.stopSong(); else { SND.setOn(true); SND.playSong(song()) }
+  });
+  let last;
+  const draw = () => {
+    inp.value = lv(); const g = song(), notes = t('noteNames').split(','), b = x => `<b>${x}</b>`;
+    const odd = Object.entries(g.parts).filter(([, v]) => v !== g.style).map(([k, v]) => `${mn(v)} ${mn(k)}`);
+    facts.innerHTML = (odd.length ? t('musicBlend', { main: b(mn(g.style)), odd: odd.join(', ') }) : b(mn(g.style)))
+      + '<br>' + t('musicMeta', { bpm: b(g.bpm), key: b(notes[g.root % 12]), scale: b(mn(g.scale)) });
+    const cells = [];
+    for (const k of MROWS) {
+      const l = el('span', mn(k, 'lane')); l.dataset.k = k; cells.push(l);
+      (k === 'lead' ? g.pat.lead[0] : g.pat[k]).forEach((v, i) => { const c = el('i'); c.dataset.k = k; c.dataset.i = i; if (k === 'bass' || k === 'lead' || k === 'guitar' ? v !== null : +v > 0) { c.className = 'on'; c.style.setProperty('--v', k === 'bass' || k === 'lead' || k === 'guitar' ? 1 : v) } cells.push(c) });
+    }
+    grid.replaceChildren(...cells); last = null;
+    if (juked && SND.position().state !== 'idle') SND.playSong(g);   // follow the picker while playing
+  };
+  const step = d => { inp.value = clampLevel(+lv() + d, max, S.level); draw() };
+  const dn = btn('−', () => step(-1)), up = btn('+', () => step(1));
+  dn.setAttribute('aria-label', t('levelDown')); up.setAttribute('aria-label', t('levelUp'));
+  inp.onchange = draw; inp.onkeydown = e => { if (e.key === 'Enter') inp.blur() };
+  const row = el('div', null, 'seg pick'); row.append(dn, inp, up);
+  const frame = () => {   // light the step that sounds now; stops with the tab or the menu
+    if ($('#menu').hidden || !where.isConnected) return;
+    const p = live(), key = p ? p.section.name + p.bar + ':' + p.step : '';
+    if (key !== last) {
+      last = key; const X = p?.section;
+      for (const c of grid.children) { c.classList.toggle('off', !!X && !X.layers[c.dataset.k]); if (c.tagName === 'I') c.classList.toggle('now', !!p && +c.dataset.i === p.step) }
+      where.textContent = p ? t('musicWhere', { part: mn(X.name), n: p.bar + 1, of: X.bars }) : t('musicIdle');
+      play.textContent = p ? t('musicStop') : t('musicPlay');
+    }
+    requestAnimationFrame(frame);
+  };
+  body.append(el('label', t('pickLevel')), row, play, facts, where, grid); draw(); requestAnimationFrame(frame);
+}
 function renderMenu(){
   const m = $('#menu'); m.textContent = '';
   const tabs = el('div', null, 'tabs');
-  [t('tabRun'), t('tabSettings'), t('tabInfo')].forEach((l, i) => { const b = btn(l, () => { tab = i; renderMenu() }, i === tab ? 'on' : ''); tabs.append(b) });
+  [t('tabRun'), t('tabMusic'), t('tabSettings'), t('tabInfo')].forEach((l, i) => { const b = btn(l, () => { tab = i; renderMenu() }, i === tab ? 'on' : ''); tabs.append(b) });
   const body = el('div', null, 'menu-body');
   if (tab === 0) {
     // level picker: up to the best level reached, any level on a local build
@@ -805,13 +865,22 @@ function renderMenu(){
     el('p', t('bestLevel', { n: run.best })),
     btn(t('restart'), () => confirmSheet(t('restartAsk'), () => brief(S.level, S.fails))),
     btn(t('startOver'), () => confirmSheet(t('startOverAsk'), () => { for (const k of ['override-v1', 'override-run', 'override-best', 'override-deck']) try { localStorage.removeItem(k) } catch {} location.reload() })));
-  if (tab === 1) {
+  if (tab === 1) musicTab(body);
+  if (tab === 2) {
     const sel = el('select'); for (const [c, n] of Object.entries(LANGS)) { const o = el('option', n); o.value = c; o.selected = c === document.documentElement.lang; sel.append(o) }
     sel.onchange = async () => { store.set('override-lang', sel.value); await setLang(sel.value); hud(); renderMenu() };
     body.append(el('label', t('language')), sel, el('label', t('palette')));
     const cur = store.get('override-palette') === 'colourblind' ? 'colourblind' : 'standard', seg = el('div', null, 'seg');
     for (const [k, l] of [['standard', t('paletteStandard')], ['colourblind', t('paletteColourblind')]]) seg.append(btn(l, () => { store.set('override-palette', k); readPal(); hud(); renderMenu() }, k === cur ? 'on' : ''));
-    body.append(seg, el('label', t('playLog')), el('p', t('playLogText')));
+    body.append(seg, el('label', t('music')));
+    const mseg = el('div', null, 'seg');
+    for (const [on, l] of [[false, t('off')], [true, t('on')]]) mseg.append(btn(l, () => {
+      if (on === music) return;
+      music = on; store.set('override-music', on ? '1' : '0'); SND.setOn(on); if (on) playLevel(); renderMenu();
+    }, on === music ? 'on' : ''));
+    const vol = el('input'); Object.assign(vol, { type: 'range', min: 0, max: 100, step: 5, value: volume }); vol.setAttribute('aria-label', t('volume'));
+    vol.oninput = () => { volume = +vol.value; SND.setVolume(volume / 100); store.set('override-volume', String(volume)) };
+    body.append(mseg, el('label', t('volume')), vol, el('label', t('playLog')), el('p', t('playLogText')));
     const lseg = el('div', null, 'seg');
     for (const [on, l] of [[false, t('off')], [true, t('on')]]) lseg.append(btn(l, () => {
       if (on === plog.on) return;
@@ -822,7 +891,7 @@ function renderMenu(){
     if (plog.on) body.append(el('p', t('playLogCount', { n: plog.attempts.length })), btn(t('playLogDownload'), downloadLog));
     if (plog.attempts.length) body.append(btn(t('playLogClear'), () => confirmSheet(t('playLogClearAsk'), () => { plog.attempts = plog.attempts.filter(x => plog.on && x === openAttempt()); savePlays(); renderMenu() })));
   }
-  if (tab === 2) {
+  if (tab === 3) {
     const a = el('a', t('github')); a.href = 'https://github.com/thomaslazar/override'; a.target = '_blank'; a.rel = 'noopener';
     body.append(el('h2', 'Override'), el('h3', t('howTitle')), el('p', t('howText')), el('p', t('fair')), btn(t('share'), share, 'btn main'), a, el('p', t('licence')), el('p', t('font')));
   }

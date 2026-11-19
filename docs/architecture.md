@@ -387,3 +387,20 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   `{ best, fails }`. `override-best` holds the best score per level. A save that fails `validSave` but holds an integer `level` restarts that
   level fresh (keeping a valid `fails`). `?level=N` works off GitHub Pages only (`DEV`).
 - Text is `t(key, {placeholders})` over `lang/en.json`; never put visible text in code.
+
+## Music (`src/music.js`, `src/audio.js`)
+
+- `songFor(level)` (pure, seeded from the level) returns a Song: `id`, `style`, `parts` (drums, bass, lead, pad; a
+  blend names one part from another style), `bpm`, `root`, `scale`, `chords`, `pat` (16-step patterns per
+  instrument; `lead` holds three lines), `sections` (`name`, `bars`, `layers`, `fill`), `loop`, `mix`.
+  `styleFor(level)` never repeats between neighbouring levels.
+- `audio.js` is the player: `unlock` (first gesture builds the context), `playSong` (same id keeps playing; a new
+  one switches on the next bar line), `stopSong`, `setOn`, `setHidden`, `setVolume`, `position()` (state, song,
+  section, bar, step). Without a gesture the wanted track waits.
+- In `ui.js`: window capture listeners (pointerup, touchend, keydown, pointerdown) call `unlock`. `start()` calls
+  `playLevel()` (`playSong(songFor(S.level))` when music is on), so retries keep the track and a new level switches
+  on its Start. `visibilitychange` calls `setHidden`.
+- Music tab (`musicTab`): level picker (up to `run.best`, any level when `DEV`), play and stop (works with music
+  off), facts, and a pattern grid lit from `position()` on `requestAnimationFrame` (stops when the tab or menu
+  closes). `closeMenu` returns to the level's track, or stops it if music is off.
+- Settings: Music off/on and Volume (0 to 100, step 5). Keys: `override-music` (`'0'` off), `override-volume`.
