@@ -820,7 +820,7 @@ function musicTab(body){
     const cells = [];
     for (const k of MROWS) {
       const l = el('span', mn(k, 'lane')); l.dataset.k = k; cells.push(l);
-      (k === 'lead' ? g.pat.lead[0] : g.pat[k]).forEach((v, i) => { const c = el('i'); c.dataset.k = k; c.dataset.i = i; if (k === 'bass' || k === 'lead' || k === 'guitar' ? v !== null : +v > 0) { c.className = 'on'; c.style.setProperty('--v', k === 'bass' || k === 'lead' || k === 'guitar' ? 1 : v) } cells.push(c) });
+      (k === 'lead' || k === 'guitar' ? g.pat[k][0] : g.pat[k]).forEach((v, i) => { const c = el('i'); c.dataset.k = k; c.dataset.i = i; if (k === 'bass' || k === 'lead' || k === 'guitar' ? v !== null : +v > 0) { c.className = 'on'; c.style.setProperty('--v', k === 'bass' || k === 'lead' || k === 'guitar' ? 1 : v) } cells.push(c) });
     }
     grid.replaceChildren(...cells); last = null;
   };

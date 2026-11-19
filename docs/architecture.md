@@ -391,9 +391,17 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
 ## Music (`src/music.js`, `src/audio.js`)
 
 - `songFor(level)` (pure, seeded from the level) returns a Song: `id`, `style`, `parts` (drums, bass, lead, pad; a
-  blend names one part from another style), `bpm`, `root`, `scale`, `chords`, `pat` (16-step patterns per
-  instrument; `lead` holds three lines), `sections` (`name`, `bars`, `layers`, `fill`), `loop`, `mix`.
-  `styleFor(level)` never repeats between neighbouring levels.
+  blend names one part from another style), `bpm`, `root`, `scale`, `feel`, `chords`, `prog` (chord roots as scale
+  degrees), `bassLock`, `pat` (16-step patterns per instrument), `sections` (`name`, `bars`, `layers`, `cut`, `fill`,
+  and `lead`, `gtr`, `enter`, `half` where they apply), `loop`, `mix` (musical settings plus per-track instrument
+  colour from its own stream). `styleFor(level)` never repeats between neighbouring levels.
+- Lead: three bars (call, answer, climax) of `{ d, len }` at onsets; `d` counts scale steps above the bar's chord
+  root, `leadMidi(song, chord, d)` gives the note. Its rhythm sits on the 8ths the bass hits in both half bars (the
+  plain 8th grid when the bass is sparse), with a 1 or 2 beat motif, an answer in a new rhythm, chord tones on the
+  beat and at most one pushed (anticipated) beat, plus a pickup in the climax when its grid is full.
+- Guitar: `pat.guitar` holds riff variations (main, answer, climax) of `{ k: 'chug' | 'chord', n }`, `n` semitones
+  above the bar's chord root; sections pick one with `gtr`. With `bassLock` the bass follows the section's riff.
+- Every intro is two bars with no kick in its first (`enter: { kick: 1 }` when it has one) and its filter opening.
 - `audio.js` is the player: `unlock` (first gesture builds the context), `playSong` (same id keeps playing; a new
   one switches on the next bar line), `stopSong`, `setOn`, `setHidden`, `setVolume`, `position()` (state, song,
   section, bar, step). Without a gesture the wanted track waits.

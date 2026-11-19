@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { songFor, styleFor, STYLES, STEPS, SCALES } from '../src/music.js';
+import { songFor, styleFor, leadMidi, STYLES, STEPS, SCALES } from '../src/music.js';
 
 const L = Array.from({ length: 300 }, (_, i) => i + 1);
 test('same level, same track', () => { for (const l of [1, 7, 150]) assert.deepEqual(songFor(l), songFor(l)) });
@@ -14,7 +14,7 @@ test('no square waves, anywhere', () => { for (const l of L) assert.ok(!JSON.str
 test('shape: intro, 4 to 6 sections, bar lengths, loop', () => {
   for (const l of L) {
     const s = songFor(l), [intro, ...rest] = s.sections;
-    assert.ok(intro.bars === 1 || intro.bars === 2);
+    assert.equal(intro.bars, 2);
     assert.ok(rest.length >= 4 && rest.length <= 6);
     for (const x of rest) assert.ok(x.bars === 4 || x.bars === 8);
     assert.ok(s.loop >= 1 && s.loop < s.sections.length);
@@ -27,19 +27,70 @@ test('ranges', () => {
     const s = songFor(l);
     assert.ok(Number.isInteger(s.bpm) && s.bpm >= 80 && s.bpm <= 150);
     assert.ok(s.root >= 28 && s.root <= 47 && SCALES[s.scale]);
-    for (const k of ['kick', 'snare', 'hat', 'open', 'metal', 'bass', 'guitar']) assert.equal(s.pat[k].length, STEPS);
-    for (const v of s.pat.lead) assert.equal(v.length, STEPS);
+    for (const k of ['kick', 'snare', 'hat', 'open', 'metal', 'bass']) assert.equal(s.pat[k].length, STEPS);
+    assert.equal(s.pat.lead.length, 3);
+    for (const v of s.pat.lead) { assert.equal(v.length, STEPS); v.forEach((x, i) => x && assert.ok(x.len >= 1 && i + x.len <= STEPS)) }
+    assert.ok(s.pat.guitar.length >= 1 && s.pat.guitar.length <= 3);
+    for (const v of s.pat.guitar) { assert.equal(v.length, STEPS); for (const g of v) if (g) assert.ok(['chug', 'chord'].includes(g.k) && g.n >= 0 && g.n <= 12) }
+    for (const x of s.sections) if (x.layers.guitar) assert.ok(s.pat.guitar[x.gtr]?.some(Boolean));
+    assert.equal(s.prog.length, s.chords.length);
     for (const c of s.chords) for (const m of c) assert.ok(m >= 24 && m <= 96);
   }
 });
 test('sections differ: not every section has the same layers', () => {
   for (const l of L) assert.ok(new Set(songFor(l).sections.map(x => JSON.stringify(x.layers))).size >= 3);
 });
-test('styles sound different: industrial has guitar, noir runs slower than darksynth', () => {
+test('styles sound different: industrial has guitar, noir in half time near the others\u2019 tempo', () => {
   const by = st => L.map(songFor).filter(s => s.style === st);
   assert.ok(by('industrial').every(s => s.sections.some(x => x.layers.guitar)));
-  const avg = a => a.reduce((x, s) => x + s.bpm, 0) / a.length;
-  assert.ok(avg(by('noir')) < avg(by('darksynth')));
+  for (const s of by('noir')) assert.ok(s.bpm >= 100 && s.bpm <= 124 && s.feel === 'half', `level ${s.level}`);
+});
+test('intro: two bars, no kick in its first bar, the filter opening', () => {
+  for (const l of L) {
+    const [x] = songFor(l).sections;
+    assert.ok(!x.layers.kick || x.enter?.kick >= 1);
+    assert.ok(Array.isArray(x.cut) && x.cut[0] < x.cut[1]);
+  }
+});
+const onsets = v => v.flatMap((x, i) => x ? [i] : []);
+test('lead: chord tones on the beat in most bars', () => {
+  let bars = 0, good = 0;
+  for (const l of L) {
+    const s = songFor(l), sc = SCALES[s.scale], tonic = [0, 2, 4].map(k => (s.root + sc[k]) % 12);
+    for (const v of s.pat.lead) s.chords.forEach((ch, c) => {
+      const pcs = ch.map(m => m % 12), beat = [0, 4, 8, 12].filter(i => v[i]).map(i => leadMidi(s, c, v[i].d) % 12);
+      bars++; if (beat.every(m => pcs.includes(m) || tonic.includes(m))) good++;
+    });
+  }
+  assert.ok(good / bars > .9, `${good} of ${bars}`);
+});
+test('lead: at most two onsets per bar off the 8th grid, and the three lines differ in rhythm', () => {
+  for (const l of L) {
+    const v = songFor(l).pat.lead;
+    for (const b of v) assert.ok(onsets(b).filter(i => i % 2).length <= 2, `level ${l}`);
+    assert.equal(new Set(v.map(b => String(onsets(b)))).size, 3, `level ${l}`);
+  }
+});
+test('lead sits on the bass: on-grid onsets land on bass hits when the bass repeats each half bar', () => {
+  for (const l of L) {
+    const s = songFor(l), hits = s.pat.bass.flatMap((x, i) => x !== null && s.pat.bass[i ^ 8] !== null && i % 2 === 0 ? [i] : []);
+    if (hits.length < 4) continue;
+    for (const b of s.pat.lead.slice(0, 2)) for (const i of onsets(b)) if (i % 2 === 0) assert.ok(hits.includes(i), `level ${l} step ${i}`);
+  }
+});
+test('guitar riffs vary', () => {
+  for (const s of L.map(songFor).filter(s => s.pat.guitar.some(v => v.some(Boolean))))
+    assert.ok(new Set(s.pat.guitar.map(v => JSON.stringify(v))).size >= 2, `level ${s.level}`);
+});
+test('instruments vary per track', () => {
+  const g = L.map(songFor).filter(s => s.pat.guitar.some(v => v.some(Boolean)));
+  assert.ok(new Set(g.map(s => s.mix.gtrTone)).size >= 50);
+  for (const l of L) { const M = songFor(l).mix;
+    for (const k of ['gtrGain', 'gtrTone', 'gtrVerb', 'gtrDelay', 'gtrChorus', 'bassCut', 'bassDrive', 'bassEnv', 'leadVoices', 'detune', 'leadCut', 'leadEnv', 'leadGlide', 'padCut', 'padVoices', 'kickPitch', 'kickDecay', 'snareTone', 'hatDecay'])
+      assert.ok(Number.isFinite(M[k]), k);
+    assert.ok(M.gtrTone >= 3500 && M.gtrTone <= 6000 && M.gtrMid.length === 2);
+    for (const k of ['bassWave', 'leadWave', 'padWave']) assert.ok(['sawtooth', 'triangle', 'sine'].includes(M[k]));
+  }
 });
 test('fills: null or one bar long, and at least two different ones per track', () => {
   for (const l of L) {
