@@ -9,7 +9,6 @@ test('songFor uses styleFor and every style shows up', () => {
   for (const l of L) assert.equal(songFor(l).style, styleFor(l));
   for (const s of STYLES) assert.ok(L.some(l => styleFor(l) === s));
 });
-test('blends happen', () => assert.ok(L.some(l => new Set(Object.values(songFor(l).parts)).size > 1)));
 test('no square waves, anywhere', () => { for (const l of L) assert.ok(!JSON.stringify(songFor(l)).includes('square')) });
 test('shape: intro, 4 to 6 sections, bar lengths, loop', () => {
   for (const l of L) {

@@ -50,10 +50,8 @@ export function styleFor(level){
 
 export function songFor(level){
   const r = rngFor(level, 59, 1), style = styleFor(level), S = STYLE[style];
-  // a blend: about a third of tracks take their lead or pad from another style. Drums and bass always come from the
-  // main style: they carry its feel, kit and groove, and borrowing them sounded wrong.
+  // every part from the track's style (blends, parts from other styles, sounded wrong and were dropped)
   const parts = { drums: style, bass: style, lead: style, pad: style };
-  if (r() < .35) parts[pick(r, ['lead', 'pad'])] = pick(r, STYLES.filter(s => s !== style));
   const guitar = style === 'industrial' || (style === 'darksynth' && r() < .3);   // Carpenter Brut lets a guitar in now and then
   const metal = parts.drums === 'industrial' || (guitar && r() < .5);
 

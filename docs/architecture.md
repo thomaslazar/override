@@ -390,9 +390,8 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
 
 ## Music (`src/music.js`, `src/audio.js`)
 
-- `songFor(level)` (pure, seeded from the level) returns a Song: `id`, `style`, `parts` (drums, bass, lead, pad; a
-  blend takes the lead or the pad from another style; drums and bass always
-  come from the main style, and only an industrial or darksynth main style brings a guitar), `bpm`, `root`, `scale`, `feel`, `chords`, `prog` (chord roots as scale
+- `songFor(level)` (pure, seeded from the level) returns a Song: `id`, `style`, `parts` (drums, bass, lead, pad, all
+  the track's style; blends were dropped, only an industrial or darksynth track brings a guitar), `bpm`, `root`, `scale`, `feel`, `chords`, `prog` (chord roots as scale
   degrees), `pat` (16-step patterns per instrument; `bass2` is the bass's answer bar, same first half), `sections` (`name`, `bars`, `layers`, `cut`, `fill`,
   and `lead`, `gtr`, `enter`, `half` where they apply), `loop`, `mix` (musical settings plus per-track instrument
   colour from its own stream). `styleFor(level)` never repeats between neighbouring levels.

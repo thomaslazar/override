@@ -113,7 +113,6 @@
   "volume": "Volume",
   "musicPlay": "Play",
   "musicStop": "Stop",
-  "musicBlend": "Blend: {main} with {odd}",
   "musicMeta": "{bpm} bpm, key {key}, {scale}",
   "musicWhere": "{part}, bar {n} of {of}",
   "musicIdle": "Not playing.",

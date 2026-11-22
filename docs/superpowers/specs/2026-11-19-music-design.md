@@ -209,3 +209,4 @@ look), and the file split (`src/music.js` pure generator, `src/audio.js` player,
   measured 10 to 16 dB of bass over the lead): bass, grind and sub turned down, lead up; the sub only where the bass
   rests (intros, breakdowns, noir); bass notes are short plucks; two-bar phrases with an answer bar; sections thin
   the bass (verses on beats 1 and 3); darksynth picks one of five patterns; the industrial groove forces only beat 1.
+- **Blends dropped** (owner, 2026-11-22: they don't work well): every part comes from the track's own style.

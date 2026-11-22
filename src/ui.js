@@ -815,8 +815,7 @@ function musicTab(body){
   const draw = (X = null) => {
     shown = X; inp.value = lv(); const g = song(), riff = g.pat.guitar[X?.gtr ?? 0],
       R = { lead: g.pat.lead[X?.lead ?? 0], guitar: riff, bass: g.pat.bass }, notes = t('noteNames').split(','), b = x => `<b>${x}</b>`;
-    const odd = Object.entries(g.parts).filter(([, v]) => v !== g.style).map(([k, v]) => `${mn(v)} ${mn(k)}`);
-    facts.innerHTML = (odd.length ? t('musicBlend', { main: b(mn(g.style)), odd: odd.join(', ') }) : b(mn(g.style)))
+    facts.innerHTML = b(mn(g.style))
       + '<br>' + t('musicMeta', { bpm: b(g.bpm), key: b(notes[g.root % 12]), scale: b(mn(g.scale)) });
     const cells = [];
     for (const k of MROWS) {
