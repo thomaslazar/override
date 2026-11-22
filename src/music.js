@@ -88,8 +88,9 @@ export function songFor(level){
     steps(i => ac.includes(i) ? { k: 'chord', n: cn(i) } : hit[i] ? { k: 'note', n: n(i) } : null);
   const gtr = [];
   if (guitar) {
-    const h1 = euclid(3 + Math.floor(r() * 3), STEPS, Math.floor(r() * 4)), acc = pick(r, ACC);
-    const h2 = euclid(2 + Math.floor(r() * 3), STEPS, Math.floor(r() * 4)), turn = pick(r, [0, 5, 7, gn[0]]);
+    const on8 = e => steps(i => i % 2 === 0 && e[i / 2]);   // on the 8ths, where the bass plays: the two lock together
+    const h1 = on8(euclid(3 + Math.floor(r() * 3), 8, Math.floor(r() * 4))), acc = pick(r, ACC);
+    const h2 = on8(euclid(2 + Math.floor(r() * 3), 8, Math.floor(r() * 4))), turn = pick(r, [0, 5, 7, gn[0]]);
     const lick = steps(() => pick(r, [0, 7, 12, ...gn])), lick2 = steps(() => pick(r, [0, ...gn]));
     gtr.push(riff(h1, acc, i => lick[i]));   // the main riff: a few ringing hits
     gtr.push(riff(steps(i => i < 8 ? h1[i] : h2[i]), [...acc.filter(i => i < 8), 8], i => lick2[i], i => i === 8 ? turn : 0));   // answer: a new second half from a chord on beat 3

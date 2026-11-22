@@ -186,3 +186,5 @@ look), and the file split (`src/music.js` pure generator, `src/audio.js` player,
   pulses the root in 8ths under it.
 - **Metal hit:** the pitched, ringing inharmonic ping was annoying; it is now an unpitched, dry clank (noise through
   two resonant band-passes).
+- **Guitar rhythm:** riff hits sit on the 8ths, where the bass plays, so guitar and bass lock together (off-grid
+  16ths against the bass's 8ths sounded disjointed, as the lead did before).
