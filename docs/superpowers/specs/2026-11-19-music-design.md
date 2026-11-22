@@ -236,3 +236,6 @@ look), and the file split (`src/music.js` pure generator, `src/audio.js` player,
 - **Industrial bass rhythm** (owner, level 2: the bass behaves weird and dissonant): its hits landed on random 16ths
   between the beats; now they sit on the 8ths, with at most a 16th lead-in into the next bar. Bass notes are kept
   in key (a fifth over a diminished chord fell outside it).
+- **Thin bass** (owner, level 2: only the first bass note sounds while others light up): thinning kept only notes on
+  beats 1 and 3, so a pattern without a beat-3 note played one note a bar. It now plays every other note of the
+  pattern, and the Music tab shows the thinned line in those sections.

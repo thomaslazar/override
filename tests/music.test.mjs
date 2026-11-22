@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { songFor, styleFor, leadMidi, inKey, STYLES, STEPS, SCALES, GUITAR } from '../src/music.js';
+import { songFor, styleFor, leadMidi, inKey, thinBass, STYLES, STEPS, SCALES, GUITAR } from '../src/music.js';
 
 const L = Array.from({ length: 300 }, (_, i) => i + 1);
 test('same level, same track', () => { for (const l of [1, 7, 150]) assert.deepEqual(songFor(l), songFor(l)) });
@@ -108,6 +108,13 @@ test('the bass answers itself: bar two keeps the first half', () => {
     assert.equal(s.pat.bass2.length, STEPS);
     assert.deepEqual(s.pat.bass2.slice(0, 8), s.pat.bass.slice(0, 8), `level ${s.level}`);
   }
+});
+
+test('a thinned bass keeps every other note, at least two when the bar has two', () => {
+  assert.deepEqual(thinBass([0, null, 0, null, null, null, 0, null, null, null, null, null, 7, null, null, null]),
+    [0, null, null, null, null, null, 0, null, null, null, null, null, null, null, null, null]);
+  for (const s of L.map(songFor)) { const n = s.pat.bass.filter(v => v !== null).length;
+    assert.equal(thinBass(s.pat.bass).filter(v => v !== null).length, Math.ceil(n / 2), `level ${s.level}`) }
 });
 
 test('industrial bass sits on the 8ths, with at most a 16th lead-in on the last step', () => {

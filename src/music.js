@@ -212,6 +212,9 @@ export function songFor(level){
     pat: { kick, snare, hat, open, metal: metalPat, bass, bass2, lead, guitar: gtr }, sections, loop, mix };
 }
 
+// A thinned bass bar: every other note of the pattern (sections that hold the bass back; noir is already sparse).
+export const thinBass = p => { let k = 0; return p.map(x => x === null || k++ % 2 ? null : x) };
+
 // The lead's MIDI note for degree d over chord c (an index into chords): d counts scale steps up from the chord's root,
 // which is folded to within a fourth of the key root, two octaves above the bass root.
 export function leadMidi(song, c, d){

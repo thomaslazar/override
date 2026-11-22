@@ -2,7 +2,7 @@
 import { move, tool, finale, won, lost, fromSave, toSave, hash, mulberry32, validMoves, dead, isDrop, applyGear } from './core.js';
 import { ITEMS, deckFrom, payout, lootFor, gearFor, buy, take, add } from './deck.js';
 import { paletteFor } from './palette.js';
-import { songFor, STEPS, GUITAR } from './music.js';
+import { songFor, STEPS, GUITAR, thinBass } from './music.js';
 import * as SND from './audio.js';
 import { PLAYS_MAX, logFrom, attemptOf, startAttempt, resume, logMove, entryOf, close, setOn, trim, fileOf } from './plays.js';
 import { chapterOf, ENC_FROM, FW_FROM, DROP_FROM, MAX_LEVEL, clampLevel } from './levels.js';
@@ -815,7 +815,7 @@ function musicTab(body){
   let last, shown;   // shown: the section whose riff and lead line the grid shows
   const draw = (X = null) => {
     shown = X; inp.value = lv(); const g = song(), gi = X?.gtr, riff = g.pat.guitar[(Array.isArray(gi) ? gi[0] : gi) ?? 0],
-      R = { lead: g.pat.lead[X?.lead === 'ab' ? 0 : X?.lead ?? 0], guitar: riff, bass: g.pat.bass }, notes = t('noteNames').split(','), b = x => `<b>${x}</b>`;
+      R = { lead: g.pat.lead[X?.lead === 'ab' ? 0 : X?.lead ?? 0], guitar: riff, bass: X?.bass === 'thin' && g.style !== 'noir' ? thinBass(g.pat.bass) : g.pat.bass }, notes = t('noteNames').split(','), b = x => `<b>${x}</b>`;
     facts.innerHTML = b(mn(g.style))
       + '<br>' + t('musicMeta', { bpm: b(g.bpm), key: b(notes[g.root % 12]), scale: b(mn(g.scale)) });
     const cells = [];
