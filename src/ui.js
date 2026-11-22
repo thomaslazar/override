@@ -815,14 +815,15 @@ function musicTab(body){
   let last, shown, quiet = new Set();   // quiet: lanes with nothing to play this bar (greyed); shown: the section and bar whose bass, riff and lead line the grid shows (as the player picks them)
   const draw = (X = null, b = 0) => {
     shown = X && X.name + b; inp.value = lv(); const g = song(), R = barPlan(g, X ?? g.sections.at(-1), b);   // idle: the peak's first bar
-    quiet = new Set(MROWS.filter(k => !R[k].some(v => v !== null && v !== 0)));
+    const sounds = (k, v) => k === 'bass' || k === 'lead' || k === 'guitar' ? v !== null : +v > 0;   // a bass note 0 is the root
+    quiet = new Set(MROWS.filter(k => !R[k].some(v => sounds(k, v))));
     const notes = t('noteNames').split(','), bold = x => `<b>${x}</b>`;
     facts.innerHTML = bold(mn(g.style))
       + '<br>' + t('musicMeta', { bpm: bold(g.bpm), key: bold(notes[g.root % 12]), scale: bold(mn(g.scale)) });
     const cells = [];
     for (const k of MROWS) {
       const l = el('span', k === 'lead' && g.mix.gtrLead ? t('lane_guitar') : mn(k)); l.dataset.k = k; cells.push(l);   // a guitar playing the melody
-      (R[k] ?? g.pat[k]).forEach((v, i) => { const c = el('i'); c.dataset.k = k; c.dataset.i = i; if (k === 'bass' || k === 'lead' || k === 'guitar' ? v !== null : +v > 0) { c.className = 'on'; c.style.setProperty('--v', k === 'bass' || k === 'lead' || k === 'guitar' ? 1 : v) } cells.push(c) });
+      (R[k] ?? g.pat[k]).forEach((v, i) => { const c = el('i'); c.dataset.k = k; c.dataset.i = i; if (sounds(k, v)) { c.className = 'on'; c.style.setProperty('--v', k === 'bass' || k === 'lead' || k === 'guitar' ? 1 : v) } cells.push(c) });
     }
     grid.replaceChildren(...cells); last = null;
   };
