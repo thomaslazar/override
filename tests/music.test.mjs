@@ -36,14 +36,15 @@ test('ranges', () => {
     for (const c of s.chords) for (const m of c) assert.ok(m >= 24 && m <= 96);
   }
 });
-test('form: the lead states its theme early and comes back, no drop, pad and guitar apart on industrial', () => {
+test('form: the lead states its theme early and comes back, no drop, a guitar in every drum section or none, never with the pad', () => {
   for (const l of L) {
     const s = songFor(l), S = s.sections;
     let bar = 0, first = -1; for (const x of S) { if (x.layers.lead && first < 0) first = bar; bar += x.bars }
     assert.ok(first >= 0 && first <= 14, `level ${l}: lead from bar ${first}`);
     assert.ok(S.slice(0, -1).filter(x => x.layers.lead).length >= 2, `level ${l}`);
     assert.ok(!S.some(x => x.name === 'drop' || x.half), `level ${l}`);
-    if (s.style === 'industrial') for (const x of S) assert.ok(!(x.layers.guitar && x.layers.pad), `level ${l} ${x.name}`);
+    const g = s.pat.guitar[0].some(Boolean);
+    for (const x of S) { assert.ok(!(x.layers.guitar && x.layers.pad), `level ${l} ${x.name}`); if (x.name !== 'intro') assert.equal(!!x.layers.guitar, g && !!x.layers.kick, `level ${l} ${x.name}`) }
   }
 });
 test('sections differ: not every section has the same layers', () => {

@@ -6,7 +6,7 @@ import { mulberry32 } from './core.js';
 import { STEPS, leadMidi, inKey } from './music.js';
 
 const LOOK = .12, TICK = 25, VOL = .45, FADE = .06;   // FADE: seconds to fade out before suspending (a hard suspend squeaked on iOS)
-const GTR = .05;   // guitar level: under the synths and the bass, it was overpowering
+const GTR = .04;   // guitar level: under the synths and the bass, it was overpowering
 let ctx = null, on = true, hidden = false, vol = 1, nap = 0, song = null, want = null, wantAt = 0, swap = -1, step = 0, at = 0, timer = 0;
 let N = {};   // the node graph, built once
 let hits = 0, leadHz = 0, leadEnd = 0;   // guitar hits so far (picks the render per take); the lead's last note (glide)
@@ -227,7 +227,7 @@ function play(t) {
     if (swap < 0 && Math.abs(v - toneV) > 1) toneTo(t + 1e-4, v, Array.isArray(X.cut) ? STEPS * sp : .3);   // not while a switch closes it
     if (has('pad')) pad(t, chord, STEPS * sp);
     if (has('sub')) sub(t, chord[0], STEPS * sp);
-    N.pad.gain.setTargetAtTime(L.lead ? .25 : .4, t, .15); N.gtr.gain.setTargetAtTime(L.lead ? .035 : GTR, t, .15);   // under a lead, pad and guitar step back
+    N.pad.gain.setTargetAtTime(L.lead ? .25 : .4, t, .15); N.gtr.gain.setTargetAtTime(L.lead ? .75 * GTR : GTR, t, .15);   // under a lead, pad and guitar step back
     const nx = b === X.bars - 1 && sectionAt(bar + 1)[0];
     if (nx && !L.guitar && nx.layers.guitar) {   // the guitar's entry: one held chord swelling over the bar before
       for (const A of N.amps) { const g = A.fade.gain; g.cancelScheduledValues(t); g.setValueAtTime(0, t); g.linearRampToValueAtTime(1, t + STEPS * sp); }

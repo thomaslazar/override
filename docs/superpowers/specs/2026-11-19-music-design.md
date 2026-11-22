@@ -227,3 +227,6 @@ look), and the file split (`src/music.js` pure generator, `src/audio.js` player,
   under it; on industrial pad and guitar never play together.
 - **Noir lead muted** (owner: in noir the lead is now the thing in your face): quieter (.2 against .32) and darker
   (low-pass 1 to 1.8 kHz, little filter envelope).
+- **Guitar all song or not at all** (owner, level 9: the guitar appeared suddenly, drowned everything and the melody
+  vanished): a guitar track has its guitar in every section with drums, as the bed in place of the pad, at a lower
+  level (.04, .03 under the lead); the industrial riff section keeps the lead.

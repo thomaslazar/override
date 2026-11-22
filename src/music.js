@@ -26,8 +26,9 @@ const STYLE = {
 // Forms: each style's sections in order. on: the layers; cut: the filter (0 closed .. 1 open, [a, b] sweeps over the
 // section); bass: 'thin' (beats 1 and 3), 'full', or 'build' (thin, full in the last two bars); lead: the lead bar, or
 // 'ab' (bars 0 and 1, two bars each); gtr: the guitar riff, or [first half, second half]. One foreground at a time:
-// the lead states its theme in the third section and comes back at the peak; on industrial the guitar riff holds the
-// middle, and pad and guitar never play together there. A track without a guitar leaves it out.
+// the lead states its theme in the third section and comes back at the peak. A guitar track has its guitar in every
+// section with drums, in place of the pad (it is part of the song or not, never a sudden entry); the pad keeps the
+// intro and the break.
 const D5 = 'kick snare hat bass pad';
 const INTRO = { name: 'intro', bars: 2, on: 'hat pad sub', cut: [.1, .5] };
 const BREAK = { name: 'break', bars: 4, on: 'hat pad sub lead', cut: [.3, .6], lead: 1 };
@@ -38,13 +39,13 @@ const FORM = {
     { name: 'theme', bars: 8, on: D5 + ' lead', cut: .65, bass: 'thin', lead: 'ab' },
     { name: 'drive', bars: 8, on: D5 + ' open lead', cut: .85, bass: 'full', lead: 'ab' },
     BREAK, BUILD,
-    { name: 'peak', bars: 8, on: D5 + ' open lead guitar', cut: 1, bass: 'full', lead: 2, gtr: 0 }],
+    { name: 'peak', bars: 8, on: D5 + ' open lead', cut: 1, bass: 'full', lead: 2 }],
   industrial: [
     { name: 'groove', bars: [4, 8], on: D5, cut: .5, bass: 'thin' },
     { name: 'theme', bars: 8, on: D5 + ' lead', cut: .65, bass: 'thin', lead: 'ab' },
-    { name: 'riff', bars: 8, on: 'kick snare hat metal bass guitar', cut: .85, bass: 'full', gtr: [0, 1] },
+    { name: 'riff', bars: 8, on: 'kick snare hat metal bass lead', cut: .85, bass: 'full', lead: 'ab', gtr: [0, 1] },
     BREAK, BUILD,
-    { name: 'peak', bars: 8, on: 'kick snare hat open metal bass lead guitar', cut: 1, bass: 'full', lead: 2, gtr: 0 }],
+    { name: 'peak', bars: 8, on: 'kick snare hat open metal bass lead', cut: 1, bass: 'full', lead: 2 }],
   noir: [
     { name: 'groove', bars: [4, 8], on: D5 + ' sub', cut: .5, bass: 'thin' },
     { name: 'theme', bars: 8, on: D5 + ' sub lead', cut: .65, bass: 'thin', lead: 'ab' },
@@ -160,10 +161,12 @@ export function songFor(level){
   const form = [INTRO, ...FORM[style]], introKick = r() < .5;
   if (style !== 'noir' && r() < .5) { const i = form.findIndex(x => x.name === 'drive' || x.name === 'riff'); [form[i], form[i + 1]] = [form[i + 1], form[i]] }
   const sections = form.map(f => {
-    const on = f.on.split(' ').filter(x => x !== 'guitar' || guitar);
+    let on = f.on.split(' ');
     if (f === INTRO && introKick) on.push('kick');
+    else if (guitar && on.includes('kick')) on = [...on.filter(x => x !== 'pad'), 'guitar'];   // the guitar is the bed
     const s = { name: f.name, bars: Array.isArray(f.bars) ? pick(r, f.bars) : f.bars, layers: Object.fromEntries(LAYERS.map(x => [x, +on.includes(x)])), cut: f.cut };
-    for (const k of ['bass', 'lead', 'gtr']) if (f[k] !== undefined && (k !== 'gtr' || guitar)) s[k] = f[k];
+    for (const k of ['bass', 'lead']) if (f[k] !== undefined) s[k] = f[k];
+    if (s.layers.guitar) s.gtr = f.gtr ?? 0;
     if (f === INTRO && introKick) s.enter = { kick: 1 };   // a layer starts at this bar of the section: the intro's first bar has no kick
     return s;
   });

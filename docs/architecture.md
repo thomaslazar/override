@@ -409,9 +409,10 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
 - Arrangement: a fixed form per style (`FORM`), one foreground at a time. Intro (2 bars: hat, pad, sub; half add a
   kick from bar 2), groove (4 or 8: kick, snare, hat, bass thin, pad), theme (8: the groove plus the lead, bars 0
   and 1 two bars each), then darksynth drive (8: open hat, full bass, the lead) or industrial riff (8: drums,
-  metal, full bass, guitar riff 0 then 1; no pad, no lead), break (4: hat, pad, sub, lead bar 1; no drums), build
-  (4: kick, hats, pad, bass thin, full in its last two bars, no lead) and peak (8: full bass, open hat, lead bar 2,
-  the guitar riff 0 on guitar tracks; industrial has no pad there). Noir has no middle and keeps its sub
+  metal, full bass, the lead, guitar riff 0 then 1), break (4: hat, pad, sub, lead bar 1; no drums), build (4: kick,
+  hats, pad, bass thin, full in its last two bars, no lead) and peak (8: full bass, open hat, lead bar 2). A guitar
+  track (industrial, a third of darksynth) has its guitar in every section with drums, in place of the pad (riff 0,
+  the middle 0 then 1); the pad keeps the intro and the break. Noir has no middle and keeps its sub
   throughout. Half the darksynth and industrial tracks take the break before the middle. The song loops to the
   groove. `bassEnv` is at most 2.5, industrial `bassDrive` at most .8.
 - `audio.js` is the player: `unlock` (first gesture builds the context), `playSong` (same id keeps playing; a new
@@ -427,10 +428,10 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   two tanh stages oversampled 4x (curves scaled by their larger side, so no DC; drive `6 + 10 gtrGain`, a -3 dB
   shelf between them), a cabinet (90 Hz high-pass, 220 Hz body +3 dB, 420 Hz scoop, 2.4 kHz presence +3 dB, a
   3.6 kHz notch -8 dB, an 8th-order Butterworth low-pass at `gtrTone`), optional chorus (`gtrChorus`), panned ±.7.
-  Both takes feed the reverb, the left one the delay. The guitar goes straight to the master at `GTR` .05, not
+  Both takes feed the reverb, the left one the delay. The guitar goes straight to the master, not
   through the synths' section filter. In the bar before a guitar section one held chord swells in over the whole
   bar; the last note before a section without it rings and fades over a beat. Under a lead the guitar steps back
-  to .035 and the pad from .4 to .25 (at the bar line, .15 s).
+  from `GTR` .04 to .03 and the pad from .4 to .25 (at the bar line, .15 s).
 - The other instruments read the track's `mix`: bass cut, resonance, filter envelope (`bassEnv`) and drive
   (`bassDrive`, a parallel drive bus); lead voices, detune, `leadCut`, `leadEnv`, `leadGlide`; pad wave, cut and
   voices; kick pitch and decay, snare band-pass, closed hat length. The lead plays `leadMidi` notes held `len`
