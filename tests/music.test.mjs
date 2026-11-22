@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { songFor, styleFor, leadMidi, inKey, thinBass, STYLES, STEPS, SCALES, GUITAR } from '../src/music.js';
+import { songFor, styleFor, leadMidi, inKey, thinBass, barPlan, STYLES, STEPS, SCALES, GUITAR } from '../src/music.js';
 
 const L = Array.from({ length: 300 }, (_, i) => i + 1);
 test('same level, same track', () => { for (const l of [1, 7, 150]) assert.deepEqual(songFor(l), songFor(l)) });
@@ -115,6 +115,18 @@ test('a thinned bass keeps every other note, at least two when the bar has two',
     [0, null, null, null, null, null, 0, null, null, null, null, null, null, null, null, null]);
   for (const s of L.map(songFor)) { const n = s.pat.bass.filter(v => v !== null).length;
     assert.equal(thinBass(s.pat.bass).filter(v => v !== null).length, Math.ceil(n / 2), `level ${s.level}`) }
+});
+
+test('barPlan: what a bar plays (intro kick waits a bar, fills take the snare, odd bars answer, silent layers empty)', () => {
+  for (const s of L.map(songFor)) for (const X of s.sections) for (let b = 0; b < X.bars; b++) {
+    const Q = barPlan(s, X, b);
+    for (const k of ['kick', 'snare', 'hat', 'open', 'metal', 'bass', 'lead', 'guitar']) assert.equal(Q[k].length, STEPS);
+    if (!X.layers.bass) assert.ok(Q.bass.every(v => v === null));
+    if (!X.layers.lead) assert.ok(Q.lead.every(v => v === null));
+    if (X.enter?.kick && b === 0) assert.ok(Q.kick.every(v => !v));
+    if (X.fill && b === X.bars - 1) { const f0 = X.fill.findIndex(v => v > 0); for (let i = f0; i < STEPS; i++) assert.equal(Q.snare[i], X.fill[i]) }
+    if (X.bass === 'full' && X.layers.bass) assert.deepEqual(Q.bass, b % 2 ? s.pat.bass2 : s.pat.bass);
+  }
 });
 
 test('industrial bass sits on the 8ths, with at most a 16th lead-in on the last step', () => {

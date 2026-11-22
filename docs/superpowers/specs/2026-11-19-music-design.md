@@ -239,3 +239,6 @@ look), and the file split (`src/music.js` pure generator, `src/audio.js` player,
 - **Thin bass** (owner, level 2: only the first bass note sounds while others light up): thinning kept only notes on
   beats 1 and 3, so a pattern without a beat-3 note played one note a bar. It now plays every other note of the
   pattern, and the Music tab shows the thinned line in those sections.
+- **Music tab shows what plays** (owner: "make sure all lines show what is actually currently playing"): the player
+  and the grid read the same per-bar plan, so the answer bar, the lead's alternating bars, thinning, fills and the
+  intro's late kick all show as they sound.

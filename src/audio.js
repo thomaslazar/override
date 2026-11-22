@@ -3,7 +3,7 @@
 // The scheduler looks ahead (LOOK seconds, every TICK ms) and places notes on the audio clock.
 // Scheduler and iOS handling come from Splice's player; the instruments are Override's own.
 import { mulberry32 } from './core.js';
-import { STEPS, leadMidi, inKey, thinBass } from './music.js';
+import { STEPS, leadMidi, inKey, barPlan } from './music.js';
 
 const LOOK = .12, TICK = 25, VOL = .45, FADE = .06;   // FADE: seconds to fade out before suspending (a hard suspend squeaked on iOS)
 const GTR = .04;   // guitar level: under the synths and the bass, it was overpowering
@@ -220,7 +220,7 @@ function sectionAt(bar) {   // [section, bar within it]: sections in order, then
 const gap = (p, s, wrap) => { let k = s + 1; while (k < (wrap ? s + STEPS : STEPS) && p[k % STEPS] == null) k++; return k - s; };   // steps to the next note (or the bar line)
 const cutAt = (X, b) => { const c = X.cut; return cutHz(Array.isArray(c) ? c[0] + (c[1] - c[0]) * (b + 1) / X.bars : c); };   // where bar b of section X takes the filter
 function play(t) {
-  const sp = 60 / song.bpm / 4, s = step % STEPS, bar = Math.floor(step / STEPS), [X, b] = sectionAt(bar), L = X.layers, P = song.pat;
+  const sp = 60 / song.bpm / 4, s = step % STEPS, bar = Math.floor(step / STEPS), [X, b] = sectionAt(bar), L = X.layers;
   const n = song.chords.length, ci = (((bar - song.sections[0].bars) % n) + n) % n, chord = song.chords[ci];
   const has = x => L[x] && !(b < (X.enter?.[x] ?? 0));   // enter: a layer that starts later in the section
   if (s === 0) {
@@ -235,21 +235,17 @@ function play(t) {
       guitar(t, inKey(song, gtrNote(chord[0])), true, STEPS * sp, .08);
     }
   }
-  if (has('kick') && P.kick[s]) kick(t, P.kick[s]);
-  const F = b === X.bars - 1 && X.fill, filling = F && s >= F.findIndex(v => v > 0);   // the section's last bar: its fill takes the snare from its first hit on
-  if (filling) { if (F[s]) snare(t, F[s]); }
-  else if (has('snare') && P.snare[s]) snare(t, P.snare[s]);
-  if (has('hat') && P.hat[s] && !(filling && F[s])) hat(t, P.hat[s], song.mix.hatDecay);
-  if (has('open') && P.open[s] && !(filling && F[s])) hat(t, .7, .16);
-  if (has('metal') && P.metal[s]) metal(t, P.metal[s]);
-  const gi = Array.isArray(X.gtr) ? X.gtr[b < X.bars / 2 ? 0 : 1] : X.gtr, riff = gi !== undefined && P.guitar[gi];
-  const bl = b % 2 ? P.bass2 : P.bass, noir = song.parts.bass === 'noir';
+  const Q = barPlan(song, X, b);   // the same plan the Music tab shows
+  if (Q.kick[s]) kick(t, Q.kick[s]);
+  if (Q.snare[s]) snare(t, Q.snare[s]);
+  if (Q.hat[s]) hat(t, Q.hat[s], song.mix.hatDecay);
+  if (Q.open[s]) hat(t, Q.open[s], .16);
+  if (Q.metal[s]) metal(t, Q.metal[s]);
+  const pl = Q.bass, riff = Q.guitar, g = riff[s];
   let lo = chord[0]; while (lo > 43) lo -= 12;   // the bar's root low, so an octave stays an octave
-  const pl = !noir && (X.bass === 'thin' || (X.bass === 'build' && b < X.bars - 2)) ? thinBass(bl) : bl;   // thin: every other note
-  if (has('bass') && pl[s] !== null) bass(t, inKey(song, lo + pl[s]), (noir ? gap(pl, s) : Math.min(gap(pl, s), 2.5)) * sp);
-  if (has('lead') && X.lead !== undefined) { const x = P.lead[X.lead === 'ab' ? (b >> 1) % 2 : X.lead][s]; if (x) lead(t, leadMidi(song, ci, x.d), x.len * sp); }
-  const g = riff && riff[s];
-  if (has('guitar') && g) {
+  if (pl[s] !== null) bass(t, inKey(song, lo + pl[s]), (song.style === 'noir' ? gap(pl, s) : Math.min(gap(pl, s), 2.5)) * sp);
+  if (Q.lead[s]) lead(t, leadMidi(song, ci, Q.lead[s].d), Q.lead[s].len * sp);
+  if (g) {
     const m = inKey(song, gtrNote(chord[0]) + g.n), d = gap(riff, s, true);
     if (b === X.bars - 1 && s + d >= STEPS && !sectionAt(bar + 1)[0].layers.guitar) guitar(t, m, true, (STEPS - s) * sp, 4 * sp);   // the section's last note before one without guitar rings and fades over a beat
     else guitar(t, m, g.k === 'chord', d * sp, .08);   // rings until the next hit chokes it

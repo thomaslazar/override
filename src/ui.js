@@ -2,7 +2,7 @@
 import { move, tool, finale, won, lost, fromSave, toSave, hash, mulberry32, validMoves, dead, isDrop, applyGear } from './core.js';
 import { ITEMS, deckFrom, payout, lootFor, gearFor, buy, take, add } from './deck.js';
 import { paletteFor } from './palette.js';
-import { songFor, STEPS, GUITAR, thinBass } from './music.js';
+import { songFor, STEPS, GUITAR, barPlan } from './music.js';
 import * as SND from './audio.js';
 import { PLAYS_MAX, logFrom, attemptOf, startAttempt, resume, logMove, entryOf, close, setOn, trim, fileOf } from './plays.js';
 import { chapterOf, ENC_FROM, FW_FROM, DROP_FROM, MAX_LEVEL, clampLevel } from './levels.js';
@@ -812,12 +812,12 @@ function musicTab(body){
     SND.unlock(); juked = true;
     if (live()) SND.stopSong(); else { SND.setOn(true); SND.playSong(song(), true) }
   });
-  let last, shown;   // shown: the section whose riff and lead line the grid shows
-  const draw = (X = null) => {
-    shown = X; inp.value = lv(); const g = song(), gi = X?.gtr, riff = g.pat.guitar[(Array.isArray(gi) ? gi[0] : gi) ?? 0],
-      R = { lead: g.pat.lead[X?.lead === 'ab' ? 0 : X?.lead ?? 0], guitar: riff, bass: X?.bass === 'thin' && g.style !== 'noir' ? thinBass(g.pat.bass) : g.pat.bass }, notes = t('noteNames').split(','), b = x => `<b>${x}</b>`;
-    facts.innerHTML = b(mn(g.style))
-      + '<br>' + t('musicMeta', { bpm: b(g.bpm), key: b(notes[g.root % 12]), scale: b(mn(g.scale)) });
+  let last, shown;   // shown: the section and bar whose bass, riff and lead line the grid shows (as the player picks them)
+  const draw = (X = null, b = 0) => {
+    shown = X && X.name + b; inp.value = lv(); const g = song(), R = barPlan(g, X ?? g.sections.at(-1), b);   // idle: the peak's first bar
+    const notes = t('noteNames').split(','), bold = x => `<b>${x}</b>`;
+    facts.innerHTML = bold(mn(g.style))
+      + '<br>' + t('musicMeta', { bpm: bold(g.bpm), key: bold(notes[g.root % 12]), scale: bold(mn(g.scale)) });
     const cells = [];
     for (const k of MROWS) {
       const l = el('span', mn(k, 'lane')); l.dataset.k = k; cells.push(l);
@@ -834,7 +834,7 @@ function musicTab(body){
   const frame = () => {   // light the step that sounds now; stops with the tab or the menu
     if ($('#menu').hidden || !where.isConnected) return;
     const p = live(), key = p ? p.section.name + p.bar + ':' + p.step : '';
-    if (p && p.section !== shown) draw(p.section);   // the playing section's own riff and lead line
+    if (p && p.section.name + p.bar !== shown) draw(p.section, p.bar);   // the playing bar's own bass, riff and lead line
     if (key !== last) {
       last = key; const X = p?.section;
       for (const c of grid.children) { c.classList.toggle('off', !!X && !X.layers[c.dataset.k]); if (c.tagName === 'I') c.classList.toggle('now', !!p && +c.dataset.i === p.step) }

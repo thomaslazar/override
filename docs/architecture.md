@@ -446,10 +446,14 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   off), facts, and a pattern grid lit from `position()` on `requestAnimationFrame` (stops when the tab or menu
   closes). `closeMenu` returns to the level's track, or stops it if music is off.
 - Settings: Music off/on and Volume (0 to 100, step 5). Keys: `override-music` (`'0'` off), `override-volume`.
+- `barPlan(song, section, bar)` (music.js, pure) says what each lane plays in one bar: drums with the section's
+  layers, its intro `enter` and its last-bar fill (the fill takes the snare from its first hit, hats rest where it
+  hits), the bass (odd bars `bass2`, thinned where the section holds it back), the lead bar and the guitar riff.
+  `play()` plays exactly that, and the Music tab draws it for the bar that is sounding (redrawn every bar; idle,
+  the peak's first bar), so the grid always shows what plays.
 - Bass in the player: the bar's root folded to E2 (MIDI 43) or below, so octaves stay octaves, every note kept in
   key by `inKey`; odd bars play `bass2`.
-  The section's `bass` sets its density ('thin': every other note of the pattern, `thinBass`, also what the
-  Music tab shows; 'build': thin, full in the last two bars; noir is never thinned). Notes outside noir are short plucks (at most 2.5 steps, the amp
+  The section's `bass` sets its density ('thin': every other note of the pattern, `thinBass`; 'build': thin, full in the last two bars; noir is never thinned). Notes outside noir are short plucks (at most 2.5 steps, the amp
   falling to .12). Bus levels: bass .32 dry, grind send `1.2 bassDrive` and return .14, sub .2, lead .32 into the
   section filter (not ducked; voice peak `.3 sqrt(2 / voices)`); noir's lead is muted: .2, `leadCut` 1000 to
   1800 Hz, `leadEnv` at most .3.

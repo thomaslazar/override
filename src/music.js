@@ -215,6 +215,27 @@ export function songFor(level){
 // A thinned bass bar: every other note of the pattern (sections that hold the bass back; noir is already sparse).
 export const thinBass = p => { let k = 0; return p.map(x => x === null || k++ % 2 ? null : x) };
 
+// What bar b of section X plays, per lane (16 steps): the player plays exactly this and the Music tab shows it.
+// Drums: a level or 0 (a section's last bar hands the snare to its fill from the fill's first hit, and the hats
+// rest where the fill hits); bass: semitones or null (odd bars the answer bar; thinned where the section holds it
+// back); lead: { d, len } or null; guitar: { k, n } or null. A layer silent in this bar is empty.
+export function barPlan(song, X, b) {
+  const P = song.pat, on = k => !!X.layers[k] && !(b < (X.enter?.[k] ?? 0)), F = b === X.bars - 1 && X.fill;
+  const f0 = F ? F.findIndex(v => v > 0) : STEPS, fill = i => i >= f0 && F[i] > 0, none = steps(() => null);
+  const bl = b % 2 ? P.bass2 : P.bass, thin = song.style !== 'noir' && (X.bass === 'thin' || (X.bass === 'build' && b < X.bars - 2));
+  const gi = Array.isArray(X.gtr) ? X.gtr[b < X.bars / 2 ? 0 : 1] : X.gtr;
+  return {
+    kick: steps(i => on('kick') ? P.kick[i] : 0),
+    snare: steps(i => i >= f0 ? F[i] : on('snare') ? P.snare[i] : 0),
+    hat: steps(i => on('hat') && !fill(i) ? P.hat[i] : 0),
+    open: steps(i => on('open') && !fill(i) && P.open[i] ? .7 : 0),
+    metal: steps(i => on('metal') ? P.metal[i] : 0),
+    bass: on('bass') ? (thin ? thinBass(bl) : bl) : none,
+    lead: on('lead') && X.lead !== undefined ? P.lead[X.lead === 'ab' ? (b >> 1) % 2 : X.lead] : none,
+    guitar: on('guitar') && gi !== undefined ? P.guitar[gi] : none,
+  };
+}
+
 // The lead's MIDI note for degree d over chord c (an index into chords): d counts scale steps up from the chord's root,
 // which is folded to within a fourth of the key root, two octaves above the bass root.
 export function leadMidi(song, c, d){
