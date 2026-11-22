@@ -408,11 +408,12 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   it only holds long notes), so the two lock together. The guitar plays E2 to D#3, above the bass.
 - Arrangement: a fixed form per style (`FORM`), one foreground at a time. Intro (2 bars: hat, pad, sub; half add a
   kick from bar 2), groove (4 or 8: kick, snare, hat, bass thin, pad), theme (8: the groove plus the lead, bars 0
-  and 1 two bars each), then darksynth drive (8: open hat, full bass, the lead) or industrial riff (8: drums,
-  metal, full bass, the lead, guitar riff 0 then 1), break (4: hat, pad, sub, lead bar 1; no drums), build (4: kick,
-  hats, pad, bass thin, full in its last two bars, no lead) and peak (8: full bass, open hat, lead bar 2). A guitar
-  track (industrial, a third of darksynth) has its guitar in every section with drums, in place of the pad (riff 0,
-  the middle 0 then 1); the pad keeps the intro and the break. Noir has no middle and keeps its sub
+  and 1 two bars each), then drive (8: open hat on darksynth, the metal clank on industrial, full bass, the
+  lead), break (4: hat, pad, sub, lead bar 1; no drums), build (4: kick,
+  hats, pad, bass thin, full in its last two bars, no lead) and peak (8: full bass, open hat, lead bar 2). The guitar is
+  on the backburner (`GUITAR` false in music.js): riffs are still generated, so no other draw moves, but no
+  section plays them and the Music tab hides the row. With `GUITAR` true a guitar track (industrial, a third of
+  darksynth) has its guitar in every section with drums, in place of the pad; the pad keeps the intro and break. Noir has no middle and keeps its sub
   throughout. Half the darksynth and industrial tracks take the break before the middle. The song loops to the
   groove. `bassEnv` is at most 2.5, industrial `bassDrive` at most .8.
 - `audio.js` is the player: `unlock` (first gesture builds the context), `playSong` (same id keeps playing; a new

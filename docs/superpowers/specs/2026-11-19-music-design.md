@@ -230,3 +230,6 @@ look), and the file split (`src/music.js` pure generator, `src/audio.js` player,
 - **Guitar all song or not at all** (owner, level 9: the guitar appeared suddenly, drowned everything and the melody
   vanished): a guitar track has its guitar in every section with drums, as the bed in place of the pad, at a lower
   level (.04, .03 under the lead); the industrial riff section keeps the lead.
+- **Guitar on the backburner** (owner: "we can't seem to find a middle ground where it doesn't just drown out
+  everything"): no track plays it. The code stays (`GUITAR` in music.js); industrial's middle is a drive with the
+  pad and the metal clank.

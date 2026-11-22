@@ -63,7 +63,7 @@ the fiction are still working names.
 ## Done
 
 - **Music** (2026-11-19). Spec: `docs/superpowers/specs/2026-11-19-music-design.md`. A generated cyberpunk track
-  per level (darksynth, industrial, noir and blends, with a code guitar), a Music tab to play any level's track and
+  per level (darksynth, industrial and noir; the code guitar is switched off, see Later), a Music tab to play any level's track and
   see its patterns, and Music and Volume in Settings.
 - **Funds, gear and shop, and rockets** (2026-11-18). Spec:
   `docs/superpowers/specs/2026-11-18-cred-gear-rockets-design.md`. Cred from the level score (paid once per best),
@@ -88,6 +88,8 @@ the fiction are still working names.
 
 ## Later
 
+- **Music guitar:** the code guitar (Karplus-Strong into an amp model) is built but switched off (`GUITAR` in
+  `src/music.js`): every way of placing it drowned out the rest. Revisit with recorded samples or a new mix idea.
 - **Casing levels:** lighter scouting levels before a run, whose results change the run.
 - **Runs with mechanical impact:** a finished small run gives the final run an edge (a starting
   special, fewer blockers), like intel in Splice.

@@ -2,6 +2,9 @@
 // songFor(level) returns the notes, the arrangement and the mix; src/audio.js plays them.
 import { rngFor } from './core.js';
 
+// ponytail: the guitar is on the backburner (owner, 2026-11-22: it drowned everything out). Riffs are still generated
+// (so no other draw moves) but no section plays them; set true to bring it back.
+export const GUITAR = false;
 export const STEPS = 16;   // 16ths per bar
 export const STYLES = ['darksynth', 'industrial', 'noir'];
 export const SCALES = { minor: [0, 2, 3, 5, 7, 8, 10], phrygian: [0, 1, 3, 5, 7, 8, 10], dorian: [0, 2, 3, 5, 7, 9, 10], harmonic: [0, 2, 3, 5, 7, 8, 11] };
@@ -43,9 +46,9 @@ const FORM = {
   industrial: [
     { name: 'groove', bars: [4, 8], on: D5, cut: .5, bass: 'thin' },
     { name: 'theme', bars: 8, on: D5 + ' lead', cut: .65, bass: 'thin', lead: 'ab' },
-    { name: 'riff', bars: 8, on: 'kick snare hat metal bass lead', cut: .85, bass: 'full', lead: 'ab', gtr: [0, 1] },
+    { name: 'drive', bars: 8, on: D5 + ' metal lead', cut: .85, bass: 'full', lead: 'ab', gtr: [0, 1] },
     BREAK, BUILD,
-    { name: 'peak', bars: 8, on: 'kick snare hat open metal bass lead', cut: 1, bass: 'full', lead: 2 }],
+    { name: 'peak', bars: 8, on: D5 + ' open metal lead', cut: 1, bass: 'full', lead: 2 }],
   noir: [
     { name: 'groove', bars: [4, 8], on: D5 + ' sub', cut: .5, bass: 'thin' },
     { name: 'theme', bars: 8, on: D5 + ' sub lead', cut: .65, bass: 'thin', lead: 'ab' },
@@ -157,13 +160,13 @@ export function songFor(level){
   const lead = [bar(H, H, [1, 1]), bar(H, A, [1, 0]), bar(up(fill(H)), up(A), [0, 0])];   // call, answer, climax
 
   // arrangement: the intro and the style's form; half the darksynth and industrial tracks take their break before the
-  // middle (drive or riff) instead of after it
+  // middle (drive) instead of after it
   const form = [INTRO, ...FORM[style]], introKick = r() < .5;
-  if (style !== 'noir' && r() < .5) { const i = form.findIndex(x => x.name === 'drive' || x.name === 'riff'); [form[i], form[i + 1]] = [form[i + 1], form[i]] }
+  if (style !== 'noir' && r() < .5) { const i = form.findIndex(x => x.name === 'drive'); [form[i], form[i + 1]] = [form[i + 1], form[i]] }
   const sections = form.map(f => {
     let on = f.on.split(' ');
     if (f === INTRO && introKick) on.push('kick');
-    else if (guitar && on.includes('kick')) on = [...on.filter(x => x !== 'pad'), 'guitar'];   // the guitar is the bed
+    else if (GUITAR && guitar && on.includes('kick')) on = [...on.filter(x => x !== 'pad'), 'guitar'];   // the guitar is the bed
     const s = { name: f.name, bars: Array.isArray(f.bars) ? pick(r, f.bars) : f.bars, layers: Object.fromEntries(LAYERS.map(x => [x, +on.includes(x)])), cut: f.cut };
     for (const k of ['bass', 'lead']) if (f[k] !== undefined) s[k] = f[k];
     if (s.layers.guitar) s.gtr = f.gtr ?? 0;
@@ -201,7 +204,7 @@ export function songFor(level){
   sections.forEach((x, i) => {
     const next = (sections[i + 1] ?? sections[loop]).name;
     if (x.name === 'intro' || next === 'break') { x.fill = null; return }
-    const pool = (next === 'riff' || next === 'peak' ? [0, 1, 5] : [2, 3, 4, 5, 1]).filter(k => k !== last);
+    const pool = (next === 'drive' || next === 'peak' ? [0, 1, 5] : [2, 3, 4, 5, 1]).filter(k => k !== last);
     x.fill = FILLS[last = pick(fr, pool)];
   });
   return { id: String(level), level, style, parts, bpm, root, scale: scaleName, feel, chords, prog,

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { songFor, styleFor, leadMidi, inKey, STYLES, STEPS, SCALES } from '../src/music.js';
+import { songFor, styleFor, leadMidi, inKey, STYLES, STEPS, SCALES, GUITAR } from '../src/music.js';
 
 const L = Array.from({ length: 300 }, (_, i) => i + 1);
 test('same level, same track', () => { for (const l of [1, 7, 150]) assert.deepEqual(songFor(l), songFor(l)) });
@@ -43,7 +43,7 @@ test('form: the lead states its theme early and comes back, no drop, a guitar in
     assert.ok(first >= 0 && first <= 14, `level ${l}: lead from bar ${first}`);
     assert.ok(S.slice(0, -1).filter(x => x.layers.lead).length >= 2, `level ${l}`);
     assert.ok(!S.some(x => x.name === 'drop' || x.half), `level ${l}`);
-    const g = s.pat.guitar[0].some(Boolean);
+    const g = GUITAR && s.pat.guitar[0].some(Boolean);
     for (const x of S) { assert.ok(!(x.layers.guitar && x.layers.pad), `level ${l} ${x.name}`); if (x.name !== 'intro') assert.equal(!!x.layers.guitar, g && !!x.layers.kick, `level ${l} ${x.name}`) }
   }
 });
@@ -52,7 +52,7 @@ test('sections differ: not every section has the same layers', () => {
 });
 test('styles sound different: industrial has guitar, noir in half time near the others\u2019 tempo', () => {
   const by = st => L.map(songFor).filter(s => s.style === st);
-  assert.ok(by('industrial').every(s => s.sections.some(x => x.layers.guitar)));
+  assert.ok(by('industrial').every(s => s.sections.some(x => x.layers.guitar) === GUITAR));
   for (const s of by('noir')) assert.ok(s.bpm >= 100 && s.bpm <= 116 && s.feel === 'half', `level ${s.level}`);
 });
 test('intro: two bars, no kick in its first bar, the filter opening', () => {

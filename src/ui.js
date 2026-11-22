@@ -2,7 +2,7 @@
 import { move, tool, finale, won, lost, fromSave, toSave, hash, mulberry32, validMoves, dead, isDrop, applyGear } from './core.js';
 import { ITEMS, deckFrom, payout, lootFor, gearFor, buy, take, add } from './deck.js';
 import { paletteFor } from './palette.js';
-import { songFor, STEPS } from './music.js';
+import { songFor, STEPS, GUITAR } from './music.js';
 import * as SND from './audio.js';
 import { PLAYS_MAX, logFrom, attemptOf, startAttempt, resume, logMove, entryOf, close, setOn, trim, fileOf } from './plays.js';
 import { chapterOf, ENC_FROM, FW_FROM, DROP_FROM, MAX_LEVEL, clampLevel } from './levels.js';
@@ -798,11 +798,11 @@ const MNAME = {
   drums: () => t('part_drums'), bass: () => t('part_bass'), lead: () => t('part_lead'), pad: () => t('part_pad'),
   minor: () => t('scale_minor'), phrygian: () => t('scale_phrygian'), dorian: () => t('scale_dorian'), harmonic: () => t('scale_harmonic'),
   kick: () => t('lane_kick'), snare: () => t('lane_snare'), hat: () => t('lane_hat'), open: () => t('lane_open'), metal: () => t('lane_metal'), guitar: () => t('lane_guitar'),
-  intro: () => t('sec_intro'), groove: () => t('sec_groove'), theme: () => t('sec_theme'), drive: () => t('sec_drive'), riff: () => t('sec_riff'),
+  intro: () => t('sec_intro'), groove: () => t('sec_groove'), theme: () => t('sec_theme'), drive: () => t('sec_drive'),
   break: () => t('sec_break'), build: () => t('sec_build'), peak: () => t('sec_peak'),
 };
 const mn = (k, pre = '') => k === 'bass' && pre === 'lane' ? t('lane_bass') : k === 'lead' && pre === 'lane' ? t('lane_lead') : MNAME[k]();
-const MROWS = ['kick', 'snare', 'hat', 'open', 'metal', 'bass', 'lead', 'guitar'];
+const MROWS = ['kick', 'snare', 'hat', 'open', 'metal', 'bass', 'lead', ...(GUITAR ? ['guitar'] : [])];
 function musicTab(body){
   const max = DEV ? MAX_LEVEL : run.best, inp = el('input'), facts = el('p'), where = el('p', null, 'where'), grid = el('div', null, 'mgrid');
   Object.assign(inp, { type: 'number', min: 1, max, value: juked && SND.position().song ? SND.position().song.level : S.level, inputMode: 'numeric' }); inp.setAttribute('aria-label', t('pickLevel'));

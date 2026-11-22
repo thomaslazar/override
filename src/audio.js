@@ -113,6 +113,7 @@ function pluck(m, v) {
 }
 const key = (m, v) => m + ' ' + v;
 function queue(s) {   // every string the riffs use: single notes first, then the power chords (and the ringing last notes)
+  if (!s.sections.some(x => x.layers.guitar)) return;   // a track without guitar renders none
   const notes = [], opens = [];
   for (const riff of s.pat.guitar) for (const x of riff) if (x) for (const c of s.chords) {
     const m = inKey(s, gtrNote(c[0]) + x.n);
