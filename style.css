@@ -140,3 +140,13 @@ body{
 #menu label{color:var(--dim)}
 select{font:inherit;padding:8px;background:#06100a;color:var(--ink);border:1px solid rgba(125,255,176,.45)}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+#menu input[type=range]{width:100%;accent-color:#7dffb0}
+#menu .where{margin:0;min-height:1.5em;color:#c9ffd9}
+#menu b{color:#fff;font-weight:600}
+.mgrid{display:grid;grid-template-columns:44px repeat(16,1fr);gap:2px;align-items:center}
+.mgrid span{font-size:10px;opacity:.75}
+.mgrid i{aspect-ratio:1;background:#ffffff0a}
+.mgrid i.on{background:color-mix(in srgb,#7dffb0 calc(var(--v) * 70%),#ffffff14)}
+.mgrid i.off.on{background:#ffffff22}
+.mgrid i.now{box-shadow:0 0 0 1px #7dffb0}
+.mgrid i.now.on:not(.off){background:#7dffb0;box-shadow:0 0 6px #7dffb0}

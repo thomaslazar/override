@@ -56,13 +56,15 @@ the fiction are still working names.
    (maglock, camera hub, server rack) and react to progress, like a door unlocking on the
    last level of a run.
 
-7. **Sound and music.** Reuse Splice’s generated music engine with its own style; sound effects
-   for matches, specials and the payout; mute in settings.
+7. **Sound effects.** For matches, specials and the payout; mute in settings (Music has its own switch).
 
 8. **More specials** (from `docs/research/2026-11-18-specials-and-boosters.md`).
 
 ## Done
 
+- **Music** (2026-11-19). Spec: `docs/superpowers/specs/2026-11-19-music-design.md`. A generated cyberpunk track
+  per level (darksynth, industrial and noir; the code guitar is switched off, see Later), a Music tab to play any level's track and
+  see its patterns, and Music and Volume in Settings.
 - **Funds, gear and shop, and rockets** (2026-11-18). Spec:
   `docs/superpowers/specs/2026-11-18-cred-gear-rockets-design.md`. Cred from the level score (paid once per best),
   a shop with fixed prices, loot on first wins, gear on the level start screen (worm, bomb, rocket, zero-day, extra
@@ -86,6 +88,8 @@ the fiction are still working names.
 
 ## Later
 
+- **Music guitar:** the code guitar (Karplus-Strong into an amp model) is built but switched off (`GUITAR` in
+  `src/music.js`): every way of placing it drowned out the rest. Revisit with recorded samples or a new mix idea.
 - **Casing levels:** lighter scouting levels before a run, whose results change the run.
 - **Runs with mechanical impact:** a finished small run gives the final run an edge (a starting
   special, fewer blockers), like intel in Splice.
