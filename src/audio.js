@@ -146,10 +146,9 @@ function snare(t, v) {   // noise through a band-pass (the track's tone) plus a 
 function hat(t, v, len) {
   const hp = filt('highpass', 7800), e = env(t, v * (song.parts.drums === 'noir' ? .3 : .5), .001, len); noise(t, len + .02, hp); hp.connect(e).connect(kit());
 }
-function metal(t, v) {   // a short inharmonic hit: partials at non-integer ratios, no pitch fall
-  const f0 = hz(song.root + 36), e = env(t, v * .14, .001, .16); e.connect(kit()); e.connect(N.verb);
-  for (const k of [1, 1.47, 2.09, 2.83]) osc('sine', f0 * k, t, t + .2, e);
-  const c = env(t, v * .2, .001, .01), hp = filt('highpass', 4000); noise(t, .015, hp); hp.connect(c).connect(kit());
+function metal(t, v) {   // a struck metal sheet: noise through two resonant band-passes, short and dry, no pitch to clash with the key
+  const e = env(t, v * .5, .001, .07); e.connect(kit());
+  for (const f of [1700, 2900]) { const b = filt('bandpass', f, 6); noise(t, .1, b); b.connect(e); }
 }
 function bass(t, m, len) {   // two saws (noir: one round triangle), a resonant low-pass falling from bassEnv times its cut, a drive on some tracks
   const M = song.mix, noir = song.parts.bass === 'noir', lo = cutHz(M.bassCut), end = t + Math.max(.06, len * .9), e = ctx.createGain(), p = e.gain;
@@ -232,8 +231,8 @@ function play(t) {
   if (has('hat') && P.hat[s] && !(filling && F[s])) hat(t, P.hat[s], song.mix.hatDecay);
   if (has('open') && P.open[s] && !(filling && F[s])) hat(t, .7, .16);
   if (has('metal') && P.metal[s]) metal(t, P.metal[s]);
-  const riff = X.gtr !== undefined && P.guitar[X.gtr], bl = song.bassLock && riff ? riff.map(g => g ? g.n : null) : P.bass;   // a locked bass plays the section's riff
-  if (has('bass') && bl[s] !== null) bass(t, inKey(song, chord[0] + bl[s]), gap(bl, s) * sp);
+  const riff = X.gtr !== undefined && P.guitar[X.gtr], bl = P.bass;
+  if (has('bass') && bl[s] !== null) bass(t, chord[0] + bl[s], gap(bl, s) * sp);
   if (has('lead') && X.lead !== undefined) { const x = P.lead[X.lead][s]; if (x) lead(t, leadMidi(song, ci, x.d), x.len * sp); }
   const g = riff && riff[s];
   if (has('guitar') && g) {

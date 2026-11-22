@@ -182,3 +182,7 @@ look), and the file split (`src/music.js` pure generator, `src/audio.js` player,
   five a bar, driving 8ths in the climax) so the notes have room to ring.- **Guitar against the bass:** the ringing guitar was too loud and covered the bass. Turned down, moved up an octave
   (standard tuning range, above the bass) with no low cabinet thump. Licks and a locked bass stay in the key (a
   fixed interval over a non-tonic chord could fall outside it).
+- **Bass under the guitar:** the bass no longer copies the guitar riff (that sounded flat); on industrial tracks it
+  pulses the root in 8ths under it.
+- **Metal hit:** the pitched, ringing inharmonic ping was annoying; it is now an unpitched, dry clank (noise through
+  two resonant band-passes).

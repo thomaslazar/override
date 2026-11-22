@@ -392,7 +392,7 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
 
 - `songFor(level)` (pure, seeded from the level) returns a Song: `id`, `style`, `parts` (drums, bass, lead, pad; a
   blend names one part from another style), `bpm`, `root`, `scale`, `feel`, `chords`, `prog` (chord roots as scale
-  degrees), `bassLock`, `pat` (16-step patterns per instrument), `sections` (`name`, `bars`, `layers`, `cut`, `fill`,
+  degrees), `pat` (16-step patterns per instrument), `sections` (`name`, `bars`, `layers`, `cut`, `fill`,
   and `lead`, `gtr`, `enter`, `half` where they apply), `loop`, `mix` (musical settings plus per-track instrument
   colour from its own stream). `styleFor(level)` never repeats between neighbouring levels.
 - Lead: three bars (call, answer, climax) of `{ d, len }` at onsets; `d` counts scale steps above the bar's chord
@@ -400,8 +400,8 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   plain 8th grid when the bass is sparse), with a 1 or 2 beat motif, an answer in a new rhythm, chord tones on the
   beat and at most one pushed (anticipated) beat, plus a pickup in the climax when its grid is full.
 - Guitar: `pat.guitar` holds riff variations (main, answer, climax) of `{ k: 'note' | 'chord', n }`, `n` semitones
-  above the bar's chord root, moved down into the key by `inKey(song, m)`; sections pick one with `gtr`. With
-  `bassLock` the bass follows the section's riff (also through `inKey`). The guitar plays E2 to D#3, above the bass.
+  above the bar's chord root, moved down into the key by `inKey(song, m)`; sections pick one with `gtr`. The bass
+  plays its own line under it. The guitar plays E2 to D#3, above the bass.
 - Every intro is two bars with no kick in its first (`enter: { kick: 1 }` when it has one) and its filter opening.
 - `audio.js` is the player: `unlock` (first gesture builds the context), `playSong` (same id keeps playing; a new
   one switches on the next bar line), `stopSong`, `setOn`, `setHidden`, `setVolume`, `position()` (state, song,
@@ -418,7 +418,7 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
 - The other instruments read the track's `mix`: bass cut, resonance, filter envelope (`bassEnv`) and drive
   (`bassDrive`, a parallel drive bus); lead voices, detune, `leadCut`, `leadEnv`, `leadGlide`; pad wave, cut and
   voices; kick pitch and decay, snare band-pass, closed hat length. The lead plays `leadMidi` notes held `len`
-  steps; with `bassLock` the bass plays the section's riff; `enter` holds a layer until that bar of the section.
+  steps; `enter` holds a layer until that bar of the section.
 - Transitions: a new track takes over on the bar line 1.5 to 2.5 bars on; until then the old one's synth filter
   closes and its master fades to silence. The new one starts with its two-bar intro.
 - In `ui.js`: window capture listeners (pointerup, touchend, keydown, pointerdown) call `unlock`. `start()` calls

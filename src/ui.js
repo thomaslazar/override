@@ -814,7 +814,7 @@ function musicTab(body){
   let last, shown;   // shown: the section whose riff and lead line the grid shows
   const draw = (X = null) => {
     shown = X; inp.value = lv(); const g = song(), riff = g.pat.guitar[X?.gtr ?? 0],
-      R = { lead: g.pat.lead[X?.lead ?? 0], guitar: riff, bass: g.bassLock && X?.gtr !== undefined ? riff.map(v => v ? v.n : null) : g.pat.bass }, notes = t('noteNames').split(','), b = x => `<b>${x}</b>`;
+      R = { lead: g.pat.lead[X?.lead ?? 0], guitar: riff, bass: g.pat.bass }, notes = t('noteNames').split(','), b = x => `<b>${x}</b>`;
     const odd = Object.entries(g.parts).filter(([, v]) => v !== g.style).map(([k, v]) => `${mn(v)} ${mn(k)}`);
     facts.innerHTML = (odd.length ? t('musicBlend', { main: b(mn(g.style)), odd: odd.join(', ') }) : b(mn(g.style)))
       + '<br>' + t('musicMeta', { bpm: b(g.bpm), key: b(notes[g.root % 12]), scale: b(mn(g.scale)) });

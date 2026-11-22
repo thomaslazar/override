@@ -97,9 +97,8 @@ export function songFor(level){
   } else gtr.push(steps(() => null));
 
   // bass: semitones above the bar's chord root, null a rest
-  const B = parts.bass, late = pick(r, [8, 10]), lateNote = pick(r, [7, 12, 0]), bassLock = B === 'industrial' && guitar;
-  const bass = bassLock ? gtr[0].map(g => g ? g.n : null)   // locked to the main riff; the player follows the section's riff
-    : B === 'industrial' ? steps(i => i % 2 ? null : 0)
+  const B = parts.bass, late = pick(r, [8, 10]), lateNote = pick(r, [7, 12, 0]);
+  const bass = B === 'industrial' ? steps(i => i % 2 ? null : i === 14 ? 7 : 0)   // a root pulse in 8ths, under the guitar's riff
     : B === 'noir' ? steps(i => i === 0 ? 0 : i === late ? lateNote : null)   // long sub notes
     : r() < .5 ? steps(i => i % 2 ? null : i % 8 === 6 ? 12 : 0)   // driving 8ths with an octave kick-back
     : steps(i => i % 4 === 0 ? 0 : i % 4 === 2 ? 12 : pick(r, [0, 0, 7]));   // rolling 16ths
@@ -199,7 +198,7 @@ export function songFor(level){
     const pool = (next === 'drop' || next === 'climax' ? [0, 1, 5] : [2, 3, 4, 5, 1]).filter(k => k !== last);
     x.fill = FILLS[last = pick(fr, pool)];
   });
-  return { id: String(level), level, style, parts, bpm, root, scale: scaleName, feel, chords, prog, bassLock,
+  return { id: String(level), level, style, parts, bpm, root, scale: scaleName, feel, chords, prog,
     pat: { kick, snare, hat, open, metal: metalPat, bass, lead, guitar: gtr }, sections, loop, mix };
 }
 
@@ -209,8 +208,8 @@ export function leadMidi(song, c, d){
   const x = song.prog[c], f = x > 3 ? x - 7 : x;
   return midi(song.root + 24, SCALES[song.scale], f + d);
 }
-// m moved down to the nearest note of the song's key (the guitar's licks and a locked bass add fixed intervals to
-// every chord's root, which can fall outside it).
+// m moved down to the nearest note of the song's key (the guitar's licks add fixed intervals to every chord's root,
+// which can fall outside it).
 export function inKey(song, m) {
   const sc = SCALES[song.scale];
   while (!sc.includes((((m - song.root) % 12) + 12) % 12)) m--;
