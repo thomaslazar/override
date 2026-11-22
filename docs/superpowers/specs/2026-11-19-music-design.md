@@ -225,3 +225,5 @@ look), and the file split (`src/music.js` pure generator, `src/audio.js` player,
 - **Entries:** the guitar's first chord swells in over the bar before its section.
 - **Levels:** the lead is louder, not ducked, and as loud with one voice as with four; pad and guitar step back
   under it; on industrial pad and guitar never play together.
+- **Noir lead muted** (owner: in noir the lead is now the thing in your face): quieter (.2 against .32) and darker
+  (low-pass 1 to 1.8 kHz, little filter envelope).

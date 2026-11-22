@@ -448,4 +448,5 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   The section's `bass` sets its density ('thin': beats 1 and 3; 'build': thin, full in the last two bars; rolling
   16ths only where 'full', 8ths elsewhere). Notes outside noir are short plucks (at most 2.5 steps, the amp
   falling to .12). Bus levels: bass .32 dry, grind send `1.2 bassDrive` and return .14, sub .2, lead .32 into the
-  section filter (not ducked; voice peak `.3 sqrt(2 / voices)`).
+  section filter (not ducked; voice peak `.3 sqrt(2 / voices)`); noir's lead is muted: .2, `leadCut` 1000 to
+  1800 Hz, `leadEnv` at most .3.

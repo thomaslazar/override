@@ -181,8 +181,8 @@ export function songFor(level){
     gtrGain: U(.4, 1), gtrTone: I(3500, 6000), gtrMid: [I(500, 1200), U(2, 6, 10)], gtrVerb: U(.2, .6), gtrDelay: U(0, .35),
     gtrChorus: q() < .4 ? U(.002, .005, 1e4) : 0,
     bassCut: B === 'noir' ? U(.1, .22) : U(.28, .6), bassDrive: B === 'industrial' ? U(.5, .8) : U(0, .4), bassEnv: B === 'noir' ? 1 : U(1.5, 2.5, 10),
-    leadVoices: Ls === 'darksynth' ? I(2, 4) : I(1, 2), detune: Ls === 'darksynth' ? I(8, 24) : I(3, 9), leadCut: I(2200, 6500),
-    leadEnv: U(0, 1), leadGlide: q() < .3 ? U(.015, .06, 1e3) : 0,
+    leadVoices: Ls === 'darksynth' ? I(2, 4) : I(1, 2), detune: Ls === 'darksynth' ? I(8, 24) : I(3, 9), leadCut: Ls === 'noir' ? I(1000, 1800) : I(2200, 6500),   // noir's lead is muted: dark and soft
+    leadEnv: Ls === 'noir' ? U(0, .3) : U(0, 1), leadGlide: q() < .3 ? U(.015, .06, 1e3) : 0,
     padWave: q() < .7 ? 'sawtooth' : 'triangle', padCut: parts.pad === 'noir' ? U(.12, .3) : U(.3, .5), padVoices: I(2, 3),
     kickPitch: U(.85, 1.15), kickDecay: U(.8, 1.25), snareTone: I(1200, 2400), hatDecay: U(.02, .05, 1e3),
   });

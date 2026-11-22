@@ -272,6 +272,7 @@ function pump() {
 function start(t) {
   song = want; want = null; swap = -1; step = 0; at = t; leadHz = 0;
   const M = song.mix;
+  N.lead.gain.value = song.parts.lead === 'noir' ? .2 : .32;   // noir's lead sits back in the haze
   N.fb.gain.value = M.delay; N.delay.delayTime.value = M.delaySteps * 15 / song.bpm; N.vret.gain.value = M.reverb; N.padF.frequency.value = cutHz(M.padCut);
   N.bass.gain.value = .32 * (1 - .8 * M.bassDrive); N.grind.gain.value = 1.2 * M.bassDrive;
   // guitar: gtrGain is the amp's gain into the first stage (drive is not used); the track's mid push, cab roll-off, sends, chorus
