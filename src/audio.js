@@ -11,7 +11,8 @@ let ctx = null, on = true, hidden = false, vol = 1, nap = 0, song = null, want =
 let N = {};   // the node graph, built once
 let hits = 0, leadHz = 0, leadEnd = 0;   // guitar hits so far (picks the render per take); the lead's last note (glide)
 const hz = m => 440 * 2 ** ((m - 69) / 12), rnd = mulberry32(0x0e7a11);   // seeded, like everything in src/
-let toneV = 18000, stuck = false;   // where the section filter is headed (play() compares against it); a context that did not resume
+const IOS = /iP(hone|ad|od)/.test(globalThis.navigator?.userAgent ?? '') || (globalThis.navigator?.platform === 'MacIntel' && globalThis.navigator.maxTouchPoints > 1);   // iPadOS reports a Mac
+let toneV = 18000, stuck = false, back = false, from = 0;   // where the section filter is headed (play() compares against it); a context that did not resume
 // Every move of the section filter: hold the cutoff where the running automation has it at t, then ramp from there,
 // so a retarget never jumps. Bar-line moves pass t + 1e-4 so the ramp that ends on the bar line stays.
 function toneTo(t, v, sec, exp = false) {
@@ -273,7 +274,7 @@ function pump() {
   for (let k = 0; k < 3 && gtrTodo.length; k++) { const x = gtrTodo.shift(); if (!gtrBuf.has(x)) gtrBuf.set(x, pluck(...x.split(' ').map(Number))); }   // a few per tick: Start never stalls
 }
 function start(t) {
-  song = want; want = null; swap = -1; step = 0; at = t; leadHz = 0;
+  song = want; want = null; swap = -1; step = from; from = 0; at = t; leadHz = 0;   // from: a rebuilt context goes on at its bar
   const M = song.mix;
   N.lead.gain.value = song.parts.lead === 'noir' ? .2 : .32;   // noir's lead sits back in the haze
   N.fb.gain.value = M.delay; N.delay.delayTime.value = M.delaySteps * 15 / song.bpm; N.vret.gain.value = M.reverb; N.padF.frequency.value = cutHz(M.padCut); N.lfo.frequency.value = M.padRate; N.lfoD.gain.value = .6 * M.padLfo * cutHz(M.padCut);
@@ -310,11 +311,15 @@ function wake() {
 // After a phone sleeps or Safari's tab is left, iOS can leave the context 'interrupted' or 'suspended' for good: once
 // a resume has failed (wake marks it stuck), the next gesture builds a fresh context and starts the track again.
 // A gesture also means the page is visible: Safari does not always send the visibilitychange back, and a player
-// that still thinks it is hidden would never resume. iOS does not count pointerdown as one that may start audio,
-// so a stuck context is rebuilt only on the others.
+// that still thinks it is hidden would never resume. On iOS a Safari tab that was left can report 'running' and
+// stay silent, so there the first gesture after a hidden spell builds a fresh context (as does any stuck one); the
+// track goes on from the start of its bar. iOS does not count pointerdown as a gesture that may start audio.
 export function unlock(e) {
   hidden = !!globalThis.document?.hidden;
-  if (ctx && stuck && ctx.state !== 'running' && e?.type !== 'pointerdown') { const s = song ?? want; try { ctx.close() } catch (e) {} ctx = null; song = null; want = s; wantAt = 0; N = {} }
+  if (ctx && !hidden && ((stuck && ctx.state !== 'running') || back) && e?.type !== 'pointerdown') {
+    const s = song ?? want; from = song ? Math.floor(step / STEPS) * STEPS : 0;
+    try { ctx.close() } catch (e) {} ctx = null; song = null; want = s; wantAt = 0; N = {}; back = false;
+  }
   stuck = false;
   if (!ctx) try { build(); } catch (e) { return; }
   if (want) queue(want); wake();
@@ -343,7 +348,7 @@ export function playSong(s, now) {
 }
 export function stopSong() { want = null; if (song && ctx) fade(ctx.currentTime, .4); }
 export function setOn(v) { on = !!v; if (ctx && song) { const g = N.master.gain; g.cancelScheduledValues(ctx.currentTime); g.setTargetAtTime(on ? VOL : 0, ctx.currentTime, .1); } wake(); }
-export function setHidden(v) { hidden = !!v; wake(); }
+export function setHidden(v) { if (v && ctx) back = IOS; hidden = !!v; wake(); }
 // 0..1, on top of the mix level (VOL); the Music volume slider
 export function setVolume(v) { vol = Math.max(0, Math.min(1, v)); wake(); }
 // What sounds now, for the Music tab: the scheduler runs up to LOOK seconds ahead. bar is within the section, step within the bar.

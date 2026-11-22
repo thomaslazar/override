@@ -461,6 +461,8 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   synth lead, single open strings (one take each; a bar whose top note is above E5 moves down an octave whole, so the line keeps
   its shape) ringing for the note's length, at .8 `GTR`.
   The Music tab labels that row "guitar". `GUITAR` (the riff bed) stays off.
+- iOS Safari tabs: a tab that was left can report 'running' and stay silent, so on iOS (`IOS`) the first gesture
+  after a hidden spell builds a fresh context; the track goes on from the start of the bar it was in (`from`).
 - Sleep and hidden tabs: when a resume (on return to the page or on a gesture) has not brought the context back
   within half a second (iOS can leave it 'interrupted' or 'suspended'), the next gesture closes it, builds a new
   one and starts the track again. Every gesture also re-reads `document.hidden` (Safari does not always send
