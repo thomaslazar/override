@@ -795,14 +795,14 @@ const confirmSheet = (text, fn) => showSheet(text, '', [[t('yes'), fn, true], [t
 let juked = false;
 const MNAME = {
   darksynth: () => t('style_darksynth'), industrial: () => t('style_industrial'), noir: () => t('style_noir'),
-  drums: () => t('part_drums'), bass: () => t('part_bass'), lead: () => t('part_lead'), pad: () => t('part_pad'),
+  bass: () => t('lane_bass'), lead: () => t('lane_lead'), pad: () => t('lane_pad'), sub: () => t('lane_sub'),
   minor: () => t('scale_minor'), phrygian: () => t('scale_phrygian'), dorian: () => t('scale_dorian'), harmonic: () => t('scale_harmonic'),
   kick: () => t('lane_kick'), snare: () => t('lane_snare'), hat: () => t('lane_hat'), open: () => t('lane_open'), metal: () => t('lane_metal'), guitar: () => t('lane_guitar'),
   intro: () => t('sec_intro'), groove: () => t('sec_groove'), theme: () => t('sec_theme'), drive: () => t('sec_drive'),
   break: () => t('sec_break'), build: () => t('sec_build'), peak: () => t('sec_peak'),
 };
-const mn = (k, pre = '') => k === 'bass' && pre === 'lane' ? t('lane_bass') : k === 'lead' && pre === 'lane' ? t('lane_lead') : MNAME[k]();
-const MROWS = ['kick', 'snare', 'hat', 'open', 'metal', 'bass', 'lead', ...(GUITAR ? ['guitar'] : [])];
+const mn = k => MNAME[k]();
+const MROWS = ['kick', 'snare', 'hat', 'open', 'metal', 'sub', 'bass', 'pad', 'lead', ...(GUITAR ? ['guitar'] : [])];
 function musicTab(body){
   const max = DEV ? MAX_LEVEL : run.best, inp = el('input'), facts = el('p'), where = el('p', null, 'where'), grid = el('div', null, 'mgrid');
   Object.assign(inp, { type: 'number', min: 1, max, value: juked && SND.position().song ? SND.position().song.level : S.level, inputMode: 'numeric' }); inp.setAttribute('aria-label', t('pickLevel'));
@@ -821,7 +821,7 @@ function musicTab(body){
       + '<br>' + t('musicMeta', { bpm: bold(g.bpm), key: bold(notes[g.root % 12]), scale: bold(mn(g.scale)) });
     const cells = [];
     for (const k of MROWS) {
-      const l = el('span', mn(k, 'lane')); l.dataset.k = k; cells.push(l);
+      const l = el('span', k === 'lead' && g.mix.gtrLead ? t('lane_guitar') : mn(k)); l.dataset.k = k; cells.push(l);   // a guitar playing the melody
       (R[k] ?? g.pat[k]).forEach((v, i) => { const c = el('i'); c.dataset.k = k; c.dataset.i = i; if (k === 'bass' || k === 'lead' || k === 'guitar' ? v !== null : +v > 0) { c.className = 'on'; c.style.setProperty('--v', k === 'bass' || k === 'lead' || k === 'guitar' ? 1 : v) } cells.push(c) });
     }
     grid.replaceChildren(...cells); last = null;

@@ -448,7 +448,8 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
 - Settings: Music off/on and Volume (0 to 100, step 5). Keys: `override-music` (`'0'` off), `override-volume`.
 - `barPlan(song, section, bar)` (music.js, pure) says what each lane plays in one bar: drums with the section's
   layers, its intro `enter` and its last-bar fill (the fill takes the snare from its first hit, hats rest where it
-  hits), the bass (odd bars `bass2`, thinned where the section holds it back), the lead bar and the guitar riff.
+  hits), the bass (odd bars `bass2`, thinned where the section holds it back), the lead bar, the guitar riff, and
+  where pad and sub chords start (the pad's 8th pulses where it has them).
   `play()` plays exactly that, and the Music tab draws it for the bar that is sounding (redrawn every bar; idle,
   the peak's first bar), so the grid always shows what plays. A lane greys
   out when it has nothing to play in that bar (a closing snare fill lights the snare even in a section without one).
@@ -456,6 +457,11 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   apart, levelled by note count (four notes as loud as three). Per track: `padWave` (sawtooth, triangle or sine),
   `padAttack` .05 to 1.2 s, a filter drift (`padLfo` depth as a share of its cut, `padRate` Hz) and, on 30% of
   darksynth and industrial tracks, `padPulse` (8th-note pulses). Its bus is .4 (.25 under a lead), noir 75% of that.
+- Guitar as lead: on half the industrial tracks (`mix.gtrLead`) the guitar plays the lead's notes in place of the
+  synth lead, single open strings (one take each, folded to E5 or below) ringing for the note's length, at `GTR`.
+  The Music tab labels that row "guitar". `GUITAR` (the riff bed) stays off.
+- Sleep: when a gesture's resume has not brought the context back within half a second (iOS can leave it
+  'interrupted' after the phone sleeps), the next gesture closes it, builds a new one and starts the track again.
 - Bass in the player: the bar's root folded to E2 (MIDI 43) or below, so octaves stay octaves, every note kept in
   key by `inKey`; odd bars play `bass2`.
   The section's `bass` sets its density ('thin': every other note of the pattern, `thinBass`; 'build': thin, full in the last two bars; noir is never thinned). Notes outside noir are short plucks (at most 2.5 steps, the amp

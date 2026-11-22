@@ -195,6 +195,7 @@ export function songFor(level){
     // the pad's character: how it swells in, how wide its voices sit, how its filter drifts (depth 0..1 of its cut,
     // rate in Hz), and on some darksynth and industrial tracks a pulse on the 8ths
     padAttack: U(.05, 1.2), padSpread: I(4, 16), padLfo: U(0, 1), padRate: U(.04, .25, 1e3), padPulse: style !== 'noir' && q() < .3,
+    gtrLead: style === 'industrial' && q() < .5,   // half the industrial tracks: the guitar plays the melody, not the synth lead
   });
   const loop = 1;   // back to the groove
 
@@ -221,7 +222,8 @@ export const thinBass = p => { let k = 0; return p.map(x => x === null || k++ % 
 // What bar b of section X plays, per lane (16 steps): the player plays exactly this and the Music tab shows it.
 // Drums: a level or 0 (a section's last bar hands the snare to its fill from the fill's first hit, and the hats
 // rest where the fill hits); bass: semitones or null (odd bars the answer bar; thinned where the section holds it
-// back); lead: { d, len } or null; guitar: { k, n } or null. A layer silent in this bar is empty.
+// back); lead: { d, len } or null; guitar: { k, n } or null; pad and sub: 1 where a chord starts (the pad's 8th
+// pulses on tracks that have them). A layer silent in this bar is empty.
 export function barPlan(song, X, b) {
   const P = song.pat, on = k => !!X.layers[k] && !(b < (X.enter?.[k] ?? 0)), F = b === X.bars - 1 && X.fill;
   const f0 = F ? F.findIndex(v => v > 0) : STEPS, fill = i => i >= f0 && F[i] > 0, none = steps(() => null);
@@ -236,6 +238,8 @@ export function barPlan(song, X, b) {
     bass: on('bass') ? (thin ? thinBass(bl) : bl) : none,
     lead: on('lead') && X.lead !== undefined ? P.lead[X.lead === 'ab' ? (b >> 1) % 2 : X.lead] : none,
     guitar: on('guitar') && gi !== undefined ? P.guitar[gi] : none,
+    pad: steps(i => on('pad') && (i === 0 || (song.mix.padPulse && i % 2 === 0)) ? 1 : 0),
+    sub: steps(i => on('sub') && i === 0 ? 1 : 0),
   };
 }
 

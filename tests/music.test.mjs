@@ -117,6 +117,12 @@ test('a thinned bass keeps every other note, at least two when the bar has two',
     assert.equal(thinBass(s.pat.bass).filter(v => v !== null).length, Math.ceil(n / 2), `level ${s.level}`) }
 });
 
+test('the guitar plays the melody on some industrial tracks only', () => {
+  const S = L.map(songFor);
+  assert.ok(S.some(s => s.mix.gtrLead) && S.some(s => s.style === 'industrial' && !s.mix.gtrLead));
+  for (const s of S) if (s.mix.gtrLead) assert.equal(s.style, 'industrial');
+});
+
 test('barPlan: what a bar plays (intro kick waits a bar, fills take the snare, odd bars answer, silent layers empty)', () => {
   for (const s of L.map(songFor)) for (const X of s.sections) for (let b = 0; b < X.bars; b++) {
     const Q = barPlan(s, X, b);

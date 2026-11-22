@@ -11,7 +11,7 @@ let ctx = null, on = true, hidden = false, vol = 1, nap = 0, song = null, want =
 let N = {};   // the node graph, built once
 let hits = 0, leadHz = 0, leadEnd = 0;   // guitar hits so far (picks the render per take); the lead's last note (glide)
 const hz = m => 440 * 2 ** ((m - 69) / 12), rnd = mulberry32(0x0e7a11);   // seeded, like everything in src/
-let toneV = 18000;   // where the section filter is headed (play() compares against it)
+let toneV = 18000, stuck = false;   // where the section filter is headed (play() compares against it); a context that did not resume
 // Every move of the section filter: hold the cutoff where the running automation has it at t, then ramp from there,
 // so a retarget never jumps. Bar-line moves pass t + 1e-4 so the ramp that ends on the bar line stays.
 function toneTo(t, v, sec, exp = false) {
@@ -112,9 +112,11 @@ function pluck(m, v) {
   const b = ctx.createBuffer(1, n, sr); b.getChannelData(0).set(y); return b;
 }
 const key = (m, v) => m + ' ' + v;
+const leadGtr = (s, c, d) => { let m = leadMidi(s, c, d); while (m > 76) m -= 12; return m };   // the melody on a guitar, at most E5
 function queue(s) {   // every string the riffs use: single notes first, then the power chords (and the ringing last notes)
-  if (!s.sections.some(x => x.layers.guitar)) return;   // a track without guitar renders none
   const notes = [], opens = [];
+  if (s.mix.gtrLead) for (const bar of s.pat.lead) for (const x of bar) if (x) for (let c = 0; c < s.chords.length; c++) notes.push(key(leadGtr(s, c, x.d), 0));   // one take per lead note
+  if (!s.sections.some(x => x.layers.guitar)) { for (const k of notes) if (!gtrBuf.has(k) && !gtrTodo.includes(k)) gtrTodo.push(k); return }   // no riffs
   for (const riff of s.pat.guitar) for (const x of riff) if (x) for (const c of s.chords) {
     const m = inKey(s, gtrNote(c[0]) + x.n);
     for (const k of [0, 7, 12]) for (let v = 0; v < TAKES; v++) (k ? opens : notes).push(key(m + k, v));
@@ -199,7 +201,7 @@ function pad(t, chord, len) {
 function guitar(t, m, chord, dur, out) {
   const ms = chord ? [m, m + 7, m + 12] : [m], n = TAKES, h = hits++;
   N.amps.forEach((A, i) => {
-    const v = h % n, bufs = ms.map(x => gtrBuf.get(key(x, v)));
+    const v = h % n, bufs = ms.map(x => gtrBuf.get(key(x, v)) ?? gtrBuf.get(key(x, 0)));   // lead notes have one take
     if (!bufs.every(Boolean)) return;   // not rendered yet: skipped
     const t0 = t + .002 + rnd() * .005, e = ctx.createGain(), p = e.gain, lvl = (chord ? .5 : 1) * (.87 + rnd() * .26);
     p.setValueAtTime(lvl, t0); p.setValueAtTime(lvl, t + dur); p.linearRampToValueAtTime(0, t + dur + out);
@@ -228,9 +230,7 @@ function play(t) {
   if (s === 0) {
     const v = cutAt(X, b);
     if (swap < 0 && Math.abs(v - toneV) > 1) toneTo(t + 1e-4, v, Array.isArray(X.cut) ? STEPS * sp : .3);   // not while a switch closes it
-    if (has('pad')) pad(t, chord, STEPS * sp);
-    if (has('sub')) sub(t, chord[0], STEPS * sp);
-    const pv = song.style === 'noir' ? .75 : 1; N.pad.gain.setTargetAtTime(pv * (L.lead ? .25 : .4), t, .15); N.gtr.gain.setTargetAtTime(L.lead ? .75 * GTR : GTR, t, .15);   // under a lead, pad and guitar step back
+    const pv = song.style === 'noir' ? .75 : 1; N.pad.gain.setTargetAtTime(pv * (L.lead ? .25 : .4), t, .15); N.gtr.gain.setTargetAtTime(song.mix.gtrLead ? GTR : L.lead ? .75 * GTR : GTR, t, .15);   // under a lead, pad and guitar step back
     const nx = b === X.bars - 1 && sectionAt(bar + 1)[0];
     if (nx && !L.guitar && nx.layers.guitar) {   // the guitar's entry: one held chord swelling over the bar before
       for (const A of N.amps) { const g = A.fade.gain; g.cancelScheduledValues(t); g.setValueAtTime(0, t); g.linearRampToValueAtTime(1, t + STEPS * sp); }
@@ -238,6 +238,8 @@ function play(t) {
     }
   }
   const Q = barPlan(song, X, b);   // the same plan the Music tab shows
+  if (Q.pad[0] && !s) pad(t, chord, STEPS * sp);   // pad() places its own pulses
+  if (Q.sub[s]) sub(t, chord[0], STEPS * sp);
   if (Q.kick[s]) kick(t, Q.kick[s]);
   if (Q.snare[s]) snare(t, Q.snare[s]);
   if (Q.hat[s]) hat(t, Q.hat[s], song.mix.hatDecay);
@@ -246,7 +248,9 @@ function play(t) {
   const pl = Q.bass, riff = Q.guitar, g = riff[s];
   let lo = chord[0]; while (lo > 43) lo -= 12;   // the bar's root low, so an octave stays an octave
   if (pl[s] !== null) bass(t, inKey(song, lo + pl[s]), (song.style === 'noir' ? gap(pl, s) : Math.min(gap(pl, s), 2.5)) * sp);
-  if (Q.lead[s]) lead(t, leadMidi(song, ci, Q.lead[s].d), Q.lead[s].len * sp);
+  const x = Q.lead[s];
+  if (x && song.mix.gtrLead) guitar(t, leadGtr(song, ci, x.d), false, x.len * sp, .08);   // the melody on the guitar, ringing to its end
+  else if (x) lead(t, leadMidi(song, ci, x.d), x.len * sp);
   if (g) {
     const m = inKey(song, gtrNote(chord[0]) + g.n), d = gap(riff, s, true);
     if (b === X.bars - 1 && s + d >= STEPS && !sectionAt(bar + 1)[0].layers.guitar) guitar(t, m, true, (STEPS - s) * sp, 4 * sp);   // the section's last note before one without guitar rings and fades over a beat
@@ -297,7 +301,15 @@ function wake() {
 
 /* ---------- api ---------- */
 // Call from a pointerdown or keydown handler; safe to call often.
-export function unlock() { if (!ctx) try { build(); } catch (e) { return; } if (want) queue(want); wake(); }
+// After a phone sleeps, iOS can leave the context 'interrupted' for good: a resume that has not brought it back
+// within half a second marks it stuck, and the next gesture builds a fresh context and starts the track again.
+export function unlock() {
+  if (ctx && stuck && ctx.state !== 'running') { const s = song ?? want; try { ctx.close() } catch (e) {} ctx = null; song = null; want = s; wantAt = 0; N = {} }
+  stuck = false;
+  if (!ctx) try { build(); } catch (e) { return; }
+  if (want) queue(want); wake();
+  if (on && !hidden && ctx.state !== 'running') { const c = ctx; setTimeout(() => { if (c === ctx && ctx.state !== 'running') stuck = true }, 500) }
+}
 // The same track keeps playing; a new one takes over on a bar line about two bars on, while the old one closes its
 // filter and fades out over those bars. now (the Music tab): the old one fades out in 80 ms and the new one starts.
 export function playSong(s, now) {

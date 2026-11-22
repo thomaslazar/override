@@ -246,3 +246,8 @@ look), and the file split (`src/music.js` pure generator, `src/audio.js` player,
   than the triads; the pad is now levelled by note count and noir's pad bus is 75%. Each track draws its own pad
   character: wave (sawtooth, triangle, sine), attack, voice spread, filter drift, and on some darksynth and
   industrial tracks an 8th-note pulse.
+- **Music tab:** pad and sub rows (where their chords start, the pad's pulses).
+- **Guitar as lead** (owner: try the guitar in place of the lead on some industrial songs): half the industrial
+  tracks play the melody on the guitar, single ringing notes; the riff bed stays off.
+- **After sleep** (owner: the music stops when the phone sleeps and does not come back without a reload): a
+  context that a gesture cannot resume is replaced on the next gesture.
