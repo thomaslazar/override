@@ -153,7 +153,8 @@ function metal(t, v) {   // a struck metal sheet: noise through two resonant ban
   const e = env(t, v * .5, .001, .07); e.connect(kit());
   for (const f of [1700, 2900]) { const b = filt('bandpass', f, 6); noise(t, .1, b); b.connect(e); }
 }
-function bass(t, m, len) {   // two saws (noir: one round triangle), a resonant low-pass falling from bassEnv times its cut, a drive on some tracks
+function bass(t, m, len) {
+  while (m > 50) m -= 12;   // a bass stays below D3, out of the lead's way   // two saws (noir: one round triangle), a resonant low-pass falling from bassEnv times its cut, a drive on some tracks
   const M = song.mix, noir = song.parts.bass === 'noir', lo = cutHz(M.bassCut), end = t + Math.max(.06, len * .9), e = ctx.createGain(), p = e.gain;
   const lp = filt('lowpass', lo, noir ? .7 : M.res);
   if (M.bassEnv > 1) { lp.frequency.setValueAtTime(lo * M.bassEnv, t); lp.frequency.exponentialRampToValueAtTime(lo, t + .12); }

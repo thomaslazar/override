@@ -198,3 +198,10 @@ look), and the file split (`src/music.js` pure generator, `src/audio.js` player,
   holds a saturated level for seconds. The part is sustained power chords only (one or two a bar, 8ths in the
   climax), not in verses. The cabinet has body (220 Hz) and a notch on the fizz (3.6 kHz); both takes use the same
   render, panned ±.7. If this does not convince, the fallback is a saw "synth guitar" through the same amp.
+- **Blends** (owner: most blends sounded awkward, level 19 a heavy bass, then near silence, then the bass again; an
+  advisor surveyed levels 1 to 200): blends now borrow only the lead or the pad. Drums and bass carry a style's feel,
+  kit and groove, and borrowed ones clashed (an industrial bass bare under a noir kit). A guitar comes only with an
+  industrial (or, sometimes, darksynth) main style. Intros never carry bass. The first section after the intro has
+  kick and bass, no drop follows a breakdown, and a breakdown stays 4 bars unless nothing else can fill the length.
+  The industrial bass has fewer hits (beats 1 and 3 plus 4 to 6), notes stay below D3, and its filter envelope and
+  drive are capped (4 and .8).

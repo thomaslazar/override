@@ -50,11 +50,11 @@ export function styleFor(level){
 
 export function songFor(level){
   const r = rngFor(level, 59, 1), style = styleFor(level), S = STYLE[style];
-  // a blend: about a third of tracks take one part from another style; the main style keeps the other three
+  // a blend: about a third of tracks take their lead or pad from another style. Drums and bass always come from the
+  // main style: they carry its feel, kit and groove, and borrowing them sounded wrong.
   const parts = { drums: style, bass: style, lead: style, pad: style };
-  if (r() < .35) parts[pick(r, Object.keys(parts))] = pick(r, STYLES.filter(s => s !== style));
-  const has = s => Object.values(parts).includes(s);
-  const guitar = has('industrial') || (style === 'darksynth' && r() < .3);   // Carpenter Brut lets a guitar in now and then
+  if (r() < .35) parts[pick(r, ['lead', 'pad'])] = pick(r, STYLES.filter(s => s !== style));
+  const guitar = style === 'industrial' || (style === 'darksynth' && r() < .3);   // Carpenter Brut lets a guitar in now and then
   const metal = parts.drums === 'industrial' || (guitar && r() < .5);
 
   const bpm = S.bpm[0] + Math.floor(r() * (S.bpm[1] - S.bpm[0] + 1));
@@ -83,7 +83,7 @@ export function songFor(level){
   // bass: semitones above the bar's chord root, null a rest. Each note holds until the next.
   const B = parts.bass, late = pick(r, [8, 10]), lateNote = pick(r, [7, 12, 0]);
   const industrial = () => {   // a groove of its own per track: beats 1 and 3, a few more hits (some on 16ths), a turn at the end
-    const e = euclid(5 + Math.floor(r() * 4), STEPS, Math.floor(r() * STEPS)), hit = steps(i => i === 0 || i === 8 || e[i]);
+    const e = euclid(4 + Math.floor(r() * 3), STEPS, Math.floor(r() * STEPS)), hit = steps(i => i === 0 || i === 8 || e[i]);
     const end = hit.lastIndexOf(true), tail = pick(r, [7, 12, 0]);
     return steps(i => !hit[i] ? null : i === end ? tail : i % 8 ? pick(r, [0, 0, 12]) : 0);
   };
@@ -141,9 +141,10 @@ export function songFor(level){
 
   // arrangement: intro, an opening, a seeded middle (no kind twice in a row, at least one breakdown or drop), then the climax
   const n = 4 + Math.floor(r() * 3), pool = ['drive', 'breakdown', 'drop', 'verse', 'build', ...S.pool];
-  const body = [pick(r, style === 'noir' ? ['verse', 'breakdown'] : ['verse', 'build', 'verse'])];
+  const body = [pick(r, style === 'noir' ? ['verse'] : ['verse', 'build', 'verse'])];   // kick and bass before any breakdown
   while (body.length < n - 1) { const k = pick(r, pool); if (k !== body[body.length - 1]) body.push(k) }
   if (!body.slice(1).some(k => k === 'breakdown' || k === 'drop')) body[1 + Math.floor(r() * (n - 2))] = 'breakdown';
+  body.forEach((k, i) => { if (k === 'drop' && body[i - 1] === 'breakdown') body[i] = body[i + 1] === 'build' ? 'verse' : 'build' });   // no slam out of the quiet
   if (body[n - 2] === 'drive' && r() < .5) body[n - 2] = 'build';   // sometimes a build into the climax instead
   body.push('climax');
 
@@ -154,7 +155,7 @@ export function songFor(level){
       const k = kind === 'breakdown' && gtrBreak ? { kick: 1, guitar: 1, cut: .6 } : KINDS[kind];
       const layers = Object.fromEntries(LAYERS.map(x => [x, k[x] ? 1 : 0]));
       const introKick = kind === 'intro' && r() < .5;
-      if (kind === 'intro') layers[introKick ? 'kick' : 'bass'] = 1;
+      if (introKick) layers.kick = 1;   // never bass: a bass alone under the opening filter sounded heavy and odd
       layers.guitar &&= +guitar; layers.metal &&= +metal;
       layers.lead &&= +(leadIn.includes(kind) || kind === 'climax');
       const s = { name: kind, bars, layers, cut: k.cut };
@@ -166,7 +167,8 @@ export function songFor(level){
     });
   // fit the body into 50 to 140 seconds by stretching or trimming sections
   const len = () => sections.slice(1).reduce((t, x) => t + x.bars, 0) * 240 / bpm;
-  for (const x of sections.slice(1)) if (len() < 55 && x.bars === 4) x.bars = 8;
+  for (const x of sections.slice(1)) if (len() < 55 && x.bars === 4 && x.name !== 'breakdown') x.bars = 8;   // a breakdown stays short,
+  for (const x of sections.slice(1)) if (len() < 55 && x.bars === 4) x.bars = 8;   // unless nothing else is left
   for (const x of sections.slice(1)) if (len() > 135 && x.bars === 8) x.bars = 4;
 
   const mix = {
@@ -181,7 +183,7 @@ export function songFor(level){
   Object.assign(mix, {
     gtrGain: U(.4, 1), gtrTone: I(3500, 6000), gtrMid: [I(500, 1200), U(2, 6, 10)], gtrVerb: U(.2, .6), gtrDelay: U(0, .35),
     gtrChorus: q() < .4 ? U(.002, .005, 1e4) : 0,
-    bassCut: B === 'noir' ? U(.1, .22) : U(.28, .6), bassDrive: B === 'industrial' ? U(.5, 1) : U(0, .4), bassEnv: B === 'noir' ? 1 : U(2, 6, 10),
+    bassCut: B === 'noir' ? U(.1, .22) : U(.28, .6), bassDrive: B === 'industrial' ? U(.5, .8) : U(0, .4), bassEnv: B === 'noir' ? 1 : U(2, 4, 10),
     leadVoices: Ls === 'darksynth' ? I(2, 4) : I(1, 2), detune: Ls === 'darksynth' ? I(8, 24) : I(3, 9), leadCut: I(2200, 6500),
     leadEnv: U(0, 1), leadGlide: q() < .3 ? U(.015, .06, 1e3) : 0,
     padWave: q() < .7 ? 'sawtooth' : 'triangle', padCut: parts.pad === 'noir' ? U(.12, .3) : U(.3, .5), padVoices: I(2, 3),

@@ -391,7 +391,8 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
 ## Music (`src/music.js`, `src/audio.js`)
 
 - `songFor(level)` (pure, seeded from the level) returns a Song: `id`, `style`, `parts` (drums, bass, lead, pad; a
-  blend names one part from another style), `bpm`, `root`, `scale`, `feel`, `chords`, `prog` (chord roots as scale
+  blend takes the lead or the pad from another style; drums and bass always
+  come from the main style, and only an industrial or darksynth main style brings a guitar), `bpm`, `root`, `scale`, `feel`, `chords`, `prog` (chord roots as scale
   degrees), `pat` (16-step patterns per instrument), `sections` (`name`, `bars`, `layers`, `cut`, `fill`,
   and `lead`, `gtr`, `enter`, `half` where they apply), `loop`, `mix` (musical settings plus per-track instrument
   colour from its own stream). `styleFor(level)` never repeats between neighbouring levels.
@@ -402,10 +403,13 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
 - Guitar: `pat.guitar` holds riff variations of sustained power chords `{ k: 'chord', n }` (main: one or two a bar;
   answer: a moved chord on beat 3; climax: on the bass's 8ths), `n` semitones
   above the bar's chord root, moved down into the key by `inKey(song, m)`; sections pick one with `gtr`. The bass
-  plays its own line (industrial: beats 1 and 3 plus 5 to 8 Euclidean hits, some octaves, a turn on the
+  plays its own line (industrial: beats 1 and 3 plus 4 to 6 Euclidean hits, some octaves, a turn on the
   last hit); the guitar picks its hits from the bass's notes (their 8ths when the bass is busy, the 8th grid when
   it only holds long notes), so the two lock together. The guitar plays E2 to D#3, above the bass, and sits out the verses.
-- Every intro is two bars with no kick in its first (`enter: { kick: 1 }` when it has one) and its filter opening.
+- Every intro is two bars of hat, pad and sub (half of them add a kick from the second bar, `enter: { kick: 1 }`),
+  never bass, with its filter opening. The first body section has kick and bass (a verse, or a build outside noir);
+  a drop never follows a breakdown (it becomes a build or verse), and a breakdown is stretched to 8 bars only as a
+  last resort. Bass notes fold below D3 (MIDI 50) in the player; `bassEnv` is at most 4, industrial `bassDrive` at most .8.
 - `audio.js` is the player: `unlock` (first gesture builds the context), `playSong` (same id keeps playing; a new
   one switches on a bar line about two bars on; `playSong(s, true)`, from the Music tab, switches at once with an
   80 ms fade), `stopSong`, `setOn`, `setHidden`, `setVolume`, `position()` (state, song,
