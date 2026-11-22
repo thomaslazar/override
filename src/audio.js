@@ -324,6 +324,8 @@ export function unlock(e) {
   if (!ctx) try { build(); } catch (e) { return; }
   if (want) queue(want); wake();
 }
+// True while the music waits for a tap to come back (the game shows a hint).
+export const needsTap = () => !!ctx && on && !hidden && (back || ctx.state !== 'running');
 export const audioState = () => (ctx?.state ?? 'none') + (hidden ? ', hidden' : '');   // the Music tab shows it when it is not running
 // The same track keeps playing; a new one takes over on a bar line about two bars on, while the old one closes its
 // filter and fades out over those bars. now (the Music tab): the old one fades out in 80 ms and the new one starts.
@@ -348,7 +350,7 @@ export function playSong(s, now) {
 }
 export function stopSong() { want = null; if (song && ctx) fade(ctx.currentTime, .4); }
 export function setOn(v) { on = !!v; if (ctx && song) { const g = N.master.gain; g.cancelScheduledValues(ctx.currentTime); g.setTargetAtTime(on ? VOL : 0, ctx.currentTime, .1); } wake(); }
-export function setHidden(v) { if (v && ctx) back = IOS; hidden = !!v; wake(); }
+export function setHidden(v) { if (v && ctx) back = IOS && !globalThis.navigator?.standalone; hidden = !!v; wake(); }   // the home-screen app comes back by itself
 // 0..1, on top of the mix level (VOL); the Music volume slider
 export function setVolume(v) { vol = Math.max(0, Math.min(1, v)); wake(); }
 // What sounds now, for the Music tab: the scheduler runs up to LOOK seconds ahead. bar is within the section, step within the bar.

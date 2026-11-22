@@ -80,7 +80,9 @@ let t0 = Date.now(), base = 0;   // seconds played: base from before a reload, p
 const secs = () => Math.round(base + (document.hidden ? 0 : (Date.now() - t0) / 1000));
 // pause the clock while the page is hidden: fold elapsed time into base, restart t0 on return
 addEventListener('pageshow', () => SND.setHidden(document.hidden));   // back from Safari's page cache
-document.addEventListener('visibilitychange', () => { SND.setHidden(document.hidden); if (document.hidden) { base += (Date.now() - t0) / 1000 } else t0 = Date.now() });
+// While the music waits for a tap after the page comes back (iOS), the log's last line says so.
+const tapHint = () => { const need = music && SND.needsTap(); $('#log3').textContent = need ? t('logTapMusic') : t('logInject'); if (need) setTimeout(tapHint, 500) };
+document.addEventListener('visibilitychange', () => { SND.setHidden(document.hidden); if (document.hidden) { base += (Date.now() - t0) / 1000 } else { t0 = Date.now(); setTimeout(tapHint, 700) } });
 const savePlays = () => { trim(plog, PLAYS_MAX); store.set('override-plays', JSON.stringify(plog)) };
 const openAttempt = () => { const a = plog.attempts.at(-1); return a && a.end === null ? a : null };
 // fresh: a new attempt (level start, restart); else continue the saved one after a reload.

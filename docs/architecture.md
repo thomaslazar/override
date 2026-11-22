@@ -465,6 +465,8 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   after a hidden spell builds a fresh context; the track goes on from the start of the bar it was in (`from`).
   iOS lets only a tap start audio (not a swipe, a scroll or pointerdown), so a swipe after returning cannot bring
   the music back; the next tap does (a failed resume marks the context stuck and that tap rebuilds it).
+  While it waits (`needsTap()`), the log's last line reads "tap to resume music". The home-screen app
+  (`navigator.standalone`) comes back by itself and skips the rebuild.
 - Sleep and hidden tabs: when a resume (on return to the page or on a gesture) has not brought the context back
   within half a second (iOS can leave it 'interrupted' or 'suspended'), the next gesture closes it, builds a new
   one and starts the track again. Every gesture also re-reads `document.hidden` (Safari does not always send

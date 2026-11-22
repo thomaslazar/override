@@ -72,6 +72,7 @@
   "comms11": "Shutter on the way out. Open it and we walk.",
   "comms12": "Gate to the yard. The driver’s waiting.",
   "logInject": "injecting payload",
+  "logTapMusic": "tap to resume music",
   "pickLevel": "Go to level",
   "playLevel": "Play level {n}",
   "levelDown": "One level down",
