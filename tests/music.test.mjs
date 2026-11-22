@@ -29,11 +29,21 @@ test('ranges', () => {
     for (const k of ['kick', 'snare', 'hat', 'open', 'metal', 'bass']) assert.equal(s.pat[k].length, STEPS);
     assert.equal(s.pat.lead.length, 3);
     for (const v of s.pat.lead) { assert.equal(v.length, STEPS); v.forEach((x, i) => x && assert.ok(x.len >= 1 && i + x.len <= STEPS)) }
-    assert.ok(s.pat.guitar.length >= 1 && s.pat.guitar.length <= 3);
+    assert.ok(s.pat.guitar.length >= 1 && s.pat.guitar.length <= 2);
     for (const v of s.pat.guitar) { assert.equal(v.length, STEPS); for (const g of v) if (g) assert.ok(['note', 'chord'].includes(g.k) && g.n >= 0 && g.n <= 12) }
-    for (const x of s.sections) if (x.layers.guitar) assert.ok(s.pat.guitar[x.gtr]?.some(Boolean));
+    for (const x of s.sections) if (x.layers.guitar) for (const g of [].concat(x.gtr)) assert.ok(s.pat.guitar[g]?.some(Boolean));
     assert.equal(s.prog.length, s.chords.length);
     for (const c of s.chords) for (const m of c) assert.ok(m >= 24 && m <= 96);
+  }
+});
+test('form: the lead states its theme early and comes back, no drop, pad and guitar apart on industrial', () => {
+  for (const l of L) {
+    const s = songFor(l), S = s.sections;
+    let bar = 0, first = -1; for (const x of S) { if (x.layers.lead && first < 0) first = bar; bar += x.bars }
+    assert.ok(first >= 0 && first <= 14, `level ${l}: lead from bar ${first}`);
+    assert.ok(S.slice(0, -1).filter(x => x.layers.lead).length >= 2, `level ${l}`);
+    assert.ok(!S.some(x => x.name === 'drop' || x.half), `level ${l}`);
+    if (s.style === 'industrial') for (const x of S) assert.ok(!(x.layers.guitar && x.layers.pad), `level ${l} ${x.name}`);
   }
 });
 test('sections differ: not every section has the same layers', () => {

@@ -393,23 +393,27 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
 - `songFor(level)` (pure, seeded from the level) returns a Song: `id`, `style`, `parts` (drums, bass, lead, pad, all
   the track's style; blends were dropped, only an industrial or darksynth track brings a guitar), `bpm`, `root`, `scale`, `feel`, `chords`, `prog` (chord roots as scale
   degrees), `pat` (16-step patterns per instrument; `bass2` is the bass's answer bar, same first half), `sections` (`name`, `bars`, `layers`, `cut`, `fill`,
-  and `lead`, `gtr`, `enter`, `half` where they apply), `loop`, `mix` (musical settings plus per-track instrument
+  and `bass`, `lead`, `gtr`, `enter` where they apply), `loop` (always 1), `mix` (musical settings plus per-track instrument
   colour from its own stream). `styleFor(level)` never repeats between neighbouring levels.
-- Lead: three bars (call, answer, climax) of `{ d, len }` at onsets; `d` counts scale steps above the bar's chord
+- Lead: three bars (call, answer, peak) of `{ d, len }` at onsets; `d` counts scale steps above the bar's chord
   root, `leadMidi(song, chord, d)` gives the note. Its rhythm sits on the 8ths the bass hits in both half bars (the
   plain 8th grid when the bass is sparse), with a 1 or 2 beat motif, an answer in a new rhythm, chord tones on the
-  beat and at most one pushed (anticipated) beat, plus a pickup in the climax when its grid is full.
+  beat and at most one pushed (anticipated) beat, plus a pickup in the peak bar when its grid is full.
 - Guitar: `pat.guitar` holds riff variations of sustained power chords `{ k: 'chord', n }` (main: one or two a bar;
-  answer: a moved chord on beat 3; climax: on the bass's 8ths), `n` semitones
+  answer: a moved chord on beat 3), `n` semitones
   above the bar's chord root, moved down into the key by `inKey(song, m)`; sections pick one with `gtr`. The bass
   plays its own two-bar phrase (darksynth: one of offbeat 8ths, 8ths with octave, gallop, held notes,
   rolling 16ths; industrial: beat 1 plus 3 to 5 Euclidean hits, some octaves, a turn on the
   last hit); the guitar picks its hits from the bass's notes (their 8ths when the bass is busy, the 8th grid when
-  it only holds long notes), so the two lock together. The guitar plays E2 to D#3, above the bass, and sits out the verses.
-- Every intro is two bars of hat, pad and sub (half of them add a kick from the second bar, `enter: { kick: 1 }`),
-  never bass, with its filter opening. The first body section has kick and bass (a verse, or a build outside noir);
-  a drop never follows a breakdown (it becomes a build or verse), and a breakdown is stretched to 8 bars only as a
-  last resort. Bass notes fold below D3 (MIDI 50) in the player; `bassEnv` is at most 4, industrial `bassDrive` at most .8.
+  it only holds long notes), so the two lock together. The guitar plays E2 to D#3, above the bass.
+- Arrangement: a fixed form per style (`FORM`), one foreground at a time. Intro (2 bars: hat, pad, sub; half add a
+  kick from bar 2), groove (4 or 8: kick, snare, hat, bass thin, pad), theme (8: the groove plus the lead, bars 0
+  and 1 two bars each), then darksynth drive (8: open hat, full bass, the lead) or industrial riff (8: drums,
+  metal, full bass, guitar riff 0 then 1; no pad, no lead), break (4: hat, pad, sub, lead bar 1; no drums), build
+  (4: kick, hats, pad, bass thin, full in its last two bars, no lead) and peak (8: full bass, open hat, lead bar 2,
+  the guitar riff 0 on guitar tracks; industrial has no pad there). Noir has no middle and keeps its sub
+  throughout. Half the darksynth and industrial tracks take the break before the middle. The song loops to the
+  groove. `bassEnv` is at most 2.5, industrial `bassDrive` at most .8.
 - `audio.js` is the player: `unlock` (first gesture builds the context), `playSong` (same id keeps playing; a new
   one switches on a bar line about two bars on; `playSong(s, true)`, from the Music tab, switches at once with an
   80 ms fade), `stopSong`, `setOn`, `setHidden`, `setVolume`, `position()` (state, song,
@@ -424,8 +428,9 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   shelf between them), a cabinet (90 Hz high-pass, 220 Hz body +3 dB, 420 Hz scoop, 2.4 kHz presence +3 dB, a
   3.6 kHz notch -8 dB, an 8th-order Butterworth low-pass at `gtrTone`), optional chorus (`gtrChorus`), panned ±.7.
   Both takes feed the reverb, the left one the delay. The guitar goes straight to the master at `GTR` .05, not
-  through the synths' section filter. A section that brings the guitar back swells it in over a beat; the last
-  note before a section without it rings and fades over a beat.
+  through the synths' section filter. In the bar before a guitar section one held chord swells in over the whole
+  bar; the last note before a section without it rings and fades over a beat. Under a lead the guitar steps back
+  to .035 and the pad from .4 to .25 (at the bar line, .15 s).
 - The other instruments read the track's `mix`: bass cut, resonance, filter envelope (`bassEnv`) and drive
   (`bassDrive`, a parallel drive bus); lead voices, detune, `leadCut`, `leadEnv`, `leadGlide`; pad wave, cut and
   voices; kick pitch and decay, snare band-pass, closed hat length. The lead plays `leadMidi` notes held `len`
@@ -440,7 +445,7 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   closes). `closeMenu` returns to the level's track, or stops it if music is off.
 - Settings: Music off/on and Volume (0 to 100, step 5). Keys: `override-music` (`'0'` off), `override-volume`.
 - Bass in the player: the bar's root folded to E2 (MIDI 43) or below, so octaves stay octaves; odd bars play `bass2`.
-  Sections thin it (verse and the first half of a build: beats 1 and 3; half sections: the kick's rule; rolling
-  16ths only in drive and climax, 8ths elsewhere). Notes outside noir are short plucks (at most 2.5 steps, the
-  amp falling to .12). The sub plays only in intros, breakdowns and noir tracks. Bus levels: bass .32 dry, grind
-  send `1.2 bassDrive` and return .14, sub .2, lead .26 (the bass sits a few dB over the lead, not 10 to 16).
+  The section's `bass` sets its density ('thin': beats 1 and 3; 'build': thin, full in the last two bars; rolling
+  16ths only where 'full', 8ths elsewhere). Notes outside noir are short plucks (at most 2.5 steps, the amp
+  falling to .12). Bus levels: bass .32 dry, grind send `1.2 bassDrive` and return .14, sub .2, lead .32 into the
+  section filter (not ducked; voice peak `.3 sqrt(2 / voices)`).

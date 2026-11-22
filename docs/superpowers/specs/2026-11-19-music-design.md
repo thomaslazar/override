@@ -210,3 +210,18 @@ look), and the file split (`src/music.js` pure generator, `src/audio.js` player,
   rests (intros, breakdowns, noir); bass notes are short plucks; two-bar phrases with an answer bar; sections thin
   the bass (verses on beats 1 and 3); darksynth picks one of five patterns; the industrial groove forces only beat 1.
 - **Blends dropped** (owner, 2026-11-22: they don't work well): every part comes from the track's own style.
+
+## Changed after the third listen (owner feedback, 2026-11-22)
+
+- Owner: "stuff constantly comes out of nowhere and doesn't fit, or some things overpower other things" (a melody
+  out of the blue in the climax, a shredding guitar in a drop, a drop where nothing happens, a melody drowned by
+  pad and bass). An advisor reviewed each style whole.
+- **Fixed forms per style** replace the random section draw: intro, groove, theme (the lead's melody), the middle
+  (darksynth drive, industrial guitar riff; none in noir), break, build, peak. One foreground at a time; the lead
+  states its theme early and returns at the peak; no drop and no half-time sections.
+- **Variation stays:** tempo, key, scale, chords, drum, bass, lead and guitar patterns and every instrument's colour
+  are still per track; within the form the groove is 4 or 8 bars, half the darksynth and industrial tracks take the
+  break before the middle, half the intros bring a kick in.
+- **Entries:** the guitar's first chord swells in over the bar before its section.
+- **Levels:** the lead is louder, not ducked, and as loud with one voice as with four; pad and guitar step back
+  under it; on industrial pad and guitar never play together.

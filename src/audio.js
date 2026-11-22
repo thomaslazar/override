@@ -47,7 +47,7 @@ function build() {
   N.bass = gain(.32); N.bass.connect(N.duck);
   N.grind = gain(0); N.grind.connect(shaper(2.2)).connect(filt('lowpass', 2400)).connect(gain(.14)).connect(N.duck);   // bass drive, per track
   N.sub = gain(.2); N.sub.connect(N.duck);
-  N.lead = gain(.26); N.lead.connect(N.duck);
+  N.lead = gain(.32); N.lead.connect(N.tone);   // the foreground: not ducked
   N.delay = ctx.createDelay(2); N.fb = gain(0); N.dret = gain(.35); N.lead.connect(N.delay); N.delay.connect(N.fb).connect(N.delay); N.delay.connect(N.dret).connect(N.tone);
   N.padF = filt('lowpass', 900, 1.2); N.pad = gain(.5); N.padF.connect(N.pad).connect(N.duck);
   N.lfo = ctx.createOscillator(); N.lfo.frequency.value = .07; N.lfo.connect(gain(260)).connect(N.padF.frequency); N.lfo.start();
@@ -171,7 +171,8 @@ function lead(t, m, len) {   // detuned voices spread across the stereo field, a
   const M = song.mix, n = M.leadVoices, f = hz(m), end = t + Math.max(.08, len - .02), e = ctx.createGain(), p = e.gain;
   const lp = filt('lowpass', M.leadCut, 1);
   if (M.leadEnv > 0) { lp.frequency.setValueAtTime(Math.min(16000, M.leadCut * (1 + 2 * M.leadEnv)), t); lp.frequency.exponentialRampToValueAtTime(M.leadCut, t + .25); }
-  p.setValueAtTime(0, t); p.linearRampToValueAtTime(.3, t + .01); p.linearRampToValueAtTime(.22, end); p.linearRampToValueAtTime(0, end + .12);
+  const pk = .3 * Math.sqrt(2 / n);   // the same loudness whatever the voice count
+  p.setValueAtTime(0, t); p.linearRampToValueAtTime(pk, t + .01); p.linearRampToValueAtTime(pk * .73, end); p.linearRampToValueAtTime(0, end + .12);
   lp.connect(e).connect(N.lead);
   const glide = M.leadGlide && leadHz && t - leadEnd < .3;   // slide in from the note just before
   for (let k = 0; k < n; k++) {
@@ -219,29 +220,34 @@ const gap = (p, s, wrap) => { let k = s + 1; while (k < (wrap ? s + STEPS : STEP
 const cutAt = (X, b) => { const c = X.cut; return cutHz(Array.isArray(c) ? c[0] + (c[1] - c[0]) * (b + 1) / X.bars : c); };   // where bar b of section X takes the filter
 function play(t) {
   const sp = 60 / song.bpm / 4, s = step % STEPS, bar = Math.floor(step / STEPS), [X, b] = sectionAt(bar), L = X.layers, P = song.pat;
-  const n = song.chords.length, ci = (((bar - song.sections[0].bars) % n) + n) % n, chord = song.chords[ci], half = X.half && song.feel !== 'half';   // a half-feel track is already half time
+  const n = song.chords.length, ci = (((bar - song.sections[0].bars) % n) + n) % n, chord = song.chords[ci];
   const has = x => L[x] && !(b < (X.enter?.[x] ?? 0));   // enter: a layer that starts later in the section
   if (s === 0) {
     const v = cutAt(X, b);
     if (swap < 0 && Math.abs(v - toneV) > 1) toneTo(t + 1e-4, v, Array.isArray(X.cut) ? STEPS * sp : .3);   // not while a switch closes it
     if (has('pad')) pad(t, chord, STEPS * sp);
-    if (has('sub') && (song.parts.bass === 'noir' || X.name === 'intro' || X.name === 'breakdown')) sub(t, chord[0], STEPS * sp);   // elsewhere the bass carries the low end
-    if (has('guitar') && !b && !(bar && sectionAt(bar - 1)[0].layers.guitar))   // the guitar comes back: it swells in over a beat
-      for (const A of N.amps) { const g = A.fade.gain; g.cancelScheduledValues(t); g.setValueAtTime(.05, t); g.linearRampToValueAtTime(1, t + 4 * sp); }
+    if (has('sub')) sub(t, chord[0], STEPS * sp);
+    N.pad.gain.setTargetAtTime(L.lead ? .25 : .4, t, .15); N.gtr.gain.setTargetAtTime(L.lead ? .035 : GTR, t, .15);   // under a lead, pad and guitar step back
+    const nx = b === X.bars - 1 && sectionAt(bar + 1)[0];
+    if (nx && !L.guitar && nx.layers.guitar) {   // the guitar's entry: one held chord swelling over the bar before
+      for (const A of N.amps) { const g = A.fade.gain; g.cancelScheduledValues(t); g.setValueAtTime(0, t); g.linearRampToValueAtTime(1, t + STEPS * sp); }
+      guitar(t, inKey(song, gtrNote(chord[0])), true, STEPS * sp, .08);
+    }
   }
-  if (has('kick') && P.kick[s] && (!half || s === 0 || s >= 10)) kick(t, P.kick[s]);
+  if (has('kick') && P.kick[s]) kick(t, P.kick[s]);
   const F = b === X.bars - 1 && X.fill, filling = F && s >= F.findIndex(v => v > 0);   // the section's last bar: its fill takes the snare from its first hit on
   if (filling) { if (F[s]) snare(t, F[s]); }
-  else if (has('snare') && (half ? s === 8 : P.snare[s])) snare(t, half ? 1 : P.snare[s]);
+  else if (has('snare') && P.snare[s]) snare(t, P.snare[s]);
   if (has('hat') && P.hat[s] && !(filling && F[s])) hat(t, P.hat[s], song.mix.hatDecay);
   if (has('open') && P.open[s] && !(filling && F[s])) hat(t, .7, .16);
   if (has('metal') && P.metal[s]) metal(t, P.metal[s]);
-  const riff = X.gtr !== undefined && P.guitar[X.gtr], bl = b % 2 ? P.bass2 : P.bass, noir = song.parts.bass === 'noir';
+  const gi = Array.isArray(X.gtr) ? X.gtr[b < X.bars / 2 ? 0 : 1] : X.gtr, riff = gi !== undefined && P.guitar[gi];
+  const bl = b % 2 ? P.bass2 : P.bass, noir = song.parts.bass === 'noir';
   let lo = chord[0]; while (lo > 43) lo -= 12;   // the bar's root low, so an octave stays an octave
-  const roll = bl.every(x => x !== null) && X.name !== 'drive' && X.name !== 'climax';   // rolling 16ths only drive and climax
-  const thin = noir ? true : X.name === 'verse' || (X.name === 'build' && b < X.bars / 2) ? s % 8 === 0 : X.half ? s === 0 || s >= 10 : !roll || s % 2 === 0;
+  const sparse = X.bass === 'thin' || (X.bass === 'build' && b < X.bars - 2), roll = bl.every(x => x !== null) && X.bass !== 'full';   // rolling 16ths only where full
+  const thin = noir || (sparse ? s % 8 === 0 : !roll || s % 2 === 0);
   if (has('bass') && bl[s] !== null && thin) bass(t, lo + bl[s], (noir ? gap(bl, s) : roll ? 2 : Math.min(gap(bl, s), 2.5)) * sp);
-  if (has('lead') && X.lead !== undefined) { const x = P.lead[X.lead][s]; if (x) lead(t, leadMidi(song, ci, x.d), x.len * sp); }
+  if (has('lead') && X.lead !== undefined) { const x = P.lead[X.lead === 'ab' ? (b >> 1) % 2 : X.lead][s]; if (x) lead(t, leadMidi(song, ci, x.d), x.len * sp); }
   const g = riff && riff[s];
   if (has('guitar') && g) {
     const m = inKey(song, gtrNote(chord[0]) + g.n), d = gap(riff, s, true);

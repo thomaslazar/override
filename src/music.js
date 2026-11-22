@@ -13,32 +13,45 @@ const pick = (r, a) => a[Math.floor(r() * a.length)];
 const steps = f => Array.from({ length: STEPS }, (_, i) => f(i));
 
 // Per style: tempo range, scales, chord roots per bar as scale degrees (0 the tonic; the tonic at most twice in four bars),
-// drum feels, which body sections the lead plays in, and extra weight in the arrangement draw.
+// drum feels.
 const STYLE = {
   darksynth: { bpm: [104, 126], scales: ['minor', 'minor', 'harmonic', 'phrygian'], feels: ['straight', 'straight', 'half'],
-    progs: [[0, 5, 3, 4], [0, 5, 6, 4], [0, 3, 6, 5], [0, 6, 5, 6], [5, 6, 0, 4]],
-    leadIn: ['build', 'drive', 'breakdown', 'climax', 'verse'], pool: ['drive', 'drive', 'build'] },
+    progs: [[0, 5, 3, 4], [0, 5, 6, 4], [0, 3, 6, 5], [0, 6, 5, 6], [5, 6, 0, 4]], },
   industrial: { bpm: [112, 138], scales: ['phrygian', 'phrygian', 'minor', 'harmonic'], feels: ['straight', 'broken'],
-    progs: [[0, 1, 0, 6], [0, 3, 1, 6], [0, 6, 1, 5], [0, 1, 3, 2]],
-    leadIn: ['breakdown', 'climax'], pool: ['drop', 'drive', 'drop'] },
+    progs: [[0, 1, 0, 6], [0, 3, 1, 6], [0, 6, 1, 5], [0, 1, 3, 2]], },
   noir: { bpm: [100, 116], scales: ['dorian', 'minor', 'harmonic', 'dorian'], feels: ['half'],   // half time near the others' tempo: slow, same grid
-    progs: [[0, 5, 2, 6], [0, 3, 5, 4], [0, 2, 3, 4], [5, 3, 0, 6], [0, 6, 3, 4]],
-    leadIn: ['breakdown', 'drive', 'climax'], pool: ['breakdown', 'drop', 'verse'] },
+    progs: [[0, 5, 2, 6], [0, 3, 5, 4], [0, 2, 3, 4], [5, 3, 0, 6], [0, 6, 3, 4]], },
 };
 
-// Sections: which layers play and the filter (0 closed .. 1 open; [a, b] sweeps over the section).
-// Guitar and metal play only on tracks that have them; the lead only where its style's leadIn names the kind.
-const KINDS = {
-  intro: { hat: 1, pad: 1, sub: 1, cut: [.1, .55] },   // two bars, the filter opening from nearly closed
-  verse: { kick: 1, snare: 1, hat: 1, bass: 1, pad: 1, sub: 1, lead: 1, cut: .55 },
-  build: { kick: 1, hat: 1, open: 1, bass: 1, pad: 1, lead: 1, sub: 1, cut: [.3, .95] },
-  drive: { kick: 1, snare: 1, hat: 1, open: 1, metal: 1, bass: 1, lead: 1, guitar: 1, sub: 1, cut: .85 },
-  breakdown: { pad: 1, lead: 1, sub: 1, cut: [.25, .6] },   // the guitar version swaps this for guitar and kick
-  drop: { kick: 1, snare: 1, metal: 1, bass: 1, guitar: 1, sub: 1, cut: .7, half: true },   // half time
-  climax: { kick: 1, snare: 1, hat: 1, open: 1, metal: 1, bass: 1, lead: 1, guitar: 1, pad: 1, sub: 1, cut: 1 },
+// Forms: each style's sections in order. on: the layers; cut: the filter (0 closed .. 1 open, [a, b] sweeps over the
+// section); bass: 'thin' (beats 1 and 3), 'full', or 'build' (thin, full in the last two bars); lead: the lead bar, or
+// 'ab' (bars 0 and 1, two bars each); gtr: the guitar riff, or [first half, second half]. One foreground at a time:
+// the lead states its theme in the third section and comes back at the peak; on industrial the guitar riff holds the
+// middle, and pad and guitar never play together there. A track without a guitar leaves it out.
+const D5 = 'kick snare hat bass pad';
+const INTRO = { name: 'intro', bars: 2, on: 'hat pad sub', cut: [.1, .5] };
+const BREAK = { name: 'break', bars: 4, on: 'hat pad sub lead', cut: [.3, .6], lead: 1 };
+const BUILD = { name: 'build', bars: 4, on: 'kick hat open bass pad', cut: [.4, .95], bass: 'build' };
+const FORM = {
+  darksynth: [
+    { name: 'groove', bars: [4, 8], on: D5, cut: .5, bass: 'thin' },
+    { name: 'theme', bars: 8, on: D5 + ' lead', cut: .65, bass: 'thin', lead: 'ab' },
+    { name: 'drive', bars: 8, on: D5 + ' open lead', cut: .85, bass: 'full', lead: 'ab' },
+    BREAK, BUILD,
+    { name: 'peak', bars: 8, on: D5 + ' open lead guitar', cut: 1, bass: 'full', lead: 2, gtr: 0 }],
+  industrial: [
+    { name: 'groove', bars: [4, 8], on: D5, cut: .5, bass: 'thin' },
+    { name: 'theme', bars: 8, on: D5 + ' lead', cut: .65, bass: 'thin', lead: 'ab' },
+    { name: 'riff', bars: 8, on: 'kick snare hat metal bass guitar', cut: .85, bass: 'full', gtr: [0, 1] },
+    BREAK, BUILD,
+    { name: 'peak', bars: 8, on: 'kick snare hat open metal bass lead guitar', cut: 1, bass: 'full', lead: 2, gtr: 0 }],
+  noir: [
+    { name: 'groove', bars: [4, 8], on: D5 + ' sub', cut: .5, bass: 'thin' },
+    { name: 'theme', bars: 8, on: D5 + ' sub lead', cut: .65, bass: 'thin', lead: 'ab' },
+    BREAK, { ...BUILD, on: BUILD.on + ' sub' },
+    { name: 'peak', bars: 8, on: D5 + ' sub open lead', cut: .85, bass: 'full', lead: 2 }],
 };
 const LAYERS = ['kick', 'snare', 'hat', 'open', 'metal', 'bass', 'lead', 'guitar', 'pad', 'sub'];
-const BARS = { verse: [8, 4], build: [4], drive: [8], breakdown: [4], drop: [4, 8], climax: [8] };
 
 // Main style: odd levels draw freely, even levels avoid both neighbours (as goalColours), so no two neighbours share one.
 export function styleFor(level){
@@ -53,7 +66,7 @@ export function songFor(level){
   // every part from the track's style (blends, parts from other styles, sounded wrong and were dropped)
   const parts = { drums: style, bass: style, lead: style, pad: style };
   const guitar = style === 'industrial' || (style === 'darksynth' && r() < .3);   // Carpenter Brut lets a guitar in now and then
-  const metal = parts.drums === 'industrial' || (guitar && r() < .5);
+  const metal = style === 'industrial';   // only where the guitar plays
 
   const bpm = S.bpm[0] + Math.floor(r() * (S.bpm[1] - S.bpm[0] + 1));
   const scaleName = pick(r, S.scales), scale = SCALES[scaleName];
@@ -108,7 +121,6 @@ export function songFor(level){
     const two = pick(r, [[0], [0, 8], [0, 10]]).filter(i => cand[i]), turn = pick(r, [5, 7, gn[0]]);
     gtr.push(steps(i => two.includes(i) ? ch() : null));   // main: one or two chords a bar
     gtr.push(steps(i => i === 0 ? ch() : i === 8 ? ch(turn) : null));   // answer: a second chord on beat 3, moved
-    gtr.push(steps(i => cand[i] && i % 2 === 0 ? ch(i >= 8 && i < 12 ? turn : 0) : null));   // climax: chords on the bass's 8ths
   } else gtr.push(steps(() => null));
 
   // lead: three bars of { d, len } (null between onsets). d is a scale degree above the bar's chord root (leadMidi),
@@ -143,37 +155,18 @@ export function songFor(level){
   };
   const lead = [bar(H, H, [1, 1]), bar(H, A, [1, 0]), bar(up(fill(H)), up(A), [0, 0])];   // call, answer, climax
 
-  // arrangement: intro, an opening, a seeded middle (no kind twice in a row, at least one breakdown or drop), then the climax
-  const n = 4 + Math.floor(r() * 3), pool = ['drive', 'breakdown', 'drop', 'verse', 'build', ...S.pool];
-  const body = [pick(r, style === 'noir' ? ['verse'] : ['verse', 'build', 'verse'])];   // kick and bass before any breakdown
-  while (body.length < n - 1) { const k = pick(r, pool); if (k !== body[body.length - 1]) body.push(k) }
-  if (!body.slice(1).some(k => k === 'breakdown' || k === 'drop')) body[1 + Math.floor(r() * (n - 2))] = 'breakdown';
-  body.forEach((k, i) => { if (k === 'drop' && body[i - 1] === 'breakdown') body[i] = body[i + 1] === 'build' ? 'verse' : 'build' });   // no slam out of the quiet
-  if (body[n - 2] === 'drive' && r() < .5) body[n - 2] = 'build';   // sometimes a build into the climax instead
-  body.push('climax');
-
-  const leadIn = STYLE[Ls].leadIn, gtrBreak = guitar && r() < .6;
-  let leads = 0, drives = 0;
-  const sections = [{ kind: 'intro', bars: 2 }, ...body.map(kind => ({ kind, bars: pick(r, BARS[kind]) }))]
-    .map(({ kind, bars }) => {
-      const k = kind === 'breakdown' && gtrBreak ? { kick: 1, guitar: 1, cut: .6 } : KINDS[kind];
-      const layers = Object.fromEntries(LAYERS.map(x => [x, k[x] ? 1 : 0]));
-      const introKick = kind === 'intro' && r() < .5;
-      if (introKick) layers.kick = 1;   // never bass: a bass alone under the opening filter sounded heavy and odd
-      layers.guitar &&= +guitar; layers.metal &&= +metal;
-      layers.lead &&= +(leadIn.includes(kind) || kind === 'climax');
-      const s = { name: kind, bars, layers, cut: k.cut };
-      if (introKick) s.enter = { kick: 1 };   // a layer starts at this bar of the section: the intro's first bar has no kick
-      if (layers.guitar) s.gtr = kind === 'climax' ? 2 : kind === 'drop' ? 1 : kind === 'drive' ? drives++ % 2 : 0;   // riff variation
-      if (layers.lead) s.lead = kind === 'climax' ? 2 : leads++ % 2;   // the lead answers itself on its repeat
-      if (k.half) s.half = true;
-      return s;
-    });
-  // fit the body into 50 to 140 seconds by stretching or trimming sections
-  const len = () => sections.slice(1).reduce((t, x) => t + x.bars, 0) * 240 / bpm;
-  for (const x of sections.slice(1)) if (len() < 55 && x.bars === 4 && x.name !== 'breakdown') x.bars = 8;   // a breakdown stays short,
-  for (const x of sections.slice(1)) if (len() < 55 && x.bars === 4) x.bars = 8;   // unless nothing else is left
-  for (const x of sections.slice(1)) if (len() > 135 && x.bars === 8) x.bars = 4;
+  // arrangement: the intro and the style's form; half the darksynth and industrial tracks take their break before the
+  // middle (drive or riff) instead of after it
+  const form = [INTRO, ...FORM[style]], introKick = r() < .5;
+  if (style !== 'noir' && r() < .5) { const i = form.findIndex(x => x.name === 'drive' || x.name === 'riff'); [form[i], form[i + 1]] = [form[i + 1], form[i]] }
+  const sections = form.map(f => {
+    const on = f.on.split(' ').filter(x => x !== 'guitar' || guitar);
+    if (f === INTRO && introKick) on.push('kick');
+    const s = { name: f.name, bars: Array.isArray(f.bars) ? pick(r, f.bars) : f.bars, layers: Object.fromEntries(LAYERS.map(x => [x, +on.includes(x)])), cut: f.cut };
+    for (const k of ['bass', 'lead', 'gtr']) if (f[k] !== undefined && (k !== 'gtr' || guitar)) s[k] = f[k];
+    if (f === INTRO && introKick) s.enter = { kick: 1 };   // a layer starts at this bar of the section: the intro's first bar has no kick
+    return s;
+  });
 
   const mix = {
     bassWave: B === 'noir' ? 'triangle' : 'sawtooth', bassCut: B === 'noir' ? .15 : .3 + .25 * r(), res: 2 + Math.floor(r() * 5),
@@ -193,10 +186,10 @@ export function songFor(level){
     padWave: q() < .7 ? 'sawtooth' : 'triangle', padCut: parts.pad === 'noir' ? U(.12, .3) : U(.3, .5), padVoices: I(2, 3),
     kickPitch: U(.85, 1.15), kickDecay: U(.8, 1.25), snareTone: I(1200, 2400), hatDecay: U(.02, .05, 1e3),
   });
-  const loop = r() < .35 ? 2 : 1;
+  const loop = 1;   // back to the groove
 
   // fills: a snare pattern for each section's last bar, keyed on what comes next, never the same shape twice running.
-  // Their own stream, so they shift no other draw. None out of the intro or into a breakdown.
+  // Their own stream, so they shift no other draw. None out of the intro or into a break.
   const fr = rngFor(level, 59, 2);
   const roll = from => steps(i => i >= from ? Math.round(40 + 60 * (i - from) / (15 - from)) / 100 : 0);
   const FILLS = [roll(8), roll(12), steps(i => [8, 10, 12, 13, 14, 15].includes(i) ? (i > 11 ? .9 : .6) : 0),
@@ -204,8 +197,8 @@ export function songFor(level){
   let last = -1;
   sections.forEach((x, i) => {
     const next = (sections[i + 1] ?? sections[loop]).name;
-    if (x.name === 'intro' || next === 'breakdown') { x.fill = null; return }
-    const pool = (next === 'drop' || next === 'climax' ? [0, 1, 5] : [2, 3, 4, 5, 1]).filter(k => k !== last);
+    if (x.name === 'intro' || next === 'break') { x.fill = null; return }
+    const pool = (next === 'riff' || next === 'peak' ? [0, 1, 5] : [2, 3, 4, 5, 1]).filter(k => k !== last);
     x.fill = FILLS[last = pick(fr, pool)];
   });
   return { id: String(level), level, style, parts, bpm, root, scale: scaleName, feel, chords, prog,

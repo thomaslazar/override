@@ -137,10 +137,11 @@
   "lane_lead": "lead",
   "lane_guitar": "guitar",
   "sec_intro": "Intro",
-  "sec_verse": "Verse",
-  "sec_build": "Build",
+  "sec_groove": "Groove",
+  "sec_theme": "Theme",
   "sec_drive": "Drive",
-  "sec_breakdown": "Breakdown",
-  "sec_drop": "Drop",
-  "sec_climax": "Climax"
+  "sec_riff": "Riff",
+  "sec_break": "Break",
+  "sec_build": "Build",
+  "sec_peak": "Peak"
 }
