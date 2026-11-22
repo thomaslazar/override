@@ -205,3 +205,7 @@ look), and the file split (`src/music.js` pure generator, `src/audio.js` player,
   kick and bass, no drop follows a breakdown, and a breakdown stays 4 bars unless nothing else can fill the length.
   The industrial bass has fewer hits (beats 1 and 3 plus 4 to 6), notes stay below D3, and its filter envelope and
   drive are capped (4 and .8).
+- **Bass too much** (owner: overpowering, the same line in every industrial track, darksynth too; an advisor
+  measured 10 to 16 dB of bass over the lead): bass, grind and sub turned down, lead up; the sub only where the bass
+  rests (intros, breakdowns, noir); bass notes are short plucks; two-bar phrases with an answer bar; sections thin
+  the bass (verses on beats 1 and 3); darksynth picks one of five patterns; the industrial groove forces only beat 1.

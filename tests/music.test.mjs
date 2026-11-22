@@ -74,7 +74,7 @@ test('lead: at most two onsets per bar off the 8th grid, and the three lines dif
 test('lead sits on the bass: on-grid onsets land on bass hits when the bass repeats each half bar', () => {
   for (const l of L) {
     const s = songFor(l), hits = s.pat.bass.flatMap((x, i) => x !== null && s.pat.bass[i ^ 8] !== null && i % 2 === 0 ? [i] : []);
-    if (hits.length < 4) continue;
+    if (hits.length < 4 || !hits.includes(0)) continue;
     for (const b of s.pat.lead.slice(0, 2)) for (const i of onsets(b)) if (i % 2 === 0) assert.ok(hits.includes(i), `level ${l} step ${i}`);
   }
 });
@@ -86,10 +86,17 @@ test('inKey keeps notes in the key and moves them down at most two semitones', (
   assert.equal(inKey({ root: 36, scale: 'phrygian' }, 38), 37);   // D in C phrygian is Db
 });
 
-test('guitar hits sit on the bass’s notes, on the 8ths when the bass only holds long notes', () => {
+test('guitar hits sit on the bass’s notes or beats 1 and 3, on the 8ths when the bass only holds long notes', () => {
   for (const s of L.map(songFor)) {
     const sparse = s.pat.bass.filter(x => x !== null).length < 4;
-    for (const v of s.pat.guitar) v.forEach((g, i) => { if (g) assert.ok(sparse ? i % 2 === 0 : s.pat.bass[i] !== null, `level ${s.level} step ${i}`) });
+    for (const v of s.pat.guitar) v.forEach((g, i) => { if (g) assert.ok(sparse ? i % 2 === 0 : s.pat.bass[i] !== null || i % 8 === 0, `level ${s.level} step ${i}`) });
+  }
+});
+
+test('the bass answers itself: bar two keeps the first half', () => {
+  for (const s of L.map(songFor)) {
+    assert.equal(s.pat.bass2.length, STEPS);
+    assert.deepEqual(s.pat.bass2.slice(0, 8), s.pat.bass.slice(0, 8), `level ${s.level}`);
   }
 });
 

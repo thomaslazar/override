@@ -393,7 +393,7 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
 - `songFor(level)` (pure, seeded from the level) returns a Song: `id`, `style`, `parts` (drums, bass, lead, pad; a
   blend takes the lead or the pad from another style; drums and bass always
   come from the main style, and only an industrial or darksynth main style brings a guitar), `bpm`, `root`, `scale`, `feel`, `chords`, `prog` (chord roots as scale
-  degrees), `pat` (16-step patterns per instrument), `sections` (`name`, `bars`, `layers`, `cut`, `fill`,
+  degrees), `pat` (16-step patterns per instrument; `bass2` is the bass's answer bar, same first half), `sections` (`name`, `bars`, `layers`, `cut`, `fill`,
   and `lead`, `gtr`, `enter`, `half` where they apply), `loop`, `mix` (musical settings plus per-track instrument
   colour from its own stream). `styleFor(level)` never repeats between neighbouring levels.
 - Lead: three bars (call, answer, climax) of `{ d, len }` at onsets; `d` counts scale steps above the bar's chord
@@ -403,7 +403,8 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
 - Guitar: `pat.guitar` holds riff variations of sustained power chords `{ k: 'chord', n }` (main: one or two a bar;
   answer: a moved chord on beat 3; climax: on the bass's 8ths), `n` semitones
   above the bar's chord root, moved down into the key by `inKey(song, m)`; sections pick one with `gtr`. The bass
-  plays its own line (industrial: beats 1 and 3 plus 4 to 6 Euclidean hits, some octaves, a turn on the
+  plays its own two-bar phrase (darksynth: one of offbeat 8ths, 8ths with octave, gallop, held notes,
+  rolling 16ths; industrial: beat 1 plus 3 to 5 Euclidean hits, some octaves, a turn on the
   last hit); the guitar picks its hits from the bass's notes (their 8ths when the bass is busy, the 8th grid when
   it only holds long notes), so the two lock together. The guitar plays E2 to D#3, above the bass, and sits out the verses.
 - Every intro is two bars of hat, pad and sub (half of them add a kick from the second bar, `enter: { kick: 1 }`),
@@ -439,3 +440,8 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   off), facts, and a pattern grid lit from `position()` on `requestAnimationFrame` (stops when the tab or menu
   closes). `closeMenu` returns to the level's track, or stops it if music is off.
 - Settings: Music off/on and Volume (0 to 100, step 5). Keys: `override-music` (`'0'` off), `override-volume`.
+- Bass in the player: the bar's root folded to E2 (MIDI 43) or below, so octaves stay octaves; odd bars play `bass2`.
+  Sections thin it (verse and the first half of a build: beats 1 and 3; half sections: the kick's rule; rolling
+  16ths only in drive and climax, 8ths elsewhere). Notes outside noir are short plucks (at most 2.5 steps, the
+  amp falling to .12). The sub plays only in intros, breakdowns and noir tracks. Bus levels: bass .32 dry, grind
+  send `1.2 bassDrive` and return .14, sub .2, lead .26 (the bass sits a few dB over the lead, not 10 to 16).

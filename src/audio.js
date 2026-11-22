@@ -44,10 +44,10 @@ function build() {
   N.clean = gain(.8); N.clean.connect(N.master);
   N.dirty = gain(1.6); N.dirty.connect(shaper(1.6)).connect(gain(.55)).connect(N.master);
   N.duck = gain(1); N.duck.connect(N.tone);   // bass, lead, pad and sub, ducked on every kick
-  N.bass = gain(.5); N.bass.connect(N.duck);
-  N.grind = gain(0); N.grind.connect(shaper(2.2)).connect(filt('lowpass', 2400)).connect(gain(.25)).connect(N.duck);   // bass drive, per track
-  N.sub = gain(.32); N.sub.connect(N.duck);
-  N.lead = gain(.2); N.lead.connect(N.duck);
+  N.bass = gain(.32); N.bass.connect(N.duck);
+  N.grind = gain(0); N.grind.connect(shaper(2.2)).connect(filt('lowpass', 2400)).connect(gain(.14)).connect(N.duck);   // bass drive, per track
+  N.sub = gain(.2); N.sub.connect(N.duck);
+  N.lead = gain(.26); N.lead.connect(N.duck);
   N.delay = ctx.createDelay(2); N.fb = gain(0); N.dret = gain(.35); N.lead.connect(N.delay); N.delay.connect(N.fb).connect(N.delay); N.delay.connect(N.dret).connect(N.tone);
   N.padF = filt('lowpass', 900, 1.2); N.pad = gain(.5); N.padF.connect(N.pad).connect(N.duck);
   N.lfo = ctx.createOscillator(); N.lfo.frequency.value = .07; N.lfo.connect(gain(260)).connect(N.padF.frequency); N.lfo.start();
@@ -154,11 +154,11 @@ function metal(t, v) {   // a struck metal sheet: noise through two resonant ban
   for (const f of [1700, 2900]) { const b = filt('bandpass', f, 6); noise(t, .1, b); b.connect(e); }
 }
 function bass(t, m, len) {
-  while (m > 50) m -= 12;   // a bass stays below D3, out of the lead's way   // two saws (noir: one round triangle), a resonant low-pass falling from bassEnv times its cut, a drive on some tracks
+  // two saws (noir: one round triangle), a resonant low-pass falling from bassEnv times its cut, a drive on some tracks
   const M = song.mix, noir = song.parts.bass === 'noir', lo = cutHz(M.bassCut), end = t + Math.max(.06, len * .9), e = ctx.createGain(), p = e.gain;
   const lp = filt('lowpass', lo, noir ? .7 : M.res);
   if (M.bassEnv > 1) { lp.frequency.setValueAtTime(lo * M.bassEnv, t); lp.frequency.exponentialRampToValueAtTime(lo, t + .12); }
-  p.setValueAtTime(0, t); p.linearRampToValueAtTime(.5, t + .004); p.exponentialRampToValueAtTime(.3, end); p.linearRampToValueAtTime(0, end + .03);
+  p.setValueAtTime(0, t); p.linearRampToValueAtTime(.5, t + .004); p.exponentialRampToValueAtTime(.12, end); p.linearRampToValueAtTime(0, end + .03);
   lp.connect(e); e.connect(N.bass); e.connect(N.grind);
   for (const dt of noir ? [0] : [-6, 6]) osc(M.bassWave, hz(m), t, end + .05, lp, dt);
 }
@@ -175,7 +175,7 @@ function lead(t, m, len) {   // detuned voices spread across the stereo field, a
   lp.connect(e).connect(N.lead);
   const glide = M.leadGlide && leadHz && t - leadEnd < .3;   // slide in from the note just before
   for (let k = 0; k < n; k++) {
-    const x = n > 1 ? k - (n - 1) / 2 : 0, pan = ctx.createStereoPanner(); pan.pan.value = x * .7; pan.connect(lp);
+    const x = n > 1 ? k - (n - 1) / 2 : 0, pan = ctx.createStereoPanner(); pan.pan.value = x * .7 / Math.max(1, (n - 1) / 2); pan.connect(lp);
     const o = osc(M.leadWave, f, t, end + .14, pan, x * M.detune);
     if (glide) { o.frequency.setValueAtTime(leadHz, t); o.frequency.exponentialRampToValueAtTime(f, t + M.leadGlide); }
   }
@@ -225,7 +225,7 @@ function play(t) {
     const v = cutAt(X, b);
     if (swap < 0 && Math.abs(v - toneV) > 1) toneTo(t + 1e-4, v, Array.isArray(X.cut) ? STEPS * sp : .3);   // not while a switch closes it
     if (has('pad')) pad(t, chord, STEPS * sp);
-    if (has('sub')) sub(t, chord[0], STEPS * sp);
+    if (has('sub') && (song.parts.bass === 'noir' || X.name === 'intro' || X.name === 'breakdown')) sub(t, chord[0], STEPS * sp);   // elsewhere the bass carries the low end
     if (has('guitar') && !b && !(bar && sectionAt(bar - 1)[0].layers.guitar))   // the guitar comes back: it swells in over a beat
       for (const A of N.amps) { const g = A.fade.gain; g.cancelScheduledValues(t); g.setValueAtTime(.05, t); g.linearRampToValueAtTime(1, t + 4 * sp); }
   }
@@ -236,8 +236,11 @@ function play(t) {
   if (has('hat') && P.hat[s] && !(filling && F[s])) hat(t, P.hat[s], song.mix.hatDecay);
   if (has('open') && P.open[s] && !(filling && F[s])) hat(t, .7, .16);
   if (has('metal') && P.metal[s]) metal(t, P.metal[s]);
-  const riff = X.gtr !== undefined && P.guitar[X.gtr], bl = P.bass;
-  if (has('bass') && bl[s] !== null) bass(t, chord[0] + bl[s], gap(bl, s) * sp);
+  const riff = X.gtr !== undefined && P.guitar[X.gtr], bl = b % 2 ? P.bass2 : P.bass, noir = song.parts.bass === 'noir';
+  let lo = chord[0]; while (lo > 43) lo -= 12;   // the bar's root low, so an octave stays an octave
+  const roll = bl.every(x => x !== null) && X.name !== 'drive' && X.name !== 'climax';   // rolling 16ths only drive and climax
+  const thin = noir ? true : X.name === 'verse' || (X.name === 'build' && b < X.bars / 2) ? s % 8 === 0 : X.half ? s === 0 || s >= 10 : !roll || s % 2 === 0;
+  if (has('bass') && bl[s] !== null && thin) bass(t, lo + bl[s], (noir ? gap(bl, s) : roll ? 2 : Math.min(gap(bl, s), 2.5)) * sp);
   if (has('lead') && X.lead !== undefined) { const x = P.lead[X.lead][s]; if (x) lead(t, leadMidi(song, ci, x.d), x.len * sp); }
   const g = riff && riff[s];
   if (has('guitar') && g) {
@@ -264,7 +267,7 @@ function start(t) {
   song = want; want = null; swap = -1; step = 0; at = t; leadHz = 0;
   const M = song.mix;
   N.fb.gain.value = M.delay; N.delay.delayTime.value = M.delaySteps * 15 / song.bpm; N.vret.gain.value = M.reverb; N.padF.frequency.value = cutHz(M.padCut);
-  N.bass.gain.value = .5 * (1 - .8 * M.bassDrive); N.grind.gain.value = 2.4 * M.bassDrive;
+  N.bass.gain.value = .32 * (1 - .8 * M.bassDrive); N.grind.gain.value = 1.2 * M.bassDrive;
   // guitar: gtrGain is the amp's gain into the first stage (drive is not used); the track's mid push, cab roll-off, sends, chorus
   for (const A of N.amps) {
     A.pre.gain.value = 6 + 10 * M.gtrGain; A.mid.frequency.value = M.gtrMid[0]; A.mid.gain.value = M.gtrMid[1];
