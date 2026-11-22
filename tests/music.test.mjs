@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { songFor, styleFor, leadMidi, STYLES, STEPS, SCALES } from '../src/music.js';
+import { songFor, styleFor, leadMidi, inKey, STYLES, STEPS, SCALES } from '../src/music.js';
 
 const L = Array.from({ length: 300 }, (_, i) => i + 1);
 test('same level, same track', () => { for (const l of [1, 7, 150]) assert.deepEqual(songFor(l), songFor(l)) });
@@ -78,6 +78,14 @@ test('lead sits on the bass: on-grid onsets land on bass hits when the bass repe
     for (const b of s.pat.lead.slice(0, 2)) for (const i of onsets(b)) if (i % 2 === 0) assert.ok(hits.includes(i), `level ${l} step ${i}`);
   }
 });
+test('inKey keeps notes in the key and moves them down at most two semitones', () => {
+  for (const s of L.map(songFor)) for (let m = 30; m < 60; m++) {
+    const k = inKey(s, m), pc = (((k - s.root) % 12) + 12) % 12;
+    assert.ok(SCALES[s.scale].includes(pc) && m - k >= 0 && m - k <= 2, `level ${s.level} ${m}`);
+  }
+  assert.equal(inKey({ root: 36, scale: 'phrygian' }, 38), 37);   // D in C phrygian is Db
+});
+
 test('guitar riffs vary', () => {
   for (const s of L.map(songFor).filter(s => s.pat.guitar.some(v => v.some(Boolean))))
     assert.ok(new Set(s.pat.guitar.map(v => JSON.stringify(v))).size >= 2, `level ${s.level}`);

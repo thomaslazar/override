@@ -400,7 +400,8 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   plain 8th grid when the bass is sparse), with a 1 or 2 beat motif, an answer in a new rhythm, chord tones on the
   beat and at most one pushed (anticipated) beat, plus a pickup in the climax when its grid is full.
 - Guitar: `pat.guitar` holds riff variations (main, answer, climax) of `{ k: 'note' | 'chord', n }`, `n` semitones
-  above the bar's chord root; sections pick one with `gtr`. With `bassLock` the bass follows the section's riff.
+  above the bar's chord root, moved down into the key by `inKey(song, m)`; sections pick one with `gtr`. With
+  `bassLock` the bass follows the section's riff (also through `inKey`). The guitar plays E2 to D#3, above the bass.
 - Every intro is two bars with no kick in its first (`enter: { kick: 1 }` when it has one) and its filter opening.
 - `audio.js` is the player: `unlock` (first gesture builds the context), `playSong` (same id keeps playing; a new
   one switches on the next bar line), `stopSong`, `setOn`, `setHidden`, `setVolume`, `position()` (state, song,
@@ -409,7 +410,7 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   position, brightness), 3 s long (60 dB down in 5 s). Every hit, a single note or a power chord (root, fifth,
   octave, strummed 0, 8, 16 ms), rings until the next guitar hit chokes it (50 ms fade). Two takes, each its own render, a few
   ms of timing and a level of its own, through their own amp: a high-pass, the track's mid push (`gtrMid`), two
-  mild tanh stages (curves scaled by their larger side, so no DC), a cabinet (110 Hz bump, 420 Hz scoop, gentle
+  mild tanh stages (curves scaled by their larger side, so no DC), a cabinet (160 Hz high-pass, 420 Hz scoop, gentle
   2.7 kHz presence, two low-passes at `gtrTone`), optional chorus (`gtrChorus`), panned ±.95. The amp gain is
   `gtrGain` (`drive` is not used). Reverb and delay sends come from the left take only. The guitar goes straight to
   the master, not through the synths' section filter, about 7 dB below its first version. A section that brings the

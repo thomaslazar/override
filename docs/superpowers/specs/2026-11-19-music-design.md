@@ -179,4 +179,6 @@ look), and the file split (`src/music.js` pure generator, `src/audio.js` player,
 
 - **Guitar:** the palm-muted chugs sounded choppy (struck and muted at once). No more palm mutes: every hit is an
   open string, a single note or a power chord, that rings until the next guitar hit. Riffs have fewer hits (three to
-  five a bar, driving 8ths in the climax) so the notes have room to ring.
+  five a bar, driving 8ths in the climax) so the notes have room to ring.- **Guitar against the bass:** the ringing guitar was too loud and covered the bass. Turned down, moved up an octave
+  (standard tuning range, above the bass) with no low cabinet thump. Licks and a locked bass stay in the key (a
+  fixed interval over a non-tonic chord could fall outside it).

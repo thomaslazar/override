@@ -3,10 +3,10 @@
 // The scheduler looks ahead (LOOK seconds, every TICK ms) and places notes on the audio clock.
 // Scheduler and iOS handling come from Splice's player; the instruments are Override's own.
 import { mulberry32 } from './core.js';
-import { STEPS, leadMidi } from './music.js';
+import { STEPS, leadMidi, inKey } from './music.js';
 
 const LOOK = .12, TICK = 25, VOL = .45, FADE = .06;   // FADE: seconds to fade out before suspending (a hard suspend squeaked on iOS)
-const GTR = .12;   // guitar level: under the synths, it was overpowering
+const GTR = .07;   // guitar level: under the synths and the bass, it was overpowering
 let ctx = null, on = true, hidden = false, vol = 1, nap = 0, song = null, want = null, wantAt = 0, swap = -1, step = 0, at = 0, timer = 0;
 let N = {};   // the node graph, built once
 let hits = 0, leadHz = 0, leadEnd = 0;   // guitar hits so far (picks the render per take); the lead's last note (glide)
@@ -65,7 +65,7 @@ function build() {
     A.pre.connect(filt('highpass', 110)).connect(A.mid).connect(shaper(3, .025, '2x'))   // tight low end, the track's mid push, stage one
       .connect(filt('highpass', 40)).connect(filt('lowshelf', 720, .7, -6)).connect(filt('lowpass', 6500)).connect(gain(1.2))
       .connect(shaper(4, 0, '4x'))   // stage two
-      .connect(filt('highpass', 90)).connect(filt('peaking', 110, 1.5, 3)).connect(filt('peaking', 420, 1, -3))   // the cabinet: closed-back thump, a scoop,
+      .connect(filt('highpass', 160)).connect(filt('peaking', 420, 1, -3))   // the cabinet: no low thump (the bass owns it), a scoop,
       .connect(filt('peaking', 2700, 1, 1.5)).connect(A.lp[0]).connect(A.lp[1]).connect(cab);   // a gentle presence peak, 24 dB per octave roll-off
     cab.connect(A.fade);
     const d = ctx.createDelay(.05); d.delayTime.value = .012; cab.connect(d).connect(A.ch).connect(A.fade);   // chorus, on some tracks
@@ -86,7 +86,7 @@ function impulse(sec, curve) {   // a stereo noise tail for the reverb; curve 0 
 
 /* ---------- guitar: Karplus-Strong ---------- */
 const GSR = 24000, TAKES = 3;   // render rate (the cab rolls off near 5 kHz); renders per pitch
-const gtrNote = m => { while (m < 36) m += 12; while (m > 47) m -= 12; return m; };   // a low tuned guitar, C2 to B2
+const gtrNote = m => { while (m < 40) m += 12; while (m > 51) m -= 12; return m; };   // standard tuning, E2 to D#3: above the bass
 // One open string, normalised: it rings (60 dB down in 5 s, the distortion holds it up) for 3 s of buffer.
 // v: the take (seed, pick position, brightness).
 function pluck(m, v) {
@@ -112,7 +112,7 @@ const key = (m, v) => m + ' ' + v;
 function queue(s) {   // every string the riffs use: single notes first, then the power chords (and the ringing last notes)
   const notes = [], opens = [];
   for (const riff of s.pat.guitar) for (const x of riff) if (x) for (const c of s.chords) {
-    const m = gtrNote(c[0]) + x.n;
+    const m = inKey(s, gtrNote(c[0]) + x.n);
     for (const k of [0, 7, 12]) for (let v = 0; v < TAKES; v++) (k ? opens : notes).push(key(m + k, v));
   }
   for (const k of [...notes, ...opens]) if (!gtrBuf.has(k) && !gtrTodo.includes(k)) gtrTodo.push(k);
@@ -233,11 +233,11 @@ function play(t) {
   if (has('open') && P.open[s] && !(filling && F[s])) hat(t, .7, .16);
   if (has('metal') && P.metal[s]) metal(t, P.metal[s]);
   const riff = X.gtr !== undefined && P.guitar[X.gtr], bl = song.bassLock && riff ? riff.map(g => g ? g.n : null) : P.bass;   // a locked bass plays the section's riff
-  if (has('bass') && bl[s] !== null) bass(t, chord[0] + bl[s], gap(bl, s) * sp);
+  if (has('bass') && bl[s] !== null) bass(t, inKey(song, chord[0] + bl[s]), gap(bl, s) * sp);
   if (has('lead') && X.lead !== undefined) { const x = P.lead[X.lead][s]; if (x) lead(t, leadMidi(song, ci, x.d), x.len * sp); }
   const g = riff && riff[s];
   if (has('guitar') && g) {
-    const m = gtrNote(chord[0]) + g.n, d = gap(riff, s, true);
+    const m = inKey(song, gtrNote(chord[0]) + g.n), d = gap(riff, s, true);
     if (b === X.bars - 1 && s + d >= STEPS && !sectionAt(bar + 1)[0].layers.guitar) guitar(t, m, true, (STEPS - s) * sp, 4 * sp);   // the section's last note before one without guitar rings and fades over a beat
     else guitar(t, m, g.k === 'chord', d * sp, .05);   // rings until the next hit chokes it
   }

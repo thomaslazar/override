@@ -209,3 +209,10 @@ export function leadMidi(song, c, d){
   const x = song.prog[c], f = x > 3 ? x - 7 : x;
   return midi(song.root + 24, SCALES[song.scale], f + d);
 }
+// m moved down to the nearest note of the song's key (the guitar's licks and a locked bass add fixed intervals to
+// every chord's root, which can fall outside it).
+export function inKey(song, m) {
+  const sc = SCALES[song.scale];
+  while (!sc.includes((((m - song.root) % 12) + 12) % 12)) m--;
+  return m;
+}
