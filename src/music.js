@@ -30,7 +30,7 @@ const STYLE = {
 // Guitar and metal play only on tracks that have them; the lead only where its style's leadIn names the kind.
 const KINDS = {
   intro: { hat: 1, pad: 1, sub: 1, cut: [.1, .55] },   // two bars, the filter opening from nearly closed
-  verse: { kick: 1, snare: 1, hat: 1, bass: 1, guitar: 1, pad: 1, sub: 1, lead: 1, cut: .55 },
+  verse: { kick: 1, snare: 1, hat: 1, bass: 1, pad: 1, sub: 1, lead: 1, cut: .55 },
   build: { kick: 1, hat: 1, open: 1, bass: 1, pad: 1, lead: 1, sub: 1, cut: [.3, .95] },
   drive: { kick: 1, snare: 1, hat: 1, open: 1, metal: 1, bass: 1, lead: 1, guitar: 1, sub: 1, cut: .85 },
   breakdown: { pad: 1, lead: 1, sub: 1, cut: [.25, .6] },   // the guitar version swaps this for guitar and kick
@@ -92,23 +92,19 @@ export function songFor(level){
     : r() < .5 ? steps(i => i % 2 ? null : i % 8 === 6 ? 12 : 0)   // driving 8ths with an octave kick-back
     : steps(i => i % 4 === 0 ? 0 : i % 4 === 2 ? 12 : pick(r, [0, 0, 7]));   // rolling 16ths
 
-  // guitar: riff variations (like the lead), each step null or { k: 'note' | 'chord', n } with n semitones above the
-  // bar's chord root. Open strings, each ringing until the next hit; power chords sit on the accents, single notes
-  // borrow what the style likes. Hits come from the bass's notes (its 8ths when it is busy, the 8th grid when it
-  // only holds long notes), so the two lock together.
+  // guitar: riff variations, each step null or { k: 'chord', n } with n semitones above the bar's chord root:
+  // sustained power chords, each ringing until the next, a wall under the synths rather than a riff (a code string's
+  // attack is its weakest part). Hits come from the bass's notes (its 8ths when it is busy, the 8th grid when it only
+  // holds long notes), so the two lock together.
   const gn = scaleName === 'phrygian' || parts.drums === 'industrial' ? [1, 12, 7, 3] : [12, 7, 10, 5];   // the flat second is metal's
-  const ACC = [[0], [0, 6], [0, 10], [0, 6, 12]], riff = (hit, ac, n, cn = () => 0) =>
-    steps(i => ac.includes(i) ? { k: 'chord', n: cn(i) } : hit[i] ? { k: 'note', n: n(i) } : null);
-  const gtr = [];
+  const gtr = [], ch = (n = 0) => ({ k: 'chord', n });
   if (guitar) {
     const bn = steps(i => bass[i] !== null), k = bn.filter(Boolean).length;
     const cand = k < 4 ? steps(i => i % 2 === 0) : k > 8 ? steps(i => bn[i] && i % 2 === 0) : bn;
-    const h1 = steps(i => cand[i] && (i === 0 || r() < .55)), acc = pick(r, ACC).filter(i => cand[i]);
-    const h2 = steps(i => cand[i] && i >= 8 && r() < .5), turn = pick(r, [0, 5, 7, gn[0]]);
-    const lick = steps(() => pick(r, [0, 7, 12, ...gn])), lick2 = steps(() => pick(r, [0, ...gn]));
-    gtr.push(riff(h1, acc, i => lick[i]));   // the main riff: a few ringing hits
-    gtr.push(riff(steps(i => i < 8 ? h1[i] : h2[i]), [...acc.filter(i => i < 8), 8], i => lick2[i], i => i === 8 ? turn : 0));   // answer: a new second half from a chord on beat 3
-    gtr.push(riff(cand, [...new Set([...acc, 0, 4, 8, 12])].filter(i => cand[i]), i => i >= 8 && i < 12 ? 12 : lick[i]));   // climax: every candidate hit
+    const two = pick(r, [[0], [0, 8], [0, 10]]).filter(i => cand[i]), turn = pick(r, [5, 7, gn[0]]);
+    gtr.push(steps(i => two.includes(i) ? ch() : null));   // main: one or two chords a bar
+    gtr.push(steps(i => i === 0 ? ch() : i === 8 ? ch(turn) : null));   // answer: a second chord on beat 3, moved
+    gtr.push(steps(i => cand[i] && i % 2 === 0 ? ch(i >= 8 && i < 12 ? turn : 0) : null));   // climax: chords on the bass's 8ths
   } else gtr.push(steps(() => null));
 
   // lead: three bars of { d, len } (null between onsets). d is a scale degree above the bar's chord root (leadMidi),

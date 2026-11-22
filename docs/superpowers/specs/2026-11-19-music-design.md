@@ -192,3 +192,9 @@ look), and the file split (`src/music.js` pure generator, `src/audio.js` player,
   1 and 3, a few more hits, some on 16ths, octave jumps, a turn at the end) and the guitar takes its hits from the
   bass's notes.
 - **Music tab:** picking a track switches at once (80 ms fade), not on a bar line two bars on.
+- **Guitar, last round before removal** (an advisor measured the string): the render fell 25 to 35 dB within half a
+  second, so the amp saturated only for the attack and each hit was a fizz and a thin pluck. Now the excitation is
+  low-passed, the render is normalised by its sustained level, the decay is slower and the drive higher, so it
+  holds a saturated level for seconds. The part is sustained power chords only (one or two a bar, 8ths in the
+  climax), not in verses. The cabinet has body (220 Hz) and a notch on the fizz (3.6 kHz); both takes use the same
+  render, panned ±.7. If this does not convince, the fallback is a saw "synth guitar" through the same amp.

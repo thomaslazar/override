@@ -6,7 +6,7 @@ import { mulberry32 } from './core.js';
 import { STEPS, leadMidi, inKey } from './music.js';
 
 const LOOK = .12, TICK = 25, VOL = .45, FADE = .06;   // FADE: seconds to fade out before suspending (a hard suspend squeaked on iOS)
-const GTR = .07;   // guitar level: under the synths and the bass, it was overpowering
+const GTR = .05;   // guitar level: under the synths and the bass, it was overpowering
 let ctx = null, on = true, hidden = false, vol = 1, nap = 0, song = null, want = null, wantAt = 0, swap = -1, step = 0, at = 0, timer = 0;
 let N = {};   // the node graph, built once
 let hits = 0, leadHz = 0, leadEnd = 0;   // guitar hits so far (picks the render per take); the lead's last note (glide)
@@ -55,23 +55,24 @@ function build() {
   N.pad.connect(N.verb); N.lead.connect(gain(.4)).connect(N.verb);
   N.gate = ctx.createConvolver(); N.gate.buffer = impulse(.24, 0); N.gate.connect(gain(.3)).connect(N.master);   // the gated snare room
   // guitar: two takes, each its own amp (two milder clipping stages) and cabinet, near hard-panned, straight to the master.
-  // The room and the echo come from the left take only: a mono sum of both would comb.
+  // Both takes feed the room; the echo comes from the left take only.
   N.gtr = gain(GTR); N.gtr.connect(N.master);
   N.gv = gain(0); N.gv.connect(N.verb); N.gd = gain(0); N.gd.connect(N.delay);
-  N.amps = [-.95, .95].map((p, i) => {
-    const A = { pre: gain(1), mid: filt('peaking', 800, .8, 4), lp: [filt('lowpass', 5000), filt('lowpass', 5000)], fade: gain(1), ch: gain(0), dep: gain(0) };
+  N.amps = [-.7, .7].map((p, i) => {
+    const A = { pre: gain(1), mid: filt('peaking', 800, .8, 4), lp: [.51, .6, .9, 2.56].map(q => filt('lowpass', 5000, q)), fade: gain(1), ch: gain(0), dep: gain(0) };
     const pan = ctx.createStereoPanner(); pan.pan.value = p;
     const cab = gain(1);
-    A.pre.connect(filt('highpass', 110)).connect(A.mid).connect(shaper(3, .025, '2x'))   // tight low end, the track's mid push, stage one
-      .connect(filt('highpass', 40)).connect(filt('lowshelf', 720, .7, -6)).connect(filt('lowpass', 6500)).connect(gain(1.2))
+    A.pre.connect(filt('highpass', 80)).connect(A.mid).connect(shaper(3, .025, '4x'))   // tight low end, the track's mid push, stage one
+      .connect(filt('highpass', 40)).connect(filt('lowshelf', 720, .7, -3)).connect(filt('lowpass', 6500)).connect(gain(1.2))
       .connect(shaper(4, 0, '4x'))   // stage two
-      .connect(filt('highpass', 160)).connect(filt('peaking', 420, 1, -3))   // the cabinet: no low thump (the bass owns it), a scoop,
-      .connect(filt('peaking', 2700, 1, 1.5)).connect(A.lp[0]).connect(A.lp[1]).connect(cab);   // a gentle presence peak, 24 dB per octave roll-off
+      .connect(filt('highpass', 90)).connect(filt('peaking', 220, 1, 3)).connect(filt('peaking', 420, 1, -3))   // the cabinet: body, a scoop,
+      .connect(filt('peaking', 2400, 1.5, 3)).connect(filt('peaking', 3600, 4, -8))   // presence, the fizz notched out,
+      .connect(A.lp[0]).connect(A.lp[1]).connect(A.lp[2]).connect(A.lp[3]).connect(cab);   // an 8th-order Butterworth roll-off
     cab.connect(A.fade);
     const d = ctx.createDelay(.05); d.delayTime.value = .012; cab.connect(d).connect(A.ch).connect(A.fade);   // chorus, on some tracks
     const lfo = ctx.createOscillator(); lfo.frequency.value = .5 + .17 * i; lfo.connect(A.dep).connect(d.delayTime); lfo.start();
     A.fade.connect(pan).connect(N.gtr);
-    if (!i) { A.fade.connect(N.gv); A.fade.connect(N.gd); }
+    A.fade.connect(N.gv); if (!i) A.fade.connect(N.gd);
     return A;
   });
   N.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
@@ -87,25 +88,27 @@ function impulse(sec, curve) {   // a stereo noise tail for the reverb; curve 0 
 /* ---------- guitar: Karplus-Strong ---------- */
 const GSR = 24000, TAKES = 3;   // render rate (the cab rolls off near 5 kHz); renders per pitch
 const gtrNote = m => { while (m < 40) m += 12; while (m > 51) m -= 12; return m; };   // standard tuning, E2 to D#3: above the bass
-// One open string, normalised: it rings (60 dB down in 5 s, the distortion holds it up) for 3 s of buffer.
-// v: the take (seed, pick position, brightness).
+// One open string, 3 s of buffer, 60 dB down in 12 s. The excitation is low-passed noise (energy in the low harmonics
+// that last, not the highs the loop kills at once) and the render is normalised by its RMS over .1 to .4 s, so the
+// amp stays saturated for seconds. v: the take (seed, pick position, darkness).
 function pluck(m, v) {
   const sr = GSR, f = hz(m), n = Math.floor(sr * 3), y = new Float32Array(n), r = mulberry32(m * 7919 + v * 104729 + 1);
-  const g = Math.exp(-6.91 / f / 5), p = sr / f - .5, P = Math.floor(p), fr = p - P;
-  // excitation: one period of noise, brightened (first difference), a pick-position comb, no DC
-  const ex = new Float32Array(P + 1), br = .25 + .1 * v + .1 * r(); let prev = 0, mean = 0;
-  for (let i = 0; i <= P; i++) { const x = r() * 2 - 1; ex[i] = x - br * prev; prev = x; }
+  const g = Math.exp(-6.91 / f / 12), p = sr / f - .5, P = Math.floor(p), fr = p - P;
+  // excitation: one period of noise through a one-pole low-pass (about 1.1 kHz), a pick-position comb, no DC
+  const ex = new Float32Array(P + 1), lo = .22 + .03 * v; let prev = 0, mean = 0;
+  for (let i = 0; i <= P; i++) { prev += lo * (r() * 2 - 1 - prev); ex[i] = prev; }
   const pp = Math.max(1, Math.round(P * (.1 + .04 * v + .03 * r()))); for (let i = P; i >= pp; i--) ex[i] -= .8 * ex[i - pp];
   for (const x of ex) mean += x / ex.length;
-  let last = 0, lp = 0, peak = 0, c = 0;
+  let last = 0, lp = 0, ss = 0, c = 0;
   for (let i = 0; i < n; i++) {   // delay line with a fractional read, the two-point average as the loss
     const k = i - P, dl = k > 0 ? (1 - fr) * y[k] + fr * y[k - 1] : k === 0 ? (1 - fr) * y[0] : 0;
     lp = .5 * (dl + last); last = dl;
     y[i] = (i <= P ? ex[i] - mean : 0) + g * lp;
   }
   const click = Math.floor(sr * .003); for (let i = 0; i < click; i++) { c += .3 * (r() * 2 - 1 - c); y[i] += c * .3 * (1 - i / click); }   // the pick, soft
-  for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(y[i]));
-  const fade = Math.floor(sr * .02); for (let i = 0; i < n; i++) y[i] *= (i > n - fade ? (n - i) / fade : 1) / peak;
+  const a0 = Math.floor(sr * .1), a1 = Math.floor(sr * .4); for (let i = a0; i < a1; i++) ss += y[i] * y[i];
+  const kn = .25 / Math.sqrt(ss / (a1 - a0)), fade = Math.floor(sr * .02);
+  for (let i = 0; i < n; i++) y[i] = Math.max(-1, Math.min(1, y[i] * kn * (i > n - fade ? (n - i) / fade : 1)));
   const b = ctx.createBuffer(1, n, sr); b.getChannelData(0).set(y); return b;
 }
 const key = (m, v) => m + ' ' + v;
@@ -186,17 +189,18 @@ function pad(t, chord, len) {
   }
 }
 // One guitar hit on both takes: a single open string, or a power chord (root, fifth and octave) strummed low to high.
-// Each take picks its own render, a few ms of its own timing and its own level. The hit lasts dur seconds (to the next guitar note: the hand chokes it), then fades over out seconds.
+// Both takes play the same render, each with a few ms of its own timing and its own level. The hit lasts dur seconds (to the
+// next guitar note: the hand chokes it), then fades over out seconds.
 function guitar(t, m, chord, dur, out) {
   const ms = chord ? [m, m + 7, m + 12] : [m], n = TAKES, h = hits++;
   N.amps.forEach((A, i) => {
-    const v = (h + i) % n, bufs = ms.map(x => gtrBuf.get(key(x, v)));
+    const v = h % n, bufs = ms.map(x => gtrBuf.get(key(x, v)));
     if (!bufs.every(Boolean)) return;   // not rendered yet: skipped
     const t0 = t + .002 + rnd() * .005, e = ctx.createGain(), p = e.gain, lvl = (chord ? .5 : 1) * (.87 + rnd() * .26);
     p.setValueAtTime(lvl, t0); p.setValueAtTime(lvl, t + dur); p.linearRampToValueAtTime(0, t + dur + out);
     e.connect(A.pre);
     bufs.forEach((b, j) => {
-      const s = ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = 2 ** ((i ? 4 : -4) / 1200);   // a fixed few cents per take
+      const s = ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = 2 ** ((i ? 2 : -2) / 1200);   // the same render both sides, two cents apart
       s.connect(e); s.start(t0 + j * .008 + (j ? rnd() * .006 - .003 : 0)); s.stop(t + dur + out + .02);
     });
   });
@@ -238,7 +242,7 @@ function play(t) {
   if (has('guitar') && g) {
     const m = inKey(song, gtrNote(chord[0]) + g.n), d = gap(riff, s, true);
     if (b === X.bars - 1 && s + d >= STEPS && !sectionAt(bar + 1)[0].layers.guitar) guitar(t, m, true, (STEPS - s) * sp, 4 * sp);   // the section's last note before one without guitar rings and fades over a beat
-    else guitar(t, m, g.k === 'chord', d * sp, .05);   // rings until the next hit chokes it
+    else guitar(t, m, g.k === 'chord', d * sp, .08);   // rings until the next hit chokes it
   }
 }
 function fade(t, sec) {   // stop placing notes; a waiting song starts once the fade is over
@@ -262,12 +266,12 @@ function start(t) {
   N.bass.gain.value = .5 * (1 - .8 * M.bassDrive); N.grind.gain.value = 2.4 * M.bassDrive;
   // guitar: gtrGain is the amp's gain into the first stage (drive is not used); the track's mid push, cab roll-off, sends, chorus
   for (const A of N.amps) {
-    A.pre.gain.value = 1 + 2 * M.gtrGain; A.mid.frequency.value = M.gtrMid[0]; A.mid.gain.value = M.gtrMid[1];
+    A.pre.gain.value = 6 + 10 * M.gtrGain; A.mid.frequency.value = M.gtrMid[0]; A.mid.gain.value = M.gtrMid[1];
     for (const f of A.lp) f.frequency.value = M.gtrTone;
     A.ch.gain.value = M.gtrChorus ? .5 : 0; A.dep.gain.value = M.gtrChorus;
     A.fade.gain.cancelScheduledValues(t); A.fade.gain.setValueAtTime(1, t);
   }
-  N.gv.gain.value = 2 * GTR * M.gtrVerb; N.gd.gain.value = 2 * GTR * M.gtrDelay;
+  N.gv.gain.value = GTR * M.gtrVerb; N.gd.gain.value = 2 * GTR * M.gtrDelay;
   toneV = cutHz([].concat(song.sections[0].cut)[0]); const f = N.tone.frequency; f.cancelScheduledValues(t); f.setValueAtTime(toneV, t);
   // cancel past t: a switch's fade-out ends at t and must stay
   const g = N.master.gain; g.cancelScheduledValues(t + 1e-4); g.setValueAtTime(0, t); g.linearRampToValueAtTime(on ? VOL : 0, t + 1);

@@ -399,25 +399,29 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   root, `leadMidi(song, chord, d)` gives the note. Its rhythm sits on the 8ths the bass hits in both half bars (the
   plain 8th grid when the bass is sparse), with a 1 or 2 beat motif, an answer in a new rhythm, chord tones on the
   beat and at most one pushed (anticipated) beat, plus a pickup in the climax when its grid is full.
-- Guitar: `pat.guitar` holds riff variations (main, answer, climax) of `{ k: 'note' | 'chord', n }`, `n` semitones
+- Guitar: `pat.guitar` holds riff variations of sustained power chords `{ k: 'chord', n }` (main: one or two a bar;
+  answer: a moved chord on beat 3; climax: on the bass's 8ths), `n` semitones
   above the bar's chord root, moved down into the key by `inKey(song, m)`; sections pick one with `gtr`. The bass
   plays its own line (industrial: beats 1 and 3 plus 5 to 8 Euclidean hits, some octaves, a turn on the
   last hit); the guitar picks its hits from the bass's notes (their 8ths when the bass is busy, the 8th grid when
-  it only holds long notes), so the two lock together. The guitar plays E2 to D#3, above the bass.
+  it only holds long notes), so the two lock together. The guitar plays E2 to D#3, above the bass, and sits out the verses.
 - Every intro is two bars with no kick in its first (`enter: { kick: 1 }` when it has one) and its filter opening.
 - `audio.js` is the player: `unlock` (first gesture builds the context), `playSong` (same id keeps playing; a new
   one switches on a bar line about two bars on; `playSong(s, true)`, from the Music tab, switches at once with an
   80 ms fade), `stopSong`, `setOn`, `setHidden`, `setVolume`, `position()` (state, song,
   section, bar, step). Without a gesture the wanted track waits.
 - Guitar: Karplus-Strong open strings rendered after the first unlock at 24 kHz, three renders per pitch (seed, pick
-  position, brightness), 3 s long (60 dB down in 5 s). Every hit, a single note or a power chord (root, fifth,
-  octave, strummed 0, 8, 16 ms), rings until the next guitar hit chokes it (50 ms fade). Two takes, each its own render, a few
-  ms of timing and a level of its own, through their own amp: a high-pass, the track's mid push (`gtrMid`), two
-  mild tanh stages (curves scaled by their larger side, so no DC), a cabinet (160 Hz high-pass, 420 Hz scoop, gentle
-  2.7 kHz presence, two low-passes at `gtrTone`), optional chorus (`gtrChorus`), panned ±.95. The amp gain is
-  `gtrGain` (`drive` is not used). Reverb and delay sends come from the left take only. The guitar goes straight to
-  the master, not through the synths' section filter, about 7 dB below its first version. A section that brings the
-  guitar back swells it in over a beat; the last note before a section without it rings and fades over a beat.
+  position, darkness), 3 s long (60 dB down in 12 s). The excitation is low-passed noise and each render is
+  normalised by its RMS over .1 to .4 s (then clipped to ±1), so the amp stays saturated for seconds instead of
+  cleaning up after 300 ms. Every hit (a power chord, root, fifth, octave, strummed 0, 8, 16 ms) rings until the next
+  guitar hit chokes it (80 ms fade, before the amp). Two takes play the same render, two cents apart, with a few ms
+  of timing and a level of their own, each through its own amp: an 80 Hz high-pass, the track's mid push (`gtrMid`),
+  two tanh stages oversampled 4x (curves scaled by their larger side, so no DC; drive `6 + 10 gtrGain`, a -3 dB
+  shelf between them), a cabinet (90 Hz high-pass, 220 Hz body +3 dB, 420 Hz scoop, 2.4 kHz presence +3 dB, a
+  3.6 kHz notch -8 dB, an 8th-order Butterworth low-pass at `gtrTone`), optional chorus (`gtrChorus`), panned ±.7.
+  Both takes feed the reverb, the left one the delay. The guitar goes straight to the master at `GTR` .05, not
+  through the synths' section filter. A section that brings the guitar back swells it in over a beat; the last
+  note before a section without it rings and fades over a beat.
 - The other instruments read the track's `mix`: bass cut, resonance, filter envelope (`bassEnv`) and drive
   (`bassDrive`, a parallel drive bus); lead voices, detune, `leadCut`, `leadEnv`, `leadGlide`; pad wave, cut and
   voices; kick pitch and decay, snare band-pass, closed hat length. The lead plays `leadMidi` notes held `len`
