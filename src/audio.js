@@ -112,10 +112,11 @@ function pluck(m, v) {
   const b = ctx.createBuffer(1, n, sr); b.getChannelData(0).set(y); return b;
 }
 const key = (m, v) => m + ' ' + v;
-const leadGtr = (s, c, d) => { let m = leadMidi(s, c, d); while (m > 76) m -= 12; return m };   // the melody on a guitar, at most E5
+// the melody on a guitar, at most E5: the whole bar moves down an octave when its top note is higher, so the line keeps its shape
+const leadGtr = (s, c, d, bar) => { let m = leadMidi(s, c, d), hi = Math.max(...bar.filter(Boolean).map(x => leadMidi(s, c, x.d))); while (hi > 76) { hi -= 12; m -= 12 } return m };
 function queue(s) {   // every string the riffs use: single notes first, then the power chords (and the ringing last notes)
   const notes = [], opens = [];
-  if (s.mix.gtrLead) for (const bar of s.pat.lead) for (const x of bar) if (x) for (let c = 0; c < s.chords.length; c++) notes.push(key(leadGtr(s, c, x.d), 0));   // one take per lead note
+  if (s.mix.gtrLead) for (const bar of s.pat.lead) for (const x of bar) if (x) for (let c = 0; c < s.chords.length; c++) notes.push(key(leadGtr(s, c, x.d, bar), 0));   // one take per lead note
   if (!s.sections.some(x => x.layers.guitar)) { for (const k of notes) if (!gtrBuf.has(k) && !gtrTodo.includes(k)) gtrTodo.push(k); return }   // no riffs
   for (const riff of s.pat.guitar) for (const x of riff) if (x) for (const c of s.chords) {
     const m = inKey(s, gtrNote(c[0]) + x.n);
@@ -230,7 +231,7 @@ function play(t) {
   if (s === 0) {
     const v = cutAt(X, b);
     if (swap < 0 && Math.abs(v - toneV) > 1) toneTo(t + 1e-4, v, Array.isArray(X.cut) ? STEPS * sp : .3);   // not while a switch closes it
-    const pv = song.style === 'noir' ? .75 : 1; N.pad.gain.setTargetAtTime(pv * (L.lead ? .25 : .4), t, .15); N.gtr.gain.setTargetAtTime(song.mix.gtrLead ? GTR : L.lead ? .75 * GTR : GTR, t, .15);   // under a lead, pad and guitar step back
+    const pv = song.style === 'noir' ? .75 : 1; N.pad.gain.setTargetAtTime(pv * (L.lead ? .25 : .4), t, .15); N.gtr.gain.setTargetAtTime(song.mix.gtrLead ? .8 * GTR : L.lead ? .75 * GTR : GTR, t, .15);   // under a lead, pad and guitar step back
     const nx = b === X.bars - 1 && sectionAt(bar + 1)[0];
     if (nx && !L.guitar && nx.layers.guitar) {   // the guitar's entry: one held chord swelling over the bar before
       for (const A of N.amps) { const g = A.fade.gain; g.cancelScheduledValues(t); g.setValueAtTime(0, t); g.linearRampToValueAtTime(1, t + STEPS * sp); }
@@ -249,7 +250,7 @@ function play(t) {
   let lo = chord[0]; while (lo > 43) lo -= 12;   // the bar's root low, so an octave stays an octave
   if (pl[s] !== null) bass(t, inKey(song, lo + pl[s]), (song.style === 'noir' ? gap(pl, s) : Math.min(gap(pl, s), 2.5)) * sp);
   const x = Q.lead[s];
-  if (x && song.mix.gtrLead) guitar(t, leadGtr(song, ci, x.d), false, x.len * sp, .08);   // the melody on the guitar, ringing to its end
+  if (x && song.mix.gtrLead) guitar(t, leadGtr(song, ci, x.d, Q.lead), false, x.len * sp, .08);   // the melody on the guitar, ringing to its end
   else if (x) lead(t, leadMidi(song, ci, x.d), x.len * sp);
   if (g) {
     const m = inKey(song, gtrNote(chord[0]) + g.n), d = gap(riff, s, true);

@@ -117,6 +117,13 @@ test('a thinned bass keeps every other note, at least two when the bar has two',
     assert.equal(thinBass(s.pat.bass).filter(v => v !== null).length, Math.ceil(n / 2), `level ${s.level}`) }
 });
 
+test('the melody moves mostly by small steps: under 2% of its moves leap more than 9 semitones', () => {
+  let big = 0, all = 0;
+  for (const s of L.map(songFor)) for (const bar of s.pat.lead) { const ns = bar.filter(Boolean).map(x => leadMidi(s, 0, x.d));
+    for (let i = 1; i < ns.length; i++) { all++; if (Math.abs(ns[i] - ns[i - 1]) > 9) big++ } }
+  assert.ok(big / all < .02, `${big} of ${all}`);
+});
+
 test('the guitar plays the melody on some industrial tracks only', () => {
   const S = L.map(songFor);
   assert.ok(S.some(s => s.mix.gtrLead) && S.some(s => s.style === 'industrial' && !s.mix.gtrLead));

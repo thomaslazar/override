@@ -251,3 +251,7 @@ look), and the file split (`src/music.js` pure generator, `src/audio.js` player,
   tracks play the melody on the guitar, single ringing notes; the riff bed stays off.
 - **After sleep** (owner: the music stops when the phone sleeps and does not come back without a reload): a
   context that a gesture cannot resume is replaced on the next gesture.
+- **Melody leaps** (owner, level 4 peak: the guitar makes a weird jump mid-pattern): a guitar melody bar that went
+  above E5 dropped single notes an octave, breaking the line; now the whole bar moves. The melody generator also
+  leapt far on beats (any chord tone in the octave); it now takes a near chord tone, so leaps over 9 semitones fell
+  from 4% to under 1% of moves. The guitar melody is a little quieter (.8 `GTR`).

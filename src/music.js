@@ -134,17 +134,19 @@ export function songFor(level){
   const grid = ev.length >= 4 && ev.includes(0) ? ev : [0, 2, 4, 6, 8, 10, 12, 14];   // a sparse or uneven bass (noir, a riff): the 8th grid
   const keep = { darksynth: .55, industrial: .45, noir: .4 }[Ls], m = Ls !== 'noir' && [2, 4, 6].every(i => grid.includes(i)) ? pick(r, [4, 8]) : 8;   // density; motif of 1 or 2 beats (1 only on a full grid)
   const CT = [0, 2, 4, 7], clamp = d => Math.max(-3, Math.min(9, d));
-  const tone = (i, p) => i % 4 === 0 ? pick(r, CT.filter(c => c !== p)) : clamp(p + pick(r, [-2, -1, 1, 2]));   // a new chord tone on the beat, steps between
+  const near = (p, k = 2) => CT.filter(c => c !== p).sort((a, b) => Math.abs(a - p) - Math.abs(b - p)).slice(0, k);   // the chord tones closest to p
+  const tone = (i, p) => i % 4 === 0 ? pick(r, near(p)) : clamp(p + pick(r, [-2, -1, 1, 2]));   // a near chord tone on the beat (no wild leaps), steps between
   const draw = len => { const on = grid.filter(i => i < len && (i === 0 || r() < keep)); return on.length > 1 ? on : grid.filter(i => i < len).slice(0, 2) };   // at least two notes, or one held when the grid is bare   // one held note when the grid is bare
   let p = pick(r, [0, 2, 4]);
   const motif = draw(m).map(i => ({ i, d: (p = tone(i, p)) }));
   // a half bar (8 steps): the motif, or the 1-beat motif twice, the repeat moved whole to start on another chord tone
-  const shift = pick(r, CT.filter(c => c !== motif[0].d)) - motif[0].d;
+  const shift = pick(r, near(motif[0].d, 1)) - motif[0].d;   // the repeat starts on the nearest other chord tone
   const H = m === 8 ? motif : [...motif, ...motif.map(x => ({ i: x.i + 4, d: x.i ? clamp(x.d + shift) : x.d + shift }))];
   // the answer: a new rhythm over the same half bar, its contour mirrored, beats snapped to chord tones, resolving home
   let aOn = draw(8); if (String(aOn) === String(H.map(x => x.i))) aOn = aOn.length > 1 ? aOn.slice(0, -1) : [0, 4];   // same rhythm drawn: drop the last note, the one before holds
   const snap = d => CT.reduce((a, c) => Math.abs(c - d) < Math.abs(a - d) ? c : a);
-  const A = aOn.map((i, j) => { const h = H[Math.min(j, H.length - 1)].d, d = clamp(2 * H[0].d - h); return { i, d: j === aOn.length - 1 ? pick(r, [0, 0, 2, 4]) : i % 4 ? d : snap(d) } });
+  const A = []; aOn.forEach((i, j) => { const h = H[Math.min(j, H.length - 1)].d, d = clamp(2 * H[0].d - h);   // the last note resolves to a low chord tone near the one before
+    A.push({ i, d: j === aOn.length - 1 ? pick(r, [...near(A[j - 1]?.d ?? H[0].d).filter(c => c <= 4), 0].slice(0, 2)) : i % 4 ? d : snap(d) }) });
   // the climax fills the motif's gaps on the grid (or adds a pickup when there are none) and lifts it all a third
   const fill = h => { const add = grid.filter(i => i < 8 && !h.some(x => x.i === i)).map(i => { const q = [...h].reverse().find(x => x.i < i) ?? h[0]; return { i, d: i % 4 ? clamp(q.d + 1) : snap(q.d) } });
     return add.length ? [...h, ...add].sort((a, b) => a.i - b.i) : [...h, { i: 7, d: clamp(h[h.length - 1].d + 1) }] };

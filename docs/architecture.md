@@ -458,7 +458,8 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   `padAttack` .05 to 1.2 s, a filter drift (`padLfo` depth as a share of its cut, `padRate` Hz) and, on 30% of
   darksynth and industrial tracks, `padPulse` (8th-note pulses). Its bus is .4 (.25 under a lead), noir 75% of that.
 - Guitar as lead: on half the industrial tracks (`mix.gtrLead`) the guitar plays the lead's notes in place of the
-  synth lead, single open strings (one take each, folded to E5 or below) ringing for the note's length, at `GTR`.
+  synth lead, single open strings (one take each; a bar whose top note is above E5 moves down an octave whole, so the line keeps
+  its shape) ringing for the note's length, at .8 `GTR`.
   The Music tab labels that row "guitar". `GUITAR` (the riff bed) stays off.
 - Sleep: when a gesture's resume has not brought the context back within half a second (iOS can leave it
   'interrupted' after the phone sleeps), the next gesture closes it, builds a new one and starts the track again.
