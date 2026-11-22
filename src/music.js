@@ -98,8 +98,9 @@ export function songFor(level){
   // bass: semitones above the bar's chord root, null a rest. Two bars: bass is the first, bass2 its answer (the same
   // first half, a new end). The player thins it by section.
   const B = parts.bass, late = pick(r, [8, 10]), lateNote = pick(r, [7, 12, 0]);
-  const industrial = () => {   // a groove of its own per track: beat 1, a few more hits (some on 16ths), a turn at the end
-    const e = euclid(3 + Math.floor(r() * 3), STEPS, Math.floor(r() * STEPS)), hit = steps(i => i === 0 || e[i]);
+  const industrial = () => {   // a groove of its own per track: beat 1, a few more hits on the 8ths, a 16th lead-in on some, a turn at the end
+    const e = euclid(3 + Math.floor(r() * 3), 8, Math.floor(r() * 8)), pickup = r() < .5;
+    const hit = steps(i => i === 0 || (i % 2 === 0 && e[i / 2]) || (pickup && i === 15));
     const end = hit.lastIndexOf(true), tail = pick(r, [7, 12, 0]);
     return steps(i => !hit[i] ? null : i === end ? tail : i % 8 ? pick(r, [0, 0, 12]) : 0);
   };

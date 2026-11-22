@@ -110,6 +110,11 @@ test('the bass answers itself: bar two keeps the first half', () => {
   }
 });
 
+test('industrial bass sits on the 8ths, with at most a 16th lead-in on the last step', () => {
+  for (const s of L.map(songFor).filter(s => s.style === 'industrial')) for (const v of [s.pat.bass, s.pat.bass2])
+    v.forEach((x, i) => { if (x !== null) assert.ok(i % 2 === 0 || i === 15, `level ${s.level} step ${i}`) });
+});
+
 test('industrial bass lines vary and rest', () => {
   const ind = L.map(songFor).filter(s => s.parts.bass === 'industrial');
   assert.ok(new Set(ind.map(s => s.pat.bass.join())).size >= ind.length / 2);

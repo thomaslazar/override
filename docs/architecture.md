@@ -403,7 +403,7 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   answer: a moved chord on beat 3), `n` semitones
   above the bar's chord root, moved down into the key by `inKey(song, m)`; sections pick one with `gtr`. The bass
   plays its own two-bar phrase (darksynth: one of offbeat 8ths, 8ths with octave, gallop, held notes,
-  rolling 16ths; industrial: beat 1 plus 3 to 5 Euclidean hits, some octaves, a turn on the
+  rolling 16ths; industrial: beat 1 plus 3 to 5 Euclidean hits on the 8ths, a 16th lead-in on step 15 on half the tracks, some octaves, a turn on the
   last hit); the guitar picks its hits from the bass's notes (their 8ths when the bass is busy, the 8th grid when
   it only holds long notes), so the two lock together. The guitar plays E2 to D#3, above the bass.
 - Arrangement: a fixed form per style (`FORM`), one foreground at a time. Intro (2 bars: hat, pad, sub; half add a
@@ -446,7 +446,8 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   off), facts, and a pattern grid lit from `position()` on `requestAnimationFrame` (stops when the tab or menu
   closes). `closeMenu` returns to the level's track, or stops it if music is off.
 - Settings: Music off/on and Volume (0 to 100, step 5). Keys: `override-music` (`'0'` off), `override-volume`.
-- Bass in the player: the bar's root folded to E2 (MIDI 43) or below, so octaves stay octaves; odd bars play `bass2`.
+- Bass in the player: the bar's root folded to E2 (MIDI 43) or below, so octaves stay octaves, every note kept in
+  key by `inKey`; odd bars play `bass2`.
   The section's `bass` sets its density ('thin': beats 1 and 3; 'build': thin, full in the last two bars; rolling
   16ths only where 'full', 8ths elsewhere). Notes outside noir are short plucks (at most 2.5 steps, the amp
   falling to .12). Bus levels: bass .32 dry, grind send `1.2 bassDrive` and return .14, sub .2, lead .32 into the

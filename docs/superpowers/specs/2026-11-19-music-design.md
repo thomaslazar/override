@@ -233,3 +233,6 @@ look), and the file split (`src/music.js` pure generator, `src/audio.js` player,
 - **Guitar on the backburner** (owner: "we can't seem to find a middle ground where it doesn't just drown out
   everything"): no track plays it. The code stays (`GUITAR` in music.js); industrial's middle is a drive with the
   pad and the metal clank.
+- **Industrial bass rhythm** (owner, level 2: the bass behaves weird and dissonant): its hits landed on random 16ths
+  between the beats; now they sit on the 8ths, with at most a 16th lead-in into the next bar. Bass notes are kept
+  in key (a fifth over a diminished chord fell outside it).

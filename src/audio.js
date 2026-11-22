@@ -247,7 +247,7 @@ function play(t) {
   let lo = chord[0]; while (lo > 43) lo -= 12;   // the bar's root low, so an octave stays an octave
   const sparse = X.bass === 'thin' || (X.bass === 'build' && b < X.bars - 2), roll = bl.every(x => x !== null) && X.bass !== 'full';   // rolling 16ths only where full
   const thin = noir || (sparse ? s % 8 === 0 : !roll || s % 2 === 0);
-  if (has('bass') && bl[s] !== null && thin) bass(t, lo + bl[s], (noir ? gap(bl, s) : roll ? 2 : Math.min(gap(bl, s), 2.5)) * sp);
+  if (has('bass') && bl[s] !== null && thin) bass(t, inKey(song, lo + bl[s]), (noir ? gap(bl, s) : roll ? 2 : Math.min(gap(bl, s), 2.5)) * sp);
   if (has('lead') && X.lead !== undefined) { const x = P.lead[X.lead === 'ab' ? (b >> 1) % 2 : X.lead][s]; if (x) lead(t, leadMidi(song, ci, x.d), x.len * sp); }
   const g = riff && riff[s];
   if (has('guitar') && g) {
