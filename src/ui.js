@@ -809,7 +809,7 @@ function musicTab(body){
   const live = () => { const p = SND.position(); return p.state === 'play' && p.song.id === song().id ? p : null };
   const play = btn('', () => {
     SND.unlock(); juked = true;
-    if (live()) SND.stopSong(); else { SND.setOn(true); SND.playSong(song()) }
+    if (live()) SND.stopSong(); else { SND.setOn(true); SND.playSong(song(), true) }
   });
   let last, shown;   // shown: the section whose riff and lead line the grid shows
   const draw = (X = null) => {
@@ -825,7 +825,7 @@ function musicTab(body){
     }
     grid.replaceChildren(...cells); last = null;
   };
-  const follow = () => { draw(); if (juked && SND.position().state !== 'idle') SND.playSong(song()) };   // the picker moves the playing track
+  const follow = () => { draw(); if (juked && SND.position().state !== 'idle') SND.playSong(song(), true) };   // the picker moves the playing track
   const step = d => { inp.value = clampLevel(+lv() + d, max, S.level); follow() };
   const dn = btn('−', () => step(-1)), up = btn('+', () => step(1));
   dn.setAttribute('aria-label', t('levelDown')); up.setAttribute('aria-label', t('levelUp'));

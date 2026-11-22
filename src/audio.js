@@ -286,8 +286,8 @@ function wake() {
 // Call from a pointerdown or keydown handler; safe to call often.
 export function unlock() { if (!ctx) try { build(); } catch (e) { return; } if (want) queue(want); wake(); }
 // The same track keeps playing; a new one takes over on a bar line about two bars on, while the old one closes its
-// filter and fades out over those bars.
-export function playSong(s) {
+// filter and fades out over those bars. now (the Music tab): the old one fades out in 80 ms and the new one starts.
+export function playSong(s, now) {
   if (song && song.id === s.id) {   // asked back before the switch: keep this one (its filter reopens on the next bar)
     if (want && ctx) {
       want = null; swap = -1; const g = N.master.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(on ? VOL : 0, t + .3);
@@ -300,6 +300,7 @@ export function playSong(s) {
   if (!ctx) return;   // waits for unlock
   queue(s);
   if (!song) return;
+  if (now) return fade(ctx.currentTime, .08);
   const sp = 60 / song.bpm / 4, k = Math.ceil((step + 24) / STEPS) * STEPS, end = at + (k - step) * sp, t = ctx.currentTime;   // 1.5 to 2.5 bars on
   swap = k;
   const g = N.master.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, end);

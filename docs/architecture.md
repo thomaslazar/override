@@ -404,7 +404,8 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   plays its own line under it; guitar hits sit on the 8ths, where the bass plays (like the lead). The guitar plays E2 to D#3, above the bass.
 - Every intro is two bars with no kick in its first (`enter: { kick: 1 }` when it has one) and its filter opening.
 - `audio.js` is the player: `unlock` (first gesture builds the context), `playSong` (same id keeps playing; a new
-  one switches on the next bar line), `stopSong`, `setOn`, `setHidden`, `setVolume`, `position()` (state, song,
+  one switches on a bar line about two bars on; `playSong(s, true)`, from the Music tab, switches at once with an
+  80 ms fade), `stopSong`, `setOn`, `setHidden`, `setVolume`, `position()` (state, song,
   section, bar, step). Without a gesture the wanted track waits.
 - Guitar: Karplus-Strong open strings rendered after the first unlock at 24 kHz, three renders per pitch (seed, pick
   position, brightness), 3 s long (60 dB down in 5 s). Every hit, a single note or a power chord (root, fifth,
