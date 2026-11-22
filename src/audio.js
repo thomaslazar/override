@@ -313,14 +313,14 @@ function wake() {
 // A gesture also means the page is visible: Safari does not always send the visibilitychange back, and a player
 // that still thinks it is hidden would never resume. On iOS a Safari tab that was left can report 'running' and
 // stay silent, so there the first gesture after a hidden spell builds a fresh context (as does any stuck one); the
-// track goes on from the start of its bar. iOS does not count pointerdown as a gesture that may start audio.
+// track goes on from the start of its bar. iOS counts only a tap (no pointerdown, no swipe or scroll) as a gesture
+// that may start audio; a rebuild or resume on any other fails, wake marks it stuck, and the next tap rebuilds.
 export function unlock(e) {
   hidden = !!globalThis.document?.hidden;
   if (ctx && !hidden && ((stuck && ctx.state !== 'running') || back) && e?.type !== 'pointerdown') {
     const s = song ?? want; from = song ? Math.floor(step / STEPS) * STEPS : 0;
-    try { ctx.close() } catch (e) {} ctx = null; song = null; want = s; wantAt = 0; N = {}; back = false;
+    try { ctx.close() } catch (e) {} ctx = null; song = null; want = s; wantAt = 0; N = {}; back = false; stuck = false;
   }
-  stuck = false;
   if (!ctx) try { build(); } catch (e) { return; }
   if (want) queue(want); wake();
 }
