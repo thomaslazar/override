@@ -812,9 +812,10 @@ function musicTab(body){
     SND.unlock(); juked = true;
     if (live()) SND.stopSong(); else { SND.setOn(true); SND.playSong(song(), true) }
   });
-  let last, shown;   // shown: the section and bar whose bass, riff and lead line the grid shows (as the player picks them)
+  let last, shown, quiet = new Set();   // quiet: lanes with nothing to play this bar (greyed); shown: the section and bar whose bass, riff and lead line the grid shows (as the player picks them)
   const draw = (X = null, b = 0) => {
     shown = X && X.name + b; inp.value = lv(); const g = song(), R = barPlan(g, X ?? g.sections.at(-1), b);   // idle: the peak's first bar
+    quiet = new Set(MROWS.filter(k => !R[k].some(v => v !== null && v !== 0)));
     const notes = t('noteNames').split(','), bold = x => `<b>${x}</b>`;
     facts.innerHTML = bold(mn(g.style))
       + '<br>' + t('musicMeta', { bpm: bold(g.bpm), key: bold(notes[g.root % 12]), scale: bold(mn(g.scale)) });
@@ -837,7 +838,7 @@ function musicTab(body){
     if (p && p.section.name + p.bar !== shown) draw(p.section, p.bar);   // the playing bar's own bass, riff and lead line
     if (key !== last) {
       last = key; const X = p?.section;
-      for (const c of grid.children) { c.classList.toggle('off', !!X && !X.layers[c.dataset.k]); if (c.tagName === 'I') c.classList.toggle('now', !!p && +c.dataset.i === p.step) }
+      for (const c of grid.children) { c.classList.toggle('off', !!X && quiet.has(c.dataset.k)); if (c.tagName === 'I') c.classList.toggle('now', !!p && +c.dataset.i === p.step) }
       where.textContent = p ? t('musicWhere', { part: mn(X.name), n: p.bar + 1, of: X.bars }) : t('musicIdle');
       play.textContent = p ? t('musicStop') : t('musicPlay');
     }
