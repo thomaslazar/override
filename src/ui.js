@@ -835,12 +835,13 @@ function musicTab(body){
   const row = el('div', null, 'seg pick'); row.append(dn, inp, up);
   const frame = () => {   // light the step that sounds now; stops with the tab or the menu
     if ($('#menu').hidden || !where.isConnected) return;
-    const p = live(), key = p ? p.section.name + p.bar + ':' + p.step : '';
+    const p = live(), key = (p ? p.section.name + p.bar + ':' + p.step : '') + SND.audioState();
     if (p && p.section.name + p.bar !== shown) draw(p.section, p.bar);   // the playing bar's own bass, riff and lead line
     if (key !== last) {
       last = key; const X = p?.section;
       for (const c of grid.children) { c.classList.toggle('off', !!X && quiet.has(c.dataset.k)); if (c.tagName === 'I') c.classList.toggle('now', !!p && +c.dataset.i === p.step) }
-      where.textContent = p ? t('musicWhere', { part: mn(X.name), n: p.bar + 1, of: X.bars }) : t('musicIdle');
+      const a = SND.audioState();
+      where.textContent = (p ? t('musicWhere', { part: mn(X.name), n: p.bar + 1, of: X.bars }) : t('musicIdle')) + (a !== 'running' && a !== 'none' ? ' ' + t('musicAudio', { state: a }) : '');
       play.textContent = p ? t('musicStop') : t('musicPlay');
     }
     requestAnimationFrame(frame);

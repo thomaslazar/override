@@ -296,21 +296,26 @@ function wake() {
   const run = on && !hidden, o = N.out.gain, t = ctx.currentTime;
   clearTimeout(nap); clearInterval(timer); timer = run ? setInterval(pump, TICK) : 0;
   o.cancelScheduledValues(t); o.setValueAtTime(o.value, t);
-  if (run) { if (ctx.state !== 'running') ctx.resume(); o.linearRampToValueAtTime(vol, t + FADE); }
+  if (run) {
+    if (ctx.state !== 'running') {   // a resume that has not brought it back within half a second marks the context stuck
+      const c = ctx; c.resume().catch(() => {}); setTimeout(() => { if (c === ctx && on && !hidden && c.state !== 'running') stuck = true }, 500);
+    }
+    o.linearRampToValueAtTime(vol, t + FADE);
+  }
   else if (ctx.state === 'running') { o.linearRampToValueAtTime(0, t + FADE); nap = setTimeout(() => ctx.suspend(), FADE * 1000 + 40); }
 }
 
 /* ---------- api ---------- */
 // Call from a pointerdown or keydown handler; safe to call often.
-// After a phone sleeps, iOS can leave the context 'interrupted' for good: a resume that has not brought it back
-// within half a second marks it stuck, and the next gesture builds a fresh context and starts the track again.
+// After a phone sleeps or Safari's tab is left, iOS can leave the context 'interrupted' or 'suspended' for good: once
+// a resume has failed (wake marks it stuck), the next gesture builds a fresh context and starts the track again.
 export function unlock() {
   if (ctx && stuck && ctx.state !== 'running') { const s = song ?? want; try { ctx.close() } catch (e) {} ctx = null; song = null; want = s; wantAt = 0; N = {} }
   stuck = false;
   if (!ctx) try { build(); } catch (e) { return; }
   if (want) queue(want); wake();
-  if (on && !hidden && ctx.state !== 'running') { const c = ctx; setTimeout(() => { if (c === ctx && ctx.state !== 'running') stuck = true }, 500) }
 }
+export const audioState = () => ctx?.state ?? 'none';   // the Music tab shows it when it is not running
 // The same track keeps playing; a new one takes over on a bar line about two bars on, while the old one closes its
 // filter and fades out over those bars. now (the Music tab): the old one fades out in 80 ms and the new one starts.
 export function playSong(s, now) {

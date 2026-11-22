@@ -461,8 +461,9 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   synth lead, single open strings (one take each; a bar whose top note is above E5 moves down an octave whole, so the line keeps
   its shape) ringing for the note's length, at .8 `GTR`.
   The Music tab labels that row "guitar". `GUITAR` (the riff bed) stays off.
-- Sleep: when a gesture's resume has not brought the context back within half a second (iOS can leave it
-  'interrupted' after the phone sleeps), the next gesture closes it, builds a new one and starts the track again.
+- Sleep and hidden tabs: when a resume (on return to the page or on a gesture) has not brought the context back
+  within half a second (iOS can leave it 'interrupted' or 'suspended'), the next gesture closes it, builds a new
+  one and starts the track again. The Music tab shows the context state when it is not running (`audioState()`).
 - Bass in the player: the bar's root folded to E2 (MIDI 43) or below, so octaves stay octaves, every note kept in
   key by `inKey`; odd bars play `bass2`.
   The section's `bass` sets its density ('thin': every other note of the pattern, `thinBass`; 'build': thin, full in the last two bars; noir is never thinned). Notes outside noir are short plucks (at most 2.5 steps, the amp
