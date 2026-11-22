@@ -174,3 +174,9 @@ look), and the file split (`src/music.js` pure generator, `src/audio.js` player,
 - **Instrument variety:** each track draws its own instrument settings (guitar amp gain, tone, cab, effects;
   bass waveform, filter, drive; lead voices, detune, filter, delay; pad and drum colour), so no two tracks sound
   alike even in the same style. Anti-goals still bind (no square, no glitch, no bitcrusher, not chiptune).
+
+## Changed after the second listen (owner feedback, 2026-11-22)
+
+- **Guitar:** the palm-muted chugs sounded choppy (struck and muted at once). No more palm mutes: every hit is an
+  open string, a single note or a power chord, that rings until the next guitar hit. Riffs have fewer hits (three to
+  five a bar, driving 8ths in the climax) so the notes have room to ring.

@@ -399,16 +399,15 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   root, `leadMidi(song, chord, d)` gives the note. Its rhythm sits on the 8ths the bass hits in both half bars (the
   plain 8th grid when the bass is sparse), with a 1 or 2 beat motif, an answer in a new rhythm, chord tones on the
   beat and at most one pushed (anticipated) beat, plus a pickup in the climax when its grid is full.
-- Guitar: `pat.guitar` holds riff variations (main, answer, climax) of `{ k: 'chug' | 'chord', n }`, `n` semitones
+- Guitar: `pat.guitar` holds riff variations (main, answer, climax) of `{ k: 'note' | 'chord', n }`, `n` semitones
   above the bar's chord root; sections pick one with `gtr`. With `bassLock` the bass follows the section's riff.
 - Every intro is two bars with no kick in its first (`enter: { kick: 1 }` when it has one) and its filter opening.
 - `audio.js` is the player: `unlock` (first gesture builds the context), `playSong` (same id keeps playing; a new
   one switches on the next bar line), `stopSong`, `setOn`, `setHidden`, `setVolume`, `position()` (state, song,
   section, bar, step). Without a gesture the wanted track waits.
-- Guitar: Karplus-Strong strings rendered after the first unlock at 24 kHz, two renders per open pitch and three per
-  palm-muted one (seed, pick position, brightness). A palm mute is a damped string (60 dB down in about .2 s, a
-  one-pole low-pass in the loop), played at a constant level with a 30 ms end fade; a power chord (root, fifth,
-  octave, strummed 0, 8, 16 ms) rings until the next guitar note chokes it. Two takes, each its own render, a few
+- Guitar: Karplus-Strong open strings rendered after the first unlock at 24 kHz, three renders per pitch (seed, pick
+  position, brightness), 3 s long (60 dB down in 5 s). Every hit, a single note or a power chord (root, fifth,
+  octave, strummed 0, 8, 16 ms), rings until the next guitar hit chokes it (50 ms fade). Two takes, each its own render, a few
   ms of timing and a level of its own, through their own amp: a high-pass, the track's mid push (`gtrMid`), two
   mild tanh stages (curves scaled by their larger side, so no DC), a cabinet (110 Hz bump, 420 Hz scoop, gentle
   2.7 kHz presence, two low-passes at `gtrTone`), optional chorus (`gtrChorus`), panned ±.95. The amp gain is

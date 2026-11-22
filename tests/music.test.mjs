@@ -31,7 +31,7 @@ test('ranges', () => {
     assert.equal(s.pat.lead.length, 3);
     for (const v of s.pat.lead) { assert.equal(v.length, STEPS); v.forEach((x, i) => x && assert.ok(x.len >= 1 && i + x.len <= STEPS)) }
     assert.ok(s.pat.guitar.length >= 1 && s.pat.guitar.length <= 3);
-    for (const v of s.pat.guitar) { assert.equal(v.length, STEPS); for (const g of v) if (g) assert.ok(['chug', 'chord'].includes(g.k) && g.n >= 0 && g.n <= 12) }
+    for (const v of s.pat.guitar) { assert.equal(v.length, STEPS); for (const g of v) if (g) assert.ok(['note', 'chord'].includes(g.k) && g.n >= 0 && g.n <= 12) }
     for (const x of s.sections) if (x.layers.guitar) assert.ok(s.pat.guitar[x.gtr]?.some(Boolean));
     assert.equal(s.prog.length, s.chords.length);
     for (const c of s.chords) for (const m of c) assert.ok(m >= 24 && m <= 96);

@@ -20,7 +20,7 @@ function toneTo(t, v, sec, exp = false) {
   if (exp) p.exponentialRampToValueAtTime(v, t + sec); else p.linearRampToValueAtTime(v, t + sec); toneV = v;
 }
 const cutHz = c => 160 * 2 ** (Math.max(0, Math.min(1, c)) * 6.6);
-const gtrBuf = new Map(), gtrTodo = [];   // guitar strings rendered by Karplus-Strong, keyed 'midi mute take', kept across tracks
+const gtrBuf = new Map(), gtrTodo = [];   // guitar strings rendered by Karplus-Strong, keyed 'midi take', kept across tracks
 // ponytail: gtrBuf is never pruned; every guitar pitch rendered is about 10 MB at worst. Prune to the playing and wanted songs' keys in start() if memory bites.
 
 /* ---------- graph ---------- */
@@ -85,25 +85,22 @@ function impulse(sec, curve) {   // a stereo noise tail for the reverb; curve 0 
 }
 
 /* ---------- guitar: Karplus-Strong ---------- */
-const GSR = 24000, TAKES = [2, 3];   // render rate (the cab rolls off near 5 kHz); renders per pitch, open and muted
+const GSR = 24000, TAKES = 3;   // render rate (the cab rolls off near 5 kHz); renders per pitch
 const gtrNote = m => { while (m < 36) m += 12; while (m > 47) m -= 12; return m; };   // a low tuned guitar, C2 to B2
-// One string, normalised. Open strings ring (60 dB down in 3.5 s); a palm mute is the same string damped by the palm:
-// a 60 dB fall in about .2 s and a one-pole low-pass in the loop, so it loses its highs first. v: the take (seed,
-// pick position, brightness).
-function pluck(m, mute, v) {
-  const sr = GSR, f = hz(m), n = Math.floor(sr * (mute ? .35 : 1.2)), y = new Float32Array(n), r = mulberry32(m * 7919 + v * 104729 + mute * 31 + 1);
-  const g = Math.exp(-6.91 / f / (mute ? .17 + .03 * v : 3.5)), a = mute ? 1 - Math.exp(-2 * Math.PI * (750 + 150 * v) / sr) : 1;
-  const w = 2 * Math.PI * f / sr, pd = Math.atan2((1 - a) * Math.sin(w), 1 - (1 - a) * Math.cos(w)) / w;   // the one-pole's delay at f
-  const p = sr / f - .5 - pd, P = Math.floor(p), fr = p - P;
+// One open string, normalised: it rings (60 dB down in 5 s, the distortion holds it up) for 3 s of buffer.
+// v: the take (seed, pick position, brightness).
+function pluck(m, v) {
+  const sr = GSR, f = hz(m), n = Math.floor(sr * 3), y = new Float32Array(n), r = mulberry32(m * 7919 + v * 104729 + 1);
+  const g = Math.exp(-6.91 / f / 5), p = sr / f - .5, P = Math.floor(p), fr = p - P;
   // excitation: one period of noise, brightened (first difference), a pick-position comb, no DC
   const ex = new Float32Array(P + 1), br = .25 + .1 * v + .1 * r(); let prev = 0, mean = 0;
   for (let i = 0; i <= P; i++) { const x = r() * 2 - 1; ex[i] = x - br * prev; prev = x; }
   const pp = Math.max(1, Math.round(P * (.1 + .04 * v + .03 * r()))); for (let i = P; i >= pp; i--) ex[i] -= .8 * ex[i - pp];
   for (const x of ex) mean += x / ex.length;
   let last = 0, lp = 0, peak = 0, c = 0;
-  for (let i = 0; i < n; i++) {   // delay line with a fractional read, the two-point average (and the palm) as the loss
+  for (let i = 0; i < n; i++) {   // delay line with a fractional read, the two-point average as the loss
     const k = i - P, dl = k > 0 ? (1 - fr) * y[k] + fr * y[k - 1] : k === 0 ? (1 - fr) * y[0] : 0;
-    lp += a * (.5 * (dl + last) - lp); last = dl;
+    lp = .5 * (dl + last); last = dl;
     y[i] = (i <= P ? ex[i] - mean : 0) + g * lp;
   }
   const click = Math.floor(sr * .003); for (let i = 0; i < click; i++) { c += .3 * (r() * 2 - 1 - c); y[i] += c * .3 * (1 - i / click); }   // the pick, soft
@@ -111,15 +108,14 @@ function pluck(m, mute, v) {
   const fade = Math.floor(sr * .02); for (let i = 0; i < n; i++) y[i] *= (i > n - fade ? (n - i) / fade : 1) / peak;
   const b = ctx.createBuffer(1, n, sr); b.getChannelData(0).set(y); return b;
 }
-const key = (m, mute, v) => m + ' ' + mute + ' ' + v;
-function queue(s) {   // every string the riffs use: muted chugs first, then the open power chords (and the ringing last notes)
-  const mutes = [], opens = [];
+const key = (m, v) => m + ' ' + v;
+function queue(s) {   // every string the riffs use: single notes first, then the power chords (and the ringing last notes)
+  const notes = [], opens = [];
   for (const riff of s.pat.guitar) for (const x of riff) if (x) for (const c of s.chords) {
     const m = gtrNote(c[0]) + x.n;
-    if (x.k === 'chug') for (let v = 0; v < TAKES[1]; v++) mutes.push(key(m, 1, v));
-    for (const k of [0, 7, 12]) for (let v = 0; v < TAKES[0]; v++) opens.push(key(m + k, 0, v));
+    for (const k of [0, 7, 12]) for (let v = 0; v < TAKES; v++) (k ? opens : notes).push(key(m + k, v));
   }
-  for (const k of [...mutes, ...opens]) if (!gtrBuf.has(k) && !gtrTodo.includes(k)) gtrTodo.push(k);
+  for (const k of [...notes, ...opens]) if (!gtrBuf.has(k) && !gtrTodo.includes(k)) gtrTodo.push(k);
 }
 
 /* ---------- voices ---------- */
@@ -190,13 +186,12 @@ function pad(t, chord, len) {
     e.connect(N.padF); osc(song.mix.padWave, hz(m + 24), t, t + len + .85, e, dt);
   }
 }
-// One guitar hit on both takes. A chug is a palm-muted string at a constant level; a chord is root, fifth and octave, open,
-// strummed low to high. Each take picks its own render, a few ms of its own timing and its own level. The hit lasts dur
-// seconds (to the next guitar note: the hand chokes it), then fades over out seconds.
+// One guitar hit on both takes: a single open string, or a power chord (root, fifth and octave) strummed low to high.
+// Each take picks its own render, a few ms of its own timing and its own level. The hit lasts dur seconds (to the next guitar note: the hand chokes it), then fades over out seconds.
 function guitar(t, m, chord, dur, out) {
-  const ms = chord ? [m, m + 7, m + 12] : [m], n = TAKES[chord ? 0 : 1], h = hits++;
+  const ms = chord ? [m, m + 7, m + 12] : [m], n = TAKES, h = hits++;
   N.amps.forEach((A, i) => {
-    const v = (h + i) % n, bufs = ms.map(x => gtrBuf.get(key(x, chord ? 0 : 1, v)));
+    const v = (h + i) % n, bufs = ms.map(x => gtrBuf.get(key(x, v)));
     if (!bufs.every(Boolean)) return;   // not rendered yet: skipped
     const t0 = t + .002 + rnd() * .005, e = ctx.createGain(), p = e.gain, lvl = (chord ? .5 : 1) * (.87 + rnd() * .26);
     p.setValueAtTime(lvl, t0); p.setValueAtTime(lvl, t + dur); p.linearRampToValueAtTime(0, t + dur + out);
@@ -244,7 +239,7 @@ function play(t) {
   if (has('guitar') && g) {
     const m = gtrNote(chord[0]) + g.n, d = gap(riff, s, true);
     if (b === X.bars - 1 && s + d >= STEPS && !sectionAt(bar + 1)[0].layers.guitar) guitar(t, m, true, (STEPS - s) * sp, 4 * sp);   // the section's last note before one without guitar rings and fades over a beat
-    else guitar(t, m, g.k === 'chord', g.k === 'chord' ? d * sp : Math.min(d * sp, .3), .03);
+    else guitar(t, m, g.k === 'chord', d * sp, .05);   // rings until the next hit chokes it
   }
 }
 function fade(t, sec) {   // stop placing notes; a waiting song starts once the fade is over

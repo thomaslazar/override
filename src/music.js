@@ -80,19 +80,20 @@ export function songFor(level){
   const mhit = metal ? euclid(2 + Math.floor(r() * 3), STEPS, 1 + Math.floor(r() * 5)) : [];
   const metalPat = steps(i => mhit[i] && i % 4 ? .8 : 0);
 
-  // guitar: riff variations (like the lead), each step null or { k: 'chug' | 'chord', n } with n semitones above the
-  // bar's chord root. Chugs keep their gaps, power chords sit on the accents, licks borrow notes the style likes.
+  // guitar: riff variations (like the lead), each step null or { k: 'note' | 'chord', n } with n semitones above the
+  // bar's chord root. Open strings, each ringing until the next hit; power chords sit on the accents, single notes
+  // borrow what the style likes.
   const gn = scaleName === 'phrygian' || parts.drums === 'industrial' ? [1, 12, 7, 3] : [12, 7, 10, 5];   // the flat second is metal's
-  const ACC = [[0], [0, 6], [0, 10], [0, 6, 12]], riff = (ch, ac, n, cn = () => 0) =>
-    steps(i => ac.includes(i) ? { k: 'chord', n: cn(i) } : ch[i] && i % 8 !== 7 ? { k: 'chug', n: n(i) } : null);
+  const ACC = [[0], [0, 6], [0, 10], [0, 6, 12]], riff = (hit, ac, n, cn = () => 0) =>
+    steps(i => ac.includes(i) ? { k: 'chord', n: cn(i) } : hit[i] ? { k: 'note', n: n(i) } : null);
   const gtr = [];
   if (guitar) {
-    const chugs = euclid(6 + Math.floor(r() * 5), STEPS, Math.floor(r() * 3)), acc = pick(r, ACC);
-    const ch2 = euclid(5 + Math.floor(r() * 6), STEPS, 1 + Math.floor(r() * 3)), turn = pick(r, [0, 5, 7, gn[0]]);
-    const lick = steps(() => pick(r, [0, 0, ...gn])), lick2 = steps(() => pick(r, [0, ...gn]));
-    gtr.push(riff(chugs, acc, i => i >= 12 ? lick[i] : 0));   // the main riff: root chugs, a lick on the last beat
-    gtr.push(riff(steps(i => i < 8 ? chugs[i] : ch2[i]), [...acc.filter(i => i < 8), 8], i => i >= 8 ? lick2[i] : 0, i => i === 8 ? turn : 0));   // answer: a new second half from a chord on beat 3
-    gtr.push(riff(chugs, [...new Set([...acc, 8, 14])], i => i >= 8 && i < 12 ? (i % 4 < 2 ? 12 : 0) : i >= 12 ? lick[i] : 0));   // climax: more chords, an octave gallop
+    const h1 = euclid(3 + Math.floor(r() * 3), STEPS, Math.floor(r() * 4)), acc = pick(r, ACC);
+    const h2 = euclid(2 + Math.floor(r() * 3), STEPS, Math.floor(r() * 4)), turn = pick(r, [0, 5, 7, gn[0]]);
+    const lick = steps(() => pick(r, [0, 7, 12, ...gn])), lick2 = steps(() => pick(r, [0, ...gn]));
+    gtr.push(riff(h1, acc, i => lick[i]));   // the main riff: a few ringing hits
+    gtr.push(riff(steps(i => i < 8 ? h1[i] : h2[i]), [...acc.filter(i => i < 8), 8], i => lick2[i], i => i === 8 ? turn : 0));   // answer: a new second half from a chord on beat 3
+    gtr.push(riff(steps(i => i % 2 === 0), [...new Set([...acc, 0, 4, 8, 12])], i => i >= 8 && i < 12 ? 12 : lick[i]));   // climax: driving 8ths
   } else gtr.push(steps(() => null));
 
   // bass: semitones above the bar's chord root, null a rest
