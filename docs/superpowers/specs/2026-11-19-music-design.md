@@ -188,3 +188,7 @@ look), and the file split (`src/music.js` pure generator, `src/audio.js` player,
   two resonant band-passes).
 - **Guitar rhythm:** riff hits sit on the 8ths, where the bass plays, so guitar and bass lock together (off-grid
   16ths against the bass's 8ths sounded disjointed, as the lead did before).
+- **Industrial bass:** a root on every 8th was repetitive and tiring. Each track now gets its own bass groove (beats
+  1 and 3, a few more hits, some on 16ths, octave jumps, a turn at the end) and the guitar takes its hits from the
+  bass's notes.
+- **Music tab:** picking a track switches at once (80 ms fade), not on a bar line two bars on.

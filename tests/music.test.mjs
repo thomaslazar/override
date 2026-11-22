@@ -86,11 +86,17 @@ test('inKey keeps notes in the key and moves them down at most two semitones', (
   assert.equal(inKey({ root: 36, scale: 'phrygian' }, 38), 37);   // D in C phrygian is Db
 });
 
-test('guitar hits sit on the 8ths, on the bass’s notes unless the bass only holds long notes', () => {
+test('guitar hits sit on the bass’s notes, on the 8ths when the bass only holds long notes', () => {
   for (const s of L.map(songFor)) {
     const sparse = s.pat.bass.filter(x => x !== null).length < 4;
-    for (const v of s.pat.guitar) v.forEach((g, i) => { if (g) assert.ok(i % 2 === 0 && (sparse || s.pat.bass[i] !== null), `level ${s.level} step ${i}`) });
+    for (const v of s.pat.guitar) v.forEach((g, i) => { if (g) assert.ok(sparse ? i % 2 === 0 : s.pat.bass[i] !== null, `level ${s.level} step ${i}`) });
   }
+});
+
+test('industrial bass lines vary and rest', () => {
+  const ind = L.map(songFor).filter(s => s.parts.bass === 'industrial');
+  assert.ok(new Set(ind.map(s => s.pat.bass.join())).size >= ind.length / 2);
+  for (const s of ind) assert.ok(s.pat.bass.filter(x => x !== null).length <= 10, `level ${s.level}`);
 });
 
 test('guitar riffs vary', () => {

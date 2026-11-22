@@ -80,29 +80,36 @@ export function songFor(level){
   const mhit = metal ? euclid(2 + Math.floor(r() * 3), STEPS, 1 + Math.floor(r() * 5)) : [];
   const metalPat = steps(i => mhit[i] && i % 4 ? .8 : 0);
 
+  // bass: semitones above the bar's chord root, null a rest. Each note holds until the next.
+  const B = parts.bass, late = pick(r, [8, 10]), lateNote = pick(r, [7, 12, 0]);
+  const industrial = () => {   // a groove of its own per track: beats 1 and 3, a few more hits (some on 16ths), a turn at the end
+    const e = euclid(5 + Math.floor(r() * 4), STEPS, Math.floor(r() * STEPS)), hit = steps(i => i === 0 || i === 8 || e[i]);
+    const end = hit.lastIndexOf(true), tail = pick(r, [7, 12, 0]);
+    return steps(i => !hit[i] ? null : i === end ? tail : i % 8 ? pick(r, [0, 0, 12]) : 0);
+  };
+  const bass = B === 'industrial' ? industrial()
+    : B === 'noir' ? steps(i => i === 0 ? 0 : i === late ? lateNote : null)   // long sub notes
+    : r() < .5 ? steps(i => i % 2 ? null : i % 8 === 6 ? 12 : 0)   // driving 8ths with an octave kick-back
+    : steps(i => i % 4 === 0 ? 0 : i % 4 === 2 ? 12 : pick(r, [0, 0, 7]));   // rolling 16ths
+
   // guitar: riff variations (like the lead), each step null or { k: 'note' | 'chord', n } with n semitones above the
   // bar's chord root. Open strings, each ringing until the next hit; power chords sit on the accents, single notes
-  // borrow what the style likes.
+  // borrow what the style likes. Hits come from the bass's notes (its 8ths when it is busy, the 8th grid when it
+  // only holds long notes), so the two lock together.
   const gn = scaleName === 'phrygian' || parts.drums === 'industrial' ? [1, 12, 7, 3] : [12, 7, 10, 5];   // the flat second is metal's
   const ACC = [[0], [0, 6], [0, 10], [0, 6, 12]], riff = (hit, ac, n, cn = () => 0) =>
     steps(i => ac.includes(i) ? { k: 'chord', n: cn(i) } : hit[i] ? { k: 'note', n: n(i) } : null);
   const gtr = [];
   if (guitar) {
-    const on8 = e => steps(i => i % 2 === 0 && e[i / 2]);   // on the 8ths, where the bass plays: the two lock together
-    const h1 = on8(euclid(3 + Math.floor(r() * 3), 8, Math.floor(r() * 4))), acc = pick(r, ACC);
-    const h2 = on8(euclid(2 + Math.floor(r() * 3), 8, Math.floor(r() * 4))), turn = pick(r, [0, 5, 7, gn[0]]);
+    const bn = steps(i => bass[i] !== null), k = bn.filter(Boolean).length;
+    const cand = k < 4 ? steps(i => i % 2 === 0) : k > 8 ? steps(i => bn[i] && i % 2 === 0) : bn;
+    const h1 = steps(i => cand[i] && (i === 0 || r() < .55)), acc = pick(r, ACC).filter(i => cand[i]);
+    const h2 = steps(i => cand[i] && i >= 8 && r() < .5), turn = pick(r, [0, 5, 7, gn[0]]);
     const lick = steps(() => pick(r, [0, 7, 12, ...gn])), lick2 = steps(() => pick(r, [0, ...gn]));
     gtr.push(riff(h1, acc, i => lick[i]));   // the main riff: a few ringing hits
     gtr.push(riff(steps(i => i < 8 ? h1[i] : h2[i]), [...acc.filter(i => i < 8), 8], i => lick2[i], i => i === 8 ? turn : 0));   // answer: a new second half from a chord on beat 3
-    gtr.push(riff(steps(i => i % 2 === 0), [...new Set([...acc, 0, 4, 8, 12])], i => i >= 8 && i < 12 ? 12 : lick[i]));   // climax: driving 8ths
+    gtr.push(riff(cand, [...new Set([...acc, 0, 4, 8, 12])].filter(i => cand[i]), i => i >= 8 && i < 12 ? 12 : lick[i]));   // climax: every candidate hit
   } else gtr.push(steps(() => null));
-
-  // bass: semitones above the bar's chord root, null a rest
-  const B = parts.bass, late = pick(r, [8, 10]), lateNote = pick(r, [7, 12, 0]);
-  const bass = B === 'industrial' ? steps(i => i % 2 ? null : i === 14 ? 7 : 0)   // a root pulse in 8ths, under the guitar's riff
-    : B === 'noir' ? steps(i => i === 0 ? 0 : i === late ? lateNote : null)   // long sub notes
-    : r() < .5 ? steps(i => i % 2 ? null : i % 8 === 6 ? 12 : 0)   // driving 8ths with an octave kick-back
-    : steps(i => i % 4 === 0 ? 0 : i % 4 === 2 ? 12 : pick(r, [0, 0, 7]));   // rolling 16ths
 
   // lead: three bars of { d, len } (null between onsets). d is a scale degree above the bar's chord root (leadMidi),
   // so a chord tone stays one whatever the chord; len is in steps. The rhythm sits on the bass's 8ths, so the two fit.

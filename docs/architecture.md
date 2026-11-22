@@ -401,7 +401,9 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   beat and at most one pushed (anticipated) beat, plus a pickup in the climax when its grid is full.
 - Guitar: `pat.guitar` holds riff variations (main, answer, climax) of `{ k: 'note' | 'chord', n }`, `n` semitones
   above the bar's chord root, moved down into the key by `inKey(song, m)`; sections pick one with `gtr`. The bass
-  plays its own line under it; guitar hits sit on the 8ths, where the bass plays (like the lead). The guitar plays E2 to D#3, above the bass.
+  plays its own line (industrial: beats 1 and 3 plus 5 to 8 Euclidean hits, some octaves, a turn on the
+  last hit); the guitar picks its hits from the bass's notes (their 8ths when the bass is busy, the 8th grid when
+  it only holds long notes), so the two lock together. The guitar plays E2 to D#3, above the bass.
 - Every intro is two bars with no kick in its first (`enter: { kick: 1 }` when it has one) and its filter opening.
 - `audio.js` is the player: `unlock` (first gesture builds the context), `playSong` (same id keeps playing; a new
   one switches on a bar line about two bars on; `playSong(s, true)`, from the Music tab, switches at once with an
