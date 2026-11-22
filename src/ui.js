@@ -79,6 +79,7 @@ let plog; try { plog = logFrom(JSON.parse(store.get('override-plays'))) } catch 
 let t0 = Date.now(), base = 0;   // seconds played: base from before a reload, plus time since t0 (page visible)
 const secs = () => Math.round(base + (document.hidden ? 0 : (Date.now() - t0) / 1000));
 // pause the clock while the page is hidden: fold elapsed time into base, restart t0 on return
+addEventListener('pageshow', () => SND.setHidden(document.hidden));   // back from Safari's page cache
 document.addEventListener('visibilitychange', () => { SND.setHidden(document.hidden); if (document.hidden) { base += (Date.now() - t0) / 1000 } else t0 = Date.now() });
 const savePlays = () => { trim(plog, PLAYS_MAX); store.set('override-plays', JSON.stringify(plog)) };
 const openAttempt = () => { const a = plog.attempts.at(-1); return a && a.end === null ? a : null };
@@ -841,7 +842,7 @@ function musicTab(body){
       last = key; const X = p?.section;
       for (const c of grid.children) { c.classList.toggle('off', !!X && quiet.has(c.dataset.k)); if (c.tagName === 'I') c.classList.toggle('now', !!p && +c.dataset.i === p.step) }
       const a = SND.audioState();
-      where.textContent = (p ? t('musicWhere', { part: mn(X.name), n: p.bar + 1, of: X.bars }) : t('musicIdle')) + (a !== 'running' && a !== 'none' ? ' ' + t('musicAudio', { state: a }) : '');
+      where.textContent = (p ? t('musicWhere', { part: mn(X.name), n: p.bar + 1, of: X.bars }) : t('musicIdle')) + (a !== 'running' && !a.startsWith('none') ? ' ' + t('musicAudio', { state: a }) : '');
       play.textContent = p ? t('musicStop') : t('musicPlay');
     }
     requestAnimationFrame(frame);

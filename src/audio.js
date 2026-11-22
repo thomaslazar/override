@@ -309,13 +309,17 @@ function wake() {
 // Call from a pointerdown or keydown handler; safe to call often.
 // After a phone sleeps or Safari's tab is left, iOS can leave the context 'interrupted' or 'suspended' for good: once
 // a resume has failed (wake marks it stuck), the next gesture builds a fresh context and starts the track again.
-export function unlock() {
-  if (ctx && stuck && ctx.state !== 'running') { const s = song ?? want; try { ctx.close() } catch (e) {} ctx = null; song = null; want = s; wantAt = 0; N = {} }
+// A gesture also means the page is visible: Safari does not always send the visibilitychange back, and a player
+// that still thinks it is hidden would never resume. iOS does not count pointerdown as one that may start audio,
+// so a stuck context is rebuilt only on the others.
+export function unlock(e) {
+  hidden = !!globalThis.document?.hidden;
+  if (ctx && stuck && ctx.state !== 'running' && e?.type !== 'pointerdown') { const s = song ?? want; try { ctx.close() } catch (e) {} ctx = null; song = null; want = s; wantAt = 0; N = {} }
   stuck = false;
   if (!ctx) try { build(); } catch (e) { return; }
   if (want) queue(want); wake();
 }
-export const audioState = () => ctx?.state ?? 'none';   // the Music tab shows it when it is not running
+export const audioState = () => (ctx?.state ?? 'none') + (hidden ? ', hidden' : '');   // the Music tab shows it when it is not running
 // The same track keeps playing; a new one takes over on a bar line about two bars on, while the old one closes its
 // filter and fades out over those bars. now (the Music tab): the old one fades out in 80 ms and the new one starts.
 export function playSong(s, now) {
