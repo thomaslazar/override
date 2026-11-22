@@ -242,3 +242,7 @@ look), and the file split (`src/music.js` pure generator, `src/audio.js` player,
 - **Music tab shows what plays** (owner: "make sure all lines show what is actually currently playing"): the player
   and the grid read the same per-bar plan, so the answer bar, the lead's alternating bars, thinning, fills and the
   intro's late kick all show as they sound.
+- **Pad** (owner: overwhelmingly loud in some noir tracks, and same-y): noir's four-note chords were 2.5 dB louder
+  than the triads; the pad is now levelled by note count and noir's pad bus is 75%. Each track draws its own pad
+  character: wave (sawtooth, triangle, sine), attack, voice spread, filter drift, and on some darksynth and
+  industrial tracks an 8th-note pulse.

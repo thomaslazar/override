@@ -148,7 +148,7 @@ test('instruments vary per track', () => {
   const g = L.map(songFor).filter(s => s.pat.guitar.some(v => v.some(Boolean)));
   assert.ok(new Set(g.map(s => s.mix.gtrTone)).size >= 50);
   for (const l of L) { const M = songFor(l).mix;
-    for (const k of ['gtrGain', 'gtrTone', 'gtrVerb', 'gtrDelay', 'gtrChorus', 'bassCut', 'bassDrive', 'bassEnv', 'leadVoices', 'detune', 'leadCut', 'leadEnv', 'leadGlide', 'padCut', 'padVoices', 'kickPitch', 'kickDecay', 'snareTone', 'hatDecay'])
+    for (const k of ['gtrGain', 'gtrTone', 'gtrVerb', 'gtrDelay', 'gtrChorus', 'bassCut', 'bassDrive', 'bassEnv', 'leadVoices', 'detune', 'leadCut', 'leadEnv', 'leadGlide', 'padCut', 'padVoices', 'padAttack', 'padSpread', 'padLfo', 'padRate', 'kickPitch', 'kickDecay', 'snareTone', 'hatDecay'])
       assert.ok(Number.isFinite(M[k]), k);
     assert.ok(M.gtrTone >= 3500 && M.gtrTone <= 6000 && M.gtrMid.length === 2);
     for (const k of ['bassWave', 'leadWave', 'padWave']) assert.ok(['sawtooth', 'triangle', 'sine'].includes(M[k]));

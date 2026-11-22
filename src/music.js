@@ -190,8 +190,11 @@ export function songFor(level){
     bassCut: B === 'noir' ? U(.1, .22) : U(.28, .6), bassDrive: B === 'industrial' ? U(.5, .8) : U(0, .4), bassEnv: B === 'noir' ? 1 : U(1.5, 2.5, 10),
     leadVoices: Ls === 'darksynth' ? I(2, 4) : I(1, 2), detune: Ls === 'darksynth' ? I(8, 24) : I(3, 9), leadCut: Ls === 'noir' ? I(1000, 1800) : I(2200, 6500),   // noir's lead is muted: dark and soft
     leadEnv: Ls === 'noir' ? U(0, .3) : U(0, 1), leadGlide: q() < .3 ? U(.015, .06, 1e3) : 0,
-    padWave: q() < .7 ? 'sawtooth' : 'triangle', padCut: parts.pad === 'noir' ? U(.12, .3) : U(.3, .5), padVoices: I(2, 3),
+    padWave: pick(q, ['sawtooth', 'sawtooth', 'triangle', 'sine']), padCut: parts.pad === 'noir' ? U(.12, .3) : U(.3, .5), padVoices: I(2, 3),
     kickPitch: U(.85, 1.15), kickDecay: U(.8, 1.25), snareTone: I(1200, 2400), hatDecay: U(.02, .05, 1e3),
+    // the pad's character: how it swells in, how wide its voices sit, how its filter drifts (depth 0..1 of its cut,
+    // rate in Hz), and on some darksynth and industrial tracks a pulse on the 8ths
+    padAttack: U(.05, 1.2), padSpread: I(4, 16), padLfo: U(0, 1), padRate: U(.04, .25, 1e3), padPulse: style !== 'noir' && q() < .3,
   });
   const loop = 1;   // back to the groove
 

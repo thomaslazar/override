@@ -50,7 +50,7 @@ function build() {
   N.lead = gain(.32); N.lead.connect(N.tone);   // the foreground: not ducked
   N.delay = ctx.createDelay(2); N.fb = gain(0); N.dret = gain(.35); N.lead.connect(N.delay); N.delay.connect(N.fb).connect(N.delay); N.delay.connect(N.dret).connect(N.tone);
   N.padF = filt('lowpass', 900, 1.2); N.pad = gain(.5); N.padF.connect(N.pad).connect(N.duck);
-  N.lfo = ctx.createOscillator(); N.lfo.frequency.value = .07; N.lfo.connect(gain(260)).connect(N.padF.frequency); N.lfo.start();
+  N.lfo = ctx.createOscillator(); N.lfoD = gain(0); N.lfo.connect(N.lfoD).connect(N.padF.frequency); N.lfo.start();   // the pad filter's drift, per track
   N.verb = ctx.createConvolver(); N.verb.buffer = impulse(2.4, 3); N.vret = gain(.3); N.verb.connect(N.vret).connect(N.tone);
   N.pad.connect(N.verb); N.lead.connect(gain(.4)).connect(N.verb);
   N.gate = ctx.createConvolver(); N.gate.buffer = impulse(.24, 0); N.gate.connect(gain(.3)).connect(N.master);   // the gated snare room
@@ -184,11 +184,13 @@ function lead(t, m, len) {   // detuned voices spread across the stereo field, a
   leadHz = f; leadEnd = end;
 }
 function pad(t, chord, len) {
-  const tones = song.parts.pad === 'noir' ? chord.slice(0, 4) : chord.slice(0, 3), v = song.mix.padVoices, a = .2 / v;
+  const M = song.mix, tones = song.parts.pad === 'noir' ? chord.slice(0, 4) : chord.slice(0, 3), v = M.padVoices, a = .6 / v / tones.length;   // as loud with four notes as with three
   for (const m of tones) for (let k = 0; k < v; k++) {
-    const dt = v > 1 ? (k / (v - 1) * 2 - 1) * 10 : 0;
-    const e = ctx.createGain(), p = e.gain; p.setValueAtTime(0, t); p.linearRampToValueAtTime(a, t + .5); p.setValueAtTime(a, t + len); p.linearRampToValueAtTime(0, t + len + .8);
-    e.connect(N.padF); osc(song.mix.padWave, hz(m + 24), t, t + len + .85, e, dt);
+    const dt = v > 1 ? (k / (v - 1) * 2 - 1) * M.padSpread : 0;
+    const e = ctx.createGain(), p = e.gain; p.setValueAtTime(0, t); p.linearRampToValueAtTime(a, t + Math.min(M.padAttack, len / 2));
+    if (M.padPulse) for (let j = 0; j < 8; j++) { const u = t + j * len / 8; p.setValueAtTime(a, u); p.exponentialRampToValueAtTime(a * .2, u + len / 8 * .9) }   // 8th pulses
+    p.setValueAtTime(a, t + len); p.linearRampToValueAtTime(0, t + len + .8);
+    e.connect(N.padF); osc(M.padWave, hz(m + 24), t, t + len + .85, e, dt);
   }
 }
 // One guitar hit on both takes: a single open string, or a power chord (root, fifth and octave) strummed low to high.
@@ -228,7 +230,7 @@ function play(t) {
     if (swap < 0 && Math.abs(v - toneV) > 1) toneTo(t + 1e-4, v, Array.isArray(X.cut) ? STEPS * sp : .3);   // not while a switch closes it
     if (has('pad')) pad(t, chord, STEPS * sp);
     if (has('sub')) sub(t, chord[0], STEPS * sp);
-    N.pad.gain.setTargetAtTime(L.lead ? .25 : .4, t, .15); N.gtr.gain.setTargetAtTime(L.lead ? .75 * GTR : GTR, t, .15);   // under a lead, pad and guitar step back
+    const pv = song.style === 'noir' ? .75 : 1; N.pad.gain.setTargetAtTime(pv * (L.lead ? .25 : .4), t, .15); N.gtr.gain.setTargetAtTime(L.lead ? .75 * GTR : GTR, t, .15);   // under a lead, pad and guitar step back
     const nx = b === X.bars - 1 && sectionAt(bar + 1)[0];
     if (nx && !L.guitar && nx.layers.guitar) {   // the guitar's entry: one held chord swelling over the bar before
       for (const A of N.amps) { const g = A.fade.gain; g.cancelScheduledValues(t); g.setValueAtTime(0, t); g.linearRampToValueAtTime(1, t + STEPS * sp); }
@@ -269,7 +271,7 @@ function start(t) {
   song = want; want = null; swap = -1; step = 0; at = t; leadHz = 0;
   const M = song.mix;
   N.lead.gain.value = song.parts.lead === 'noir' ? .2 : .32;   // noir's lead sits back in the haze
-  N.fb.gain.value = M.delay; N.delay.delayTime.value = M.delaySteps * 15 / song.bpm; N.vret.gain.value = M.reverb; N.padF.frequency.value = cutHz(M.padCut);
+  N.fb.gain.value = M.delay; N.delay.delayTime.value = M.delaySteps * 15 / song.bpm; N.vret.gain.value = M.reverb; N.padF.frequency.value = cutHz(M.padCut); N.lfo.frequency.value = M.padRate; N.lfoD.gain.value = .6 * M.padLfo * cutHz(M.padCut);
   N.bass.gain.value = .32 * (1 - .8 * M.bassDrive); N.grind.gain.value = 1.2 * M.bassDrive;
   // guitar: gtrGain is the amp's gain into the first stage (drive is not used); the track's mid push, cab roll-off, sends, chorus
   for (const A of N.amps) {

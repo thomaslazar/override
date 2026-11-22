@@ -451,6 +451,10 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   hits), the bass (odd bars `bass2`, thinned where the section holds it back), the lead bar and the guitar riff.
   `play()` plays exactly that, and the Music tab draws it for the bar that is sounding (redrawn every bar; idle,
   the peak's first bar), so the grid always shows what plays.
+- Pad: the chord's triad (noir: with its seventh) two octaves up, each note `padVoices` voices `padSpread` cents
+  apart, levelled by note count (four notes as loud as three). Per track: `padWave` (sawtooth, triangle or sine),
+  `padAttack` .05 to 1.2 s, a filter drift (`padLfo` depth as a share of its cut, `padRate` Hz) and, on 30% of
+  darksynth and industrial tracks, `padPulse` (8th-note pulses). Its bus is .4 (.25 under a lead), noir 75% of that.
 - Bass in the player: the bar's root folded to E2 (MIDI 43) or below, so octaves stay octaves, every note kept in
   key by `inKey`; odd bars play `bass2`.
   The section's `bass` sets its density ('thin': every other note of the pattern, `thinBass`; 'build': thin, full in the last two bars; noir is never thinned). Notes outside noir are short plucks (at most 2.5 steps, the amp
