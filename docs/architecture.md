@@ -138,45 +138,44 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   Templates tagged `teleport` wait for `TP_FROM` (16, a breather, always a teleporter template), `drop` for `DROP_FROM` (21, a breather, always a drop template). Every 5th level
   prefers the tags `walled`, `split`, `funnel` (or the given `tags`). `fb` 1: a template of a lower
   band (smaller `dMin`), or the easiest one, among templates with the same drop-ness (a fallback never
-  adds or removes a drop goal); `fb` 2: square. Variety: a template among the last
-  `RECENT` (5) template boards is skipped while the pool has others, and a flippable template flips
-  side on each use. This needs the earlier levels' own boards, so `boardFor` fills a module cache
-  `picks` in level order (fb 0, default tags) and reads it.
-  A pick that would still repeat one of the last two template boards (a thin pool at low difficulty) gives a
-  square board instead (not on spikes, `TP_FROM` or `DROP_FROM`).
-- `makeAttempt(level, fails, salt, drop, deal, fb)`: the board comes from `boardFor(level, fb)`; a
-  template sets `n`, `w`, `h` (over `paramsFor`'s), `S.cell`, `S.spawn` and `S.tp` (when it has pairs). A plain
-  rectangle gets `S.cell` with padding holes (right of `w`, below `h`); a plain square gets none. Plain patterns,
-  pairs, firewall spots and the at most `w - 2` encrypted cells per row stay inside `w` x `h`. A template with
-  drop points also sets `S.exit`, `S.drops = { every, wait }` (`every` from the template; `wait` starts at
-  `every`, so the first drop comes with the first refill, or 0 when the template places starting drops,
-  which replace the dealt tiles on their cells), and one drop goal per kind, first in `goals`: the kinds its
-  kind-limited spawners and starting drops name, else one kind (two from d 0.7) chosen by level. Their
-  `need` is `round(effort * (1 + 3 d) / kinds)`, 1 to 4 each. With two drop kinds there is no firewall goal,
-  and a tile goal comes only when fewer than three goals stand (with chance .5, one colour), so a level keeps
-  at most three goals. `S.board` is the template name,
-  `square`, `tall` or `wide` for a plain board (`<shape>:<pattern>` with blockers). Blockers (encrypted cells, firewall
-  spots) and goals depend on level, salt and drop; tiles on `deal`, not on fails, so a deal is
-  the same board on every retry until easing drops a colour. Square blocker patterns (encrypted
-  cells in mirrored pairs from row 2, at most w - 2 per row): `pairs` is the old random placement,
-  `ring`, `wall` (a middle row), `cross` and `diagonal` (an X) fill the cells nearest the shape
-  first, with jitter from the layout stream; firewalls are random from row 1. Square levels without
-  blockers draw exactly as before. On a template blockers go only on zone cells that are not
-  spawners, in a shuffled order, at most w - 2 encrypted per row and at most a third of the zone in all
-  (a packed pocket stalls). The counts from `paramsFor` are scaled from its `w * h` board to the
-  template's live cells and by the template's `effort`, which also scales the tile goals: boards with
-  few cascades (wall, pocket, split) or few cells (notch) get less to do, tuned with the sim to the
-  effort target `8 + 14 d`. A template level whose blockers number under `n` always gets a tile goal. The tile goal is decided before the fill; a level without one (rockets aim at blockers first, so it would end early) gets one layer more on every encrypted cell (up to 3) and, without drop goals, twice the firewalls.
-  In a small zone (under `2n` cells, a walled pocket) encrypted cells take one
-  hit: few matches reach such a zone, and the bot only values a crack once it breaks. Goals use the
-  fails-0 colour count for their size, and goal colours never include the colour that easing
-  drops from the 6th fail. Goal kinds are decided first and blockers are placed only with their goal
-  (no crack goal, no encrypted cells; no firewall goal, no firewalls); level `FW_FROM` always gets a
-  firewall goal. Tile goals are `GOAL` (1.8, raised from 1.2 when rockets made goals faster) times the base size. Goal kinds: `crack` (all encrypted cells), `firewall`, `tiles` (one
-  colour, or two at 60% each on harder levels). Tile goals show in `goalColours(level)` (`levels.js`): the colour
-  slots in `S.types` are remapped (the deal is unchanged) so neighbouring levels never share a goal colour; odd
-  levels draw two colours freely, even levels draw from what both odd neighbours leave.
+  adds or removes a drop goal); `fb` 2: square.
+- Pick rules (`pickBoard`), from `SHAPES_FROM` on:
+  - A plain slot takes, half the time, an interior board (tag `interior`) of exactly `paramsFor(level).w x h`
+    when one fits its band; otherwise the plain board.
+  - A template slot takes a hand-made board with probability 1/3, else a generated one (tag `gen`); the other
+    pool when one is empty. Forced picks (`forceBoard`, used by the tuner) and fallbacks use both pools.
+  - A board is not picked again within `WINDOW` (50) picks of the same slot kind (plain, interior, template),
+    and no shape signature repeats within `SIGS` (10), where the pool allows. A thin pool still falls back to the
+    other rule: the pool minus the last picks, at least one board stays.
+  - A flippable template flips side on each use. This needs the earlier levels' own boards, so `boardFor` fills a
+    module cache `picks` in level order (fb 0, default tags) and reads it.
+  - A pick that would still repeat one of the last two template boards (a thin pool at low difficulty) gives a
+    square board instead (not on spikes, `TP_FROM` or `DROP_FROM`).
+  - Measured over levels 1 to 500: 95 plain, 81 interior, 177 hand-made and 147 generated picks (the rest are
+    squares, and levels before `SHAPES_FROM`). Interior share of plain slots from level 11 to 500: 49 % (81 of 166).
+    Median gap before a board repeats, in picks of its slot kind: template 96, interior 62; plain squares
+    (few patterns) 3. Reproduce with a throwaway script over `boardFor`.
 
+## Generated boards (`src/generated-boards.js`, `tools/`)
+
+- `src/generated-boards.js` is data: 662 boards named `g-<number>`, tag `gen` (also `interior`, `teleport` or
+  `drop`), in the `T(name, dMin, dMax, tags, mirror, effort, ...rows)` format as an array of entries that
+  `layouts.js` turns into templates. The header line `// last: N` is the highest number ever issued.
+  The file is append-only: a rerun keeps every entry and only adds new ones; a dropped board's name is never
+  reused. It is in `SHELL` and under about 250 KB.
+- `node tools/gen-boards.mjs [--seed N] [--stop-after N]` runs the generator (`tools/boardgen.mjs`) into a
+  distinct, binned library (check both mirrors, fill rule, every live cell in a run of 3, at most 2 motif kinds
+  and 4 motif instances, interior dead share 4 to 20 %, Hamming distance to every other board above a threshold)
+  and rewrites the file with provisional bands and efforts.
+- `node tools/tune-boards.mjs [--names a,b] [--resume] [--dry]` sets each board's `effort`, `dMin` and `dMax`
+  with the bot: it forces the board onto up to 7 levels of its band (`forceBoard`), scales `effort` by
+  90 / mean ratio for up to 3 rounds, and drops a board whose mean ratio is outside 70 to 130 %, whose
+  `prepare` takes over 3000 ms, or that reshuffles in 2 of 3 bot games. The band keeps its provisional
+  value when all samples land in 60 to 140 %, else it narrows to the passing samples. Progress lives in
+  `tools/.tune-state.json` (gitignored); `--resume` continues it and skips names already in it, so remove a
+  name from the file to retune it. A full run takes hours.
+- Balance after tuning: `node tools/sim.mjs 1-300` gives median ratio 100 %, no fallbacks, prepare at most
+  2.9 s. A few single levels of a generated board sit below 70 % (one bot sample; the tuned mean is 85 to 95 %).
 
 ## Templates (`src/layouts.js`)
 

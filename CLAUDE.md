@@ -26,6 +26,10 @@ Read before changing behaviour:
   `fails = r`. Per level it prints board name (`S.board`), size (`WxH`), colours, goals, need, limit, margin, salt, drop and time, plus target (8 + 14 d),
   ratio (need / target), w/m (waves per move) and 4+ (share of moves with 4+ waves), and a summary line.
   `--refill nice` also re-solves with the helpful refill on and prints what it saves.
+- Board library: `node tools/gen-boards.mjs [--seed N] [--stop-after N]` adds generated boards (append-only);
+  `node tools/tune-boards.mjs [--names a,b] [--resume] [--dry]` tunes effort and band with the bot and drops boards
+  that will not balance (hours for the whole library; progress in `tools/.tune-state.json`, gitignored; to retune a
+  name, delete its entry first).
 - Play log report: `node tools/plays.mjs <file> [file ...]` over logs exported from Settings, by level and by board.
 - Browser checks: headless Chromium with `--virtual-time-budget` stalls the worker; use real time.
   `node tools/shot.mjs <url> <out.png> [--size WxH] [--dpr N] [--won] [--eval JS] [--reduced-motion]`
@@ -42,6 +46,7 @@ Read before changing behaviour:
   and `tests/drops.test.mjs` (drop tiles and drop goals).
 - `src/levels.js`: chapters, difficulty, `paramsFor`, `boardFor` (square pattern or template), `makeAttempt`, pure. Tested in `tests/levels.test.mjs`.
 - `src/layouts.js`: board templates (shapes, teleporters, drops), `parse`, `check`, `exitDistance`, pure. Tested in `tests/layouts.test.mjs`.
+- `src/generated-boards.js`: the generated board library (`g-<n>`, tuned data, append-only; in `SHELL`). Built by `tools/gen-boards.mjs`, tuned by `tools/tune-boards.mjs`.
 - `src/bot.js`: greedy bot over the core API, pure; sets each attempt's move limit. Tested in
   `tests/bot.test.mjs`. `tools/sim.mjs`: balance report with it.
 - `src/deck.js`: cred, stock, loot and gear offers, pure (`tests/deck.test.mjs`).
