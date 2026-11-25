@@ -317,9 +317,10 @@ test('tile goal colours never repeat between neighbouring levels', async () => {
 });
 
 test('forceBoard pins a board and unpins', () => {
-  forceBoard({ kind: 'template', name: 'heart', mirror: false });
-  assert.equal(boardFor(30).name, 'heart');
-  forceBoard(null);
+  try {
+    forceBoard({ kind: 'template', name: 'heart', mirror: false });
+    assert.equal(boardFor(30).name, 'heart');
+  } finally { forceBoard(null) }
   assert.notEqual(boardFor(30), undefined);
 });
 

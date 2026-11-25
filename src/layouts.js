@@ -1846,7 +1846,6 @@ export const HAND = HAND_MADE.length;
 export const TEMPLATES = [...HAND_MADE, ...GENERATED.map(([name, dMin, dMax, tags, mirror, effort, rows, every, sig]) =>
   ({ name, dMin, dMax, tags: tags.split(' '), mirror: !!mirror, effort, rows: rows.split('|'), sig, ...(tags.split(' ').includes('drop') ? { every } : {}) }))];
 
-
 // The template's static S fields. `zone`: cells where blockers may go (the 'z' cells, or every live
 // cell without a feature when none is marked). `drops`: [{ i, d }] starting drop tiles.
 export const MIN_SIDE = 5, MAX_W = 9, MAX_H = 11;
