@@ -408,5 +408,25 @@ test('no signature repeats within 10 template picks', () => {
     if (t.sig && last.slice(0, 10).includes(t.sig)) bad++;
     last.unshift(t.sig);
   }
+  // 2 %: a signature may repeat when every board left in the pool shares one of the last 10
   assert.ok(bad <= n * .02, `${bad} of ${n} picks repeat a signature`);
+});
+
+test('a spike-tag board repeats within 50 template picks only after the rest of its pool came up', () => {
+  // with today's bands no spike repeat falls inside 50 picks; the check guards narrower tuned pools
+  const spike = ['walled', 'split', 'funnel'], seq = [];
+  for (let l = SHAPES_FROM; l <= LAST; l++) {
+    const t = tmplOf(boardFor(l));
+    if (!t || t.tags.includes('interior')) continue;
+    if (chapterOf(l).pos % 5 === 0 && l !== TP_FROM && l !== DROP_FROM) {
+      const d = difficulty(l), pool = TEMPLATES.filter(x => !x.tags.includes('interior') && !(x.tags.includes('teleport') && l < TP_FROM) && !(x.tags.includes('drop') && l < DROP_FROM)
+        && d >= x.dMin && d <= x.dMax && x.tags.some(y => spike.includes(y))).map(x => x.name);
+      const at = seq.lastIndexOf(t.name);
+      if (pool.includes(t.name) && at >= 0 && seq.length - at < 50) {
+        const between = new Set(seq.slice(at + 1).filter(x => pool.includes(x)));
+        assert.ok(between.size >= pool.length - 1, `level ${l} ${t.name} after ${seq.length - at} picks, ${between.size} of ${pool.length} pool boards between`);
+      }
+    }
+    seq.push(t.name);
+  }
 });

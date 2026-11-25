@@ -71,9 +71,12 @@ export function boardFor(level, fb = 0, tags){
   boardFor(level - 1);
   return pickBoard(level, fb, tags);
 }
-// The pool minus the last min(WINDOW, pool - 1) boards of its slot kind, then minus the last SIGS signatures where any is left.
+// The pool minus the pool boards among the last WINDOW of its slot kind (at most pool - 1 of them, newest first),
+// then minus the last SIGS signatures where any is left.
 function fresh(pool, prior){
-  const names = new Set(prior.slice(0, Math.min(WINDOW, pool.length - 1)).map(b => b.name)), left = pool.filter(t => !names.has(t.name));
+  const inPool = new Set(pool.map(t => t.name)), names = new Set();
+  for (const b of prior.slice(0, WINDOW)) if (names.size < pool.length - 1 && inPool.has(b.name)) names.add(b.name);
+  const left = pool.filter(t => !names.has(t.name));
   const sigs = new Set(prior.slice(0, SIGS).map(b => byName.get(b.name)?.sig).filter(Boolean)), unseen = left.filter(t => !sigs.has(t.sig));
   return unseen.length ? unseen : left;
 }
@@ -84,8 +87,10 @@ function pickBoard(level, fb, tags){
   // earlier boards of each slot kind, newest first; 400 levels back bound the scan when interior boards are rare
   const prior = { template: [], interior: [] };
   for (let l = level - 1; l >= Math.max(SHAPES_FROM, level - 400) && (prior.template.length < WINDOW || prior.interior.length < WINDOW); l--) {
-    const b = picks[l], kind = byName.get(b.name)?.tags.includes('interior') ? 'interior' : 'template';
-    if (b.kind === 'template' && prior[kind].length < WINDOW) prior[kind].push(b);
+    const b = picks[l];
+    if (b.kind !== 'template') continue;
+    const kind = byName.get(b.name)?.tags.includes('interior') ? 'interior' : 'template';
+    if (prior[kind].length < WINDOW) prior[kind].push(b);
   }
   const use = t => { const prev = uses.get(t.name)?.findLast(l => l < level); return { kind: 'template', name: t.name, mirror: t.mirror && (prev ? !picks[prev].mirror : mirror) } };
   // about 1 in 2 rising to 4 in 5 over a chapter; the first template level always gets one, TP_FROM a teleporter one, DROP_FROM a drop one
