@@ -81,8 +81,9 @@ look, translations beyond English, an "easier retries" switch.
   swap: a swapped special fires on the cell where it lands; the other tile just moves.
 - A worm or bomb swapped into a match fires as part of that match, and the special the match
   makes is placed after the clear, so a new special is never destroyed by the wave that made it.
-- Zero-day swapped with a normal tile: clears every tile of that tile's colour. Fired by a
-  blast: clears a random colour still on the board.
+- Zero-day swapped with a normal tile: clears every tile of that tile's colour. When the tile it swapped with
+  lands in a match, the zero-day fires as part of that match, like a lone worm or bomb, so the match still makes
+  its special (owner, 2026-11-25). Fired by a blast: clears a random colour still on the board.
 - Chains: every special hit by a blast fires once.
 
 | Combo (swap two specials) | Effect, centred on the cell the dragged tile landed on |

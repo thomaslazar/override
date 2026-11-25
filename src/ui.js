@@ -230,6 +230,7 @@ async function animate(steps, speed = 1){
         for (const m of st.moves) {
           const sp = sprites.get(m.id);
           if (S.tp?.some(p => p[0] === m.from && p[1] === m.to)) (sp.hops ??= []).push(m);   // through a teleporter
+          else if (m.from % S.n !== m.to % S.n) (sp.bends ??= []).push({ r: row(m.from), c0: m.from % S.n, c: m.to % S.n });   // a diagonal slide
           place(sp, m.to); sp.falling = true; if (idAt.get(m.from) === m.id) idAt.delete(m.from); idAt.set(m.to, m.id);
         }
         for (const p of st.spawns) {
@@ -585,17 +586,19 @@ function flashShape(kind, r, c, n, p, col){
   if (kind === 'bw') { R(r - 1, 3); C(c - 1, 3) }
   if (kind[0] === 'z') g.fillRect(0, 0, w, h);
 }
-// Falling tiles accelerate (GRAV cells/s²), drift sideways for diagonal fills, and hop once on landing.
+// Falling tiles accelerate (GRAV cells/s²), fall straight down their column and move sideways only over the row of a
+// diagonal fill (so they never cross a hole), and hop once on landing.
 // A tile with teleporter hops first sinks out through the bottom of the ingress, then drops in above the egress.
 const GRAV = 70, HOP = .22, row = i => Math.floor(i / S.n);
 function fall(p, dt){
   const h = p.hops?.[0], tx = h ? h.from % S.n : p.tx, ty = h ? row(h.from) + 1 : p.ty;
   p.vy = (p.vy || 0) + GRAV * dt; p.y += p.vy * dt;
-  const left = Math.max(1e-3, ty - p.y);
-  p.x += (tx - p.x) * Math.min(1, p.vy * dt / left);
+  const b = !p.hops?.length && p.bends?.[0];   // shortcut: a slide mixed with a teleporter hop drifts as before, rare
+  if (b) { const u = p.y - b.r; p.x = u <= 0 ? b.c0 : u >= 1 ? b.c : b.c0 + (b.c - b.c0) * u; if (u >= 1) p.bends.shift() }
+  else { const left = Math.max(1e-3, ty - p.y); p.x += (tx - p.x) * Math.min(1, p.vy * dt / left) }
   if (p.y < ty) return;
   if (h) { p.hops.shift(); p.x = h.to % S.n; p.top = row(h.to); p.y += p.top - 1 - ty; return }
-  p.y = p.ty; p.x = p.tx; delete p.top;
+  p.y = p.ty; p.x = p.tx; p.bends = null; delete p.top;
   if (p.sink) { p.gone = true; return }   // a leaving drop is through the drop point's bottom edge
   if (p.vy > 6 && !p.hopped) { p.vy *= -HOP; p.hopped = true }
   else { p.vy = 0; p.hopped = p.falling = false }
@@ -623,7 +626,7 @@ function frame(ts){
     else if (hint === undefined && ts - idleAt > HINT_MS) { const v = validMoves(S); hint = v.length && v.length <= HINT_MAX ? v[0] : null }
     const wig = hint ? wiggle(ts) : null;
     for (const p of sprites.values()) {
-      if (RM) { p.x = p.tx; p.y = p.ty; p.vy = 0; p.falling = false; p.hops = null; delete p.top; if (p.sink) p.gone = true }
+      if (RM) { p.x = p.tx; p.y = p.ty; p.vy = 0; p.falling = false; p.hops = p.bends = null; delete p.top; if (p.sink) p.gone = true }
       else if (p.falling) fall(p, dt);
       else { p.x += Math.max(-step, Math.min(step, p.tx - p.x)); p.y += Math.max(-step, Math.min(step, p.ty - p.y)) }
       if (p.gone) {   // the drop left: a light bar flares on the edge, the goal and score count

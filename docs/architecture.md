@@ -40,8 +40,9 @@ and drop goals `{ kind: 'drop', d, need, got }`.
 - **move**: `move(S, a, b)` returns `{ ok, steps }`. `a === b` taps a worm, bomb or rocket: it fires in place for one
   move (a `wave` from that cell, gravity, cascade at chain 2); a zero-day, a locked or a plain tile is not ok. Steps are `swap`, `back`, `combo`,
   `convert`, `wave`, `fall`, `exit`, `shuffle` (contract in the plan). Flow: swap; a legal swap with a drop
-  resolves as the other tile's match (no combo), or fires the worm or bomb like a lone special swap; a lone worm or bomb
-  swapped into a match joins that match's first wave (so the special it makes survives); any
+  resolves as the other tile's match (no combo), or fires the worm or bomb like a lone special swap; a lone special (worm, bomb or
+  zero-day; the zero-day takes the other tile's colour) swapped into a match joins that match's first wave (so the
+  special it makes survives); any
   other swap with a special is a `combo` then cascade; a plain match spends the move and cascades; no match swaps
   back and costs nothing. After a cascade, if goals are not met and moves remain but no move
   exists, `reshuffle` runs.
