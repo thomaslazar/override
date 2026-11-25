@@ -145,8 +145,11 @@ function compose(rnd, w, h, pool, style, lead){
   const g = blank(w, h), parts = [], coin = p => rnd() < p;
   const add = (m, cells) => { if (cells) parts.push({ m, cells }); return !!cells };
   const put = (m, shape, side, v, j = 0, dr = 0) => { const p = spot(m, shape, side, v, w, h, j); return add(m, p && stamp(g, p.shape, p.r + dr, p.c)) };
-  const big = m => m.shapes.filter(s => size(s) > 1);   // a lone dead cell never leads (rule 9)
-  const D = pick(rnd, (lead && coin(0.6) ? lead : pool).filter(m => big(m).length)), ds = pick(rnd, big(D));
+  // rule 1: the dominant motif has 4 dead cells or more; in a run of repeats (rule 4) the run carries the board,
+  // so its copies may be smaller, but never a lone cell (rule 9)
+  const run = style === 'balanced' && coin(0.3), big = m => m.shapes.filter(s => size(s) >= (run ? 2 : 4));
+  const from = run ? pool.filter(m => m.at === 'in') : lead && coin(0.6) ? lead : pool;
+  const D = pick(rnd, from.filter(m => big(m).length)), ds = pick(rnd, big(D));
   const side = coin(0.5) ? 'l' : 'r', v = coin(0.5) ? 't' : 'b', far = OPP[PINNED[D.at] ?? v];
   const j = h >= 8 ? Math.floor(rnd() * 3) - 1 : 0, fixed = PINNED[D.at] || D.at === 'edge' || D.at === 'row';
   // the counterweight (rule 3): another motif of the same material, 1 to 3 cells and at most half the mass
@@ -180,19 +183,19 @@ function compose(rnd, w, h, pool, style, lead){
     else { ok = put(D, ds, 'l', v) && put(D, ds, 'r', v); if (ok && C) put(...C, 'c', far) }
   } else if (style === 'balanced') {
     const x = rnd(), others = big(D).filter(s => s !== ds);
-    if (x < 0.3 && D.at === 'in') ok = repeats();
+    if (run) ok = repeats();
     // rule 7: the mirrored pair with one side moved a row or two, or in another size
-    else if (x < 0.5) ok = put(D, ds, 'l', v) && (fixed || (others.length && coin(0.3))
+    else if (x < 0.3) ok = put(D, ds, 'l', v) && (fixed || (others.length && coin(0.3))
       ? others.length > 0 && put(D, pick(rnd, others), 'r', v) : put(D, ds, 'r', v, 0, (v === 't' ? 1 : -1) * (coin(0.5) ? 1 : 2)));
     // the same motif twice on the diagonal: balance by rotation
-    else if (x < 0.65 && !PINNED[D.at] && D.at !== 'row') ok = put(D, ds, side, v, j) && put(D, ds, OPP[side], OPP[v], j);
+    else if (x < 0.5 && !PINNED[D.at] && D.at !== 'row') ok = put(D, ds, side, v, j) && put(D, ds, OPP[side], OPP[v], j);
     else { const C = small(); ok = !!C && put(D, ds, side, v, j) && put(...C, OPP[side], far) }
   } else {
     // one-sided (rule 8): everything on one side, the second piece a size of the same motif or a small other one
     ok = put(D, ds, side, v, j);
     if (ok && coin(0.75)) { const C = coin(0.5) ? small() : [D, pick(rnd, D.shapes)]; if (C) put(...C, side, far) }
   }
-  return ok ? { g, parts, D } : null;
+  return ok ? { g, parts, D, lead: run ? parts.reduce((n, q) => n + q.cells.length, 0) : parts[0].cells.length } : null;
 }
 
 /* ---------- teleporters and drops (research section 4) ---------- */
@@ -218,7 +221,7 @@ function awning(rnd, w, h){
   if (cells) parts.push({ m: E, cells });
   for (let c = 0; c < w; c++) { const y = g.findIndex(row => row[c] === '.'); if (y >= 0 && !g.slice(0, y).some(row => !isDead(row[c]))) g[y][c] = 'S' }
   if (rnd() < 0.5) { g.forEach(row => row.reverse()); for (const q of parts) q.cells = q.cells.map(([y, c]) => [y, w - 1 - c]) }
-  return { g, parts, D: A, style: c0 ? 'balanced' : 'onesided' };
+  return { g, parts, D: A, lead: parts[0].cells.length + k, style: c0 ? 'balanced' : 'onesided' };   // M23 is the roof and its egresses
 }
 
 // Drop points by the floor profile (lowest live cell per column): every pit, a flat run with no lower neighbour,
@@ -248,7 +251,7 @@ const SHARE = { interior: [0.04, 0.2], shape: [0.06, 0.3], drop: [0.04, 0.3], te
 const TRIES = 120;
 
 // One board of `kind` (interior, shape, teleport, drop) on a w x h canvas, or null after TRIES failed tries.
-// { grid, sig, tags, mirror, every }: fair by `check` both ways, the fill rule, runs of 3 and the limits.
+// { grid, sig, tags, lead (dead cells of the dominant motif), mirror, every }: fair by `check` both ways, the fill rule, runs of 3 and the limits.
 export function generate(rnd, { w, h, kind }){
   const x = rnd(), want = x < 0.25 ? 'mirror' : x < 0.75 ? 'balanced' : 'onesided';
   for (let t = 0; t < TRIES; t++) {
@@ -258,12 +261,19 @@ export function generate(rnd, { w, h, kind }){
     const deadCells = g.flatMap((row, r) => row.flatMap((tok, c) => isDead(tok) ? [[r, c]] : []));
     const share = deadCells.length / (w * h), [cy, cx] = mean(deadCells);
     if (parts.length > 4 || new Set(names).size > 2 || share < SHARE[kind][0] || share > SHARE[kind][1]) continue;
+    // rule 1, and rule 9: at most one dead cell with no dead neighbour, diagonals included
+    const isD = (r, c) => g[r]?.[c] !== undefined && isDead(g[r][c]);
+    const lone = deadCells.filter(([r, c]) => ![-1, 0, 1].some(y => [-1, 0, 1].some(x => (y || x) && isD(r + y, c + x)))).length;
+    if (b.lead < 4 || lone > 1) continue;
     if (kind === 'interior' && deadCells.some(([r, c]) => !r || !c || r === h - 1 || c === w - 1)) continue;
     if (kind === 'shape' && parts.every(p => p.m.at === 'in')) continue;   // a shaped board cuts its outline
     // rule 3: a balanced interior has its dead mass in the middle third, half a cell of slack
     if (kind === 'interior' && style === 'balanced' && [[cx, w], [cy, h]].some(([m, n]) => Math.abs(m + 0.5 - n / 2) > n / 6 + 0.5)) continue;
     const xs = kind === 'drop' ? dropPoints(g, rnd, style === 'mirror') : 0;
-    if ((symmetry(g) === 1) !== (style === 'mirror')) continue;
+    const sym = symmetry(g);
+    if ((sym === 1) !== (style === 'mirror')) continue;
+    // rule 7: a balanced board has clearly related sides (teleporter ends are never mirror-equal, so not there)
+    if (style === 'balanced' && kind !== 'teleport' && (sym < 0.75 || sym > 0.95)) continue;
     if (!runsOf3(g) || !noLanes(g) || (kind !== 'teleport' && !fills(g))) continue;
     const tpl = { name: 'gen', rows: toRows(g) }, L = parse(tpl);
     if (check(L).length || check(parse(tpl, true)).length) continue;
@@ -273,7 +283,7 @@ export function generate(rnd, { w, h, kind }){
     }
     const [qy, qx] = mean(parts.filter(p => p.m === b.D).flatMap(p => p.cells)), q = (m, n, a, z) => m * 2 < n - 1 ? a : m * 2 > n - 1 ? z : 'c';
     return { grid: g, sig: `${kind}:${names.join('+')}:${q(qy, h, 'n', 's')}${q(qx, w, 'w', 'e')}:${style}`,
-      tags: ['gen', kind], mirror: symmetry(g) < 1, ...(xs ? { every: xs === 1 ? 0 : 3 } : {}) };
+      tags: ['gen', kind], lead: b.lead, mirror: sym < 1, ...(xs ? { every: xs === 1 ? 0 : 3 } : {}) };
   }
   return null;
 }

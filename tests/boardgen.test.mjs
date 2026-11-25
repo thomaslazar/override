@@ -180,3 +180,40 @@ test('teleport and drop boards', () => {
   }
   assert.ok(single < 30, `${single} single-exit boards`);
 });
+
+const KINDS = ['interior', 'shape', 'teleport', 'drop'];
+const deadAt = (g, r, c) => g[r]?.[c] !== undefined && dead(g[r][c]);
+const around = (r, c) => [-1, 0, 1].flatMap(y => [-1, 0, 1].flatMap(x => y || x ? [[r + y, c + x]] : []));
+
+test('rule 9: at most one lone dead cell', () => {
+  for (const kind of KINDS) for (const b of batch(kind, 300, 21)) {
+    const lone = b.grid.flatMap((row, r) => row.filter((t, c) => dead(t) && !around(r, c).some(([y, x]) => deadAt(b.grid, y, x)))).length;
+    assert.ok(lone <= 1, `${lone} lone cells\n` + show(b));
+  }
+});
+
+test('rule 7: balanced boards have a symmetry of 0.75 to 0.95', () => {
+  for (const kind of ['interior', 'shape', 'drop']) {
+    const out = batch(kind, 300, 22).filter(b => b.sig.endsWith(':balanced'));
+    assert.ok(out.length >= 100, kind);
+    for (const b of out) assert.ok(symmetry(b.grid) >= 0.75 && symmetry(b.grid) <= 0.95, `${symmetry(b.grid)}\n` + show(b));
+  }
+});
+
+test('rule 1: the dominant motif has 4 dead cells or more', () => {
+  // the largest connected mass of dead cells, diagonals included
+  const mass = g => { const seen = new Set(); let best = 0;
+    g.forEach((row, r) => row.forEach((t, c) => { if (!dead(t) || seen.has(r + ',' + c)) return;
+      let n = 0; const todo = [[r, c]]; seen.add(r + ',' + c);
+      while (todo.length) { const [y, x] = todo.pop(); n++; for (const [v, u] of around(y, x)) if (deadAt(g, v, u) && !seen.has(v + ',' + u)) { seen.add(v + ',' + u); todo.push([v, u]) } }
+      best = Math.max(best, n) })); return best };
+  for (const kind of KINDS) for (const b of batch(kind, 300, 23)) {
+    assert.ok(b.lead >= 4, show(b));
+    const list = b.sig.split(':')[1].split('+'), dCells = b.grid.flat().filter(dead).length;
+    // checked on the grid too, where a motif is one mass: not the broken wall or the stalls (several pieces), not
+    // a run of repeats (one name, the run counts as a whole), not a teleporter roof (its egresses count)
+    if (kind === 'teleport' || list.includes('brokenwall') || list.includes('stalls')) continue;
+    if (new Set(list).size === 1 && list.length > 1) assert.ok(dCells >= 4, show(b));
+    else assert.ok(mass(b.grid) >= 4, show(b));
+  }
+});
