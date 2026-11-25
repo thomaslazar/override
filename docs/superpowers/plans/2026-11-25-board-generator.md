@@ -49,7 +49,7 @@ composition rules 1 to 12, teleporter and drop rules, 30 candidates): `docs/rese
   - Hamming distance to every existing template and every accepted board, both mirrors, above the tool's
     threshold.
 - **Style mix:** about a quarter mirrored, half balanced asymmetric, a quarter one-sided. Teleporter and drop
-  boards are each 10 to 15 % of the non-interior output.
+  boards are each 10 to 15 % of the generated set (spec).
 - **Tuning:**
   - `effort = effort x 90 / average ratio`, up to 3 rounds, over up to 7 levels in the band;
   - drop a board whose ratio is outside 70 to 130 %, whose prepare takes over 3000 ms, or that reshuffles in
