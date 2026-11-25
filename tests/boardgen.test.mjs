@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parse, check } from '../src/layouts.js';
-import { toRows, fills, runsOf3, deadShare, symmetry, distance } from '../tools/boardgen.mjs';
+import { mulberry32 } from '../src/core.js';
+import { toRows, fills, runsOf3, deadShare, symmetry, distance, generate, MOTIFS } from '../tools/boardgen.mjs';
 
 const open = () => Array.from({ length: 9 }, () => Array(9).fill('.'));
 const stamp = (rows, r0, c0) => { const g = open(); rows.forEach((row, r) => row.split('').forEach((ch, c) => { if (ch === '#') g[r0 + r][c0 + c] = '#B' })); return g };
@@ -48,4 +49,134 @@ test('symmetry and distance', () => {
   assert.equal(distance(a, a), 0);
   assert.equal(distance(a, b), 0);
   assert.equal(distance(a, { name: 'c', rows: ['. . .', '. . .', '. . .'] }), Infinity);
+});
+
+// ---------- generate ----------
+const INTERIOR = [[5, 9], [6, 8], [6, 10], [7, 7], [7, 9], [7, 11], [8, 8], [8, 10], [9, 5], [9, 6], [9, 7], [9, 9]];
+const LIBRARY = [[9, 9], [7, 7], [8, 8], [9, 11], [5, 11], [9, 5], [6, 10], [7, 9], [8, 6], [9, 7]];
+const dead = t => t === 'o' || t === '#B';
+// n seeded calls of one kind over its sizes; the non-null results
+function batch(kind, n, seed = 7){
+  const rnd = mulberry32(seed), sizes = kind === 'interior' ? INTERIOR : LIBRARY, out = [];
+  for (let i = 0; i < n; i++) { const [w, h] = sizes[i % sizes.length], b = generate(rnd, { w, h, kind }); if (b) out.push(b) }
+  return out;
+}
+const show = b => `${b.sig}\n${toRows(b.grid).join('\n')}`;
+
+test('MOTIFS holds M1 to M23 as token grids', () => {
+  assert.deepEqual(MOTIFS.map(m => m.id), Array.from({ length: 23 }, (_, i) => i + 1));
+  assert.equal(new Set(MOTIFS.map(m => m.name)).size, 23);
+  for (const m of MOTIFS) {
+    assert.ok(m.kind === 'block' || m.kind === 'gap', m.name);
+    for (const s of m.shapes) assert.ok(s.length && s.every(r => r.length === s[0].length && /^[.#oe]+$/.test(r)), m.name);
+    assert.ok(m.shapes.every(s => s.join('').includes(m.kind === 'gap' ? 'o' : '#')), m.name);
+  }
+});
+
+test('generate is deterministic', () => {
+  for (const kind of ['interior', 'shape', 'teleport', 'drop']) {
+    const a = batch(kind, 30, 99), b = batch(kind, 30, 99);
+    assert.ok(a.length > 0, kind);
+    assert.deepEqual(a, b, kind);
+  }
+});
+
+test('generate gives up with null on a canvas nothing fits', () => {
+  const rnd = mulberry32(1);
+  for (const kind of ['interior', 'shape', 'teleport', 'drop']) assert.equal(generate(rnd, { w: 3, h: 3, kind }), null, kind);
+});
+
+test('interior boards keep the full rectangle', () => {
+  const out = batch('interior', 240);
+  assert.ok(out.length >= 200, `only ${out.length} of 240`);
+  for (const b of out) {
+    const g = b.grid, h = g.length, w = g[0].length;
+    assert.ok(g.every((row, r) => row.every((t, c) => !dead(t) || (r > 0 && r < h - 1 && c > 0 && c < w - 1))), show(b));
+    assert.ok(deadShare(g) >= 0.04 && deadShare(g) <= 0.2, show(b));
+    assert.ok(b.tags.includes('interior') && b.tags.includes('gen'), show(b));
+    assert.ok(g.flat().every(t => t === '.' || dead(t)), show(b));
+  }
+  // every size gets boards, the small ones too
+  for (const [w, h] of INTERIOR) assert.ok(out.filter(b => b.grid.length === h && b.grid[0].length === w).length >= 10, `${w}x${h}`);
+});
+
+test('every output is fair and clean', () => {
+  for (const kind of ['interior', 'shape', 'teleport', 'drop']) {
+    const out = batch(kind, 200);
+    assert.ok(out.length >= 150, `${kind}: only ${out.length} of 200`);
+    for (const b of out) {
+      const t = { name: 'g', rows: toRows(b.grid) };
+      assert.deepEqual(check(parse(t)), [], show(b));
+      assert.deepEqual(check(parse(t, true)), [], show(b));
+      assert.ok(runsOf3(b.grid), show(b));
+      const [k, names, quad, style] = b.sig.split(':'), list = names.split('+');
+      assert.equal(k, kind);
+      assert.ok(list.length >= 1 && list.length <= 4 && new Set(list).size <= 2, show(b));
+      assert.ok(list.every(n => MOTIFS.some(m => m.name === n)), show(b));
+      assert.deepEqual(list, [...list].sort());
+      assert.match(quad, /^[nsc][wec]$/);
+      assert.ok(['mirror', 'balanced', 'onesided'].includes(style), show(b));
+      if (!b.grid.flat().some(x => /^S/.test(x))) assert.ok(fills(b.grid), show(b));
+      assert.equal(b.mirror, symmetry(b.grid) < 1, show(b));
+      assert.equal(style === 'mirror', symmetry(b.grid) === 1, show(b));
+      assert.ok(b.tags.includes('gen') && b.tags.includes(kind), show(b));
+    }
+  }
+});
+
+test('shaped boards cut the outline', () => {
+  for (const b of batch('shape', 100)) {
+    const g = b.grid, h = g.length, w = g[0].length;
+    assert.ok(g.some((row, r) => row.some((t, c) => dead(t) && (r === 0 || r === h - 1 || c === 0 || c === w - 1))), show(b));
+  }
+});
+
+test('style mix', () => {
+  const out = [...batch('interior', 200, 3), ...batch('shape', 200, 4)];
+  const share = out.filter(b => symmetry(b.grid) === 1).length / out.length;
+  assert.ok(share >= 0.15 && share <= 0.35, `mirrored share ${share}`);
+  const one = out.filter(b => b.sig.endsWith(':onesided')).length / out.length;
+  assert.ok(one >= 0.12 && one <= 0.35, `one-sided share ${one}`);
+});
+
+test('teleport and drop boards', () => {
+  for (const b of batch('teleport', 100)) {
+    const L = parse({ name: 'g', rows: toRows(b.grid) });
+    assert.ok(L.tp.length >= 2 && L.tp.length <= 4 && L.spawn, show(b));
+    assert.ok(b.grid[0].every(t => dead(t) || t === 'S' || /^e/.test(t)), show(b));
+    const g = b.grid, h = g.length, at = tok => { for (let r = 0; r < h; r++) { const c = g[r].indexOf(tok); if (c >= 0) return [r, c] } };
+    const ins = [], outs = [];
+    for (const k of 'ABCD') if (at('i' + k)) {
+      const [ir, ic] = at('i' + k), [er, ec] = at('e' + k);
+      assert.ok(ir === h - 1 || dead(g[ir + 1][ic]), 'an ingress ends its column\n' + show(b));
+      assert.ok(dead(g[er - 1][ec]), 'an egress sits under a roof\n' + show(b));
+      ins.push(ic); outs.push(ec);
+    }
+    // parallel and in order: both ends run the same way, one column per pair
+    const d = ins[1] - ins[0];
+    assert.ok(Math.abs(d) === 1 && ins.every((c, i) => c === ins[0] + i * d && outs[i] === outs[0] + i * d), show(b));
+    assert.ok(b.tags.includes('teleport') && b.every === undefined, show(b));
+  }
+  let single = 0;
+  for (const b of batch('drop', 100)) {
+    const g = b.grid, h = g.length, w = g[0].length;
+    const floor = g[0].map((_, c) => { let r = h - 1; while (r >= 0 && dead(g[r][c])) r--; return r });
+    const xs = g.flat().filter(t => t === 'X').length;
+    assert.ok(xs >= 1, show(b));
+    // a drop point is the lowest live cell of its column
+    g.forEach((row, r) => row.forEach((t, c) => { if (t === 'X') assert.equal(floor[c], r, show(b)) }));
+    // pits (flat runs of the floor with no lower neighbour): a drop point at least every second column
+    for (let a = 0; a < w; a++) {
+      if (floor[a] < 0 || floor[a - 1] === floor[a]) continue;
+      let e = a; while (floor[e + 1] === floor[a]) e++;
+      if (floor[a - 1] > floor[a] || floor[e + 1] > floor[a]) continue;
+      const x = c => c >= a && c <= e && g[floor[c]][c] === 'X';
+      for (let c = a; c <= e; c++) assert.ok(x(c) || x(c - 1) || x(c + 1), `pit column ${c}\n` + show(b));
+      if (a === e) assert.ok(x(a), show(b));
+    }
+    assert.equal(b.every, xs === 1 ? 0 : 3, show(b));
+    assert.ok(!g.flat().includes('#B'), 'gaps on drop boards\n' + show(b));
+    if (xs === 1) single++;
+  }
+  assert.ok(single < 30, `${single} single-exit boards`);
 });
