@@ -143,8 +143,8 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   - A plain slot takes, half the time, an interior board (tag `interior`) of exactly `paramsFor(level).w x h`
     when one fits its band; otherwise the plain board.
   - A template slot takes a hand-made board with probability 1/3, else a generated one (tag `gen`); the other
-    pool when one is empty. Forced picks (`forceBoard`, used by the tuner) and fallbacks use both pools.
-  - A board is not picked again within `WINDOW` (50) picks of the same slot kind (plain, interior, template),
+    pool when one is empty. Tag-forced picks (`TP_FROM`, `DROP_FROM`, every 5th level) and `fb` 1 fallbacks use both pools; `forceBoard` (the tuner) pins one board and skips picking.
+  - A board is not picked again within `WINDOW` (50) picks of the same slot kind (template or interior),
     and no shape signature repeats within `SIGS` (10), where the pool allows. A thin pool still falls back to the
     other rule: the pool minus the last picks, at least one board stays.
   - A flippable template flips side on each use. This needs the earlier levels' own boards, so `boardFor` fills a
@@ -155,10 +155,42 @@ and drop goals `{ kind: 'drop', d, need, got }`.
     squares, and levels before `SHAPES_FROM`). Interior share of plain slots from level 11 to 500: 49 % (81 of 166).
     Median gap before a board repeats, in picks of its slot kind: template 96, interior 62; plain squares
     (few patterns) 3. Reproduce with a throwaway script over `boardFor`.
+- `makeAttempt(level, fails, salt, drop, deal, fb)`: the board comes from `boardFor(level, fb)`; a
+  template sets `n`, `w`, `h` (over `paramsFor`'s), `S.cell`, `S.spawn` and `S.tp` (when it has pairs). A plain
+  rectangle gets `S.cell` with padding holes (right of `w`, below `h`); a plain square gets none. Plain patterns,
+  pairs, firewall spots and the at most `w - 2` encrypted cells per row stay inside `w` x `h`. A template with
+  drop points also sets `S.exit`, `S.drops = { every, wait }` (`every` from the template; `wait` starts at
+  `every`, so the first drop comes with the first refill, or 0 when the template places starting drops,
+  which replace the dealt tiles on their cells), and one drop goal per kind, first in `goals`: the kinds its
+  kind-limited spawners and starting drops name, else one kind (two from d 0.7) chosen by level. Their
+  `need` is `round(effort * (1 + 3 d) / kinds)`, 1 to 4 each. With two drop kinds there is no firewall goal,
+  and a tile goal comes only when fewer than three goals stand (with chance .5, one colour), so a level keeps
+  at most three goals. `S.board` is the template name,
+  `square`, `tall` or `wide` for a plain board (`<shape>:<pattern>` with blockers). Blockers (encrypted cells, firewall
+  spots) and goals depend on level, salt and drop; tiles on `deal`, not on fails, so a deal is
+  the same board on every retry until easing drops a colour. Square blocker patterns (encrypted
+  cells in mirrored pairs from row 2, at most w - 2 per row): `pairs` is the old random placement,
+  `ring`, `wall` (a middle row), `cross` and `diagonal` (an X) fill the cells nearest the shape
+  first, with jitter from the layout stream; firewalls are random from row 1. Square levels without
+  blockers draw exactly as before. On a template blockers go only on zone cells that are not
+  spawners, in a shuffled order, at most w - 2 encrypted per row and at most a third of the zone in all
+  (a packed pocket stalls). The counts from `paramsFor` are scaled from its `w * h` board to the
+  template's live cells and by the template's `effort`, which also scales the tile goals: boards with
+  few cascades (wall, pocket, split) or few cells (notch) get less to do, tuned with the sim to the
+  effort target `8 + 14 d`. A template level whose blockers number under `n` always gets a tile goal. The tile goal is decided before the fill; a level without one (rockets aim at blockers first, so it would end early) gets one layer more on every encrypted cell (up to 3) and, without drop goals, twice the firewalls.
+  In a small zone (under `2n` cells, a walled pocket) encrypted cells take one
+  hit: few matches reach such a zone, and the bot only values a crack once it breaks. Goals use the
+  fails-0 colour count for their size, and goal colours never include the colour that easing
+  drops from the 6th fail. Goal kinds are decided first and blockers are placed only with their goal
+  (no crack goal, no encrypted cells; no firewall goal, no firewalls); level `FW_FROM` always gets a
+  firewall goal. Tile goals are `GOAL` (1.8, raised from 1.2 when rockets made goals faster) times the base size. Goal kinds: `crack` (all encrypted cells), `firewall`, `tiles` (one
+  colour, or two at 60% each on harder levels). Tile goals show in `goalColours(level)` (`levels.js`): the colour
+  slots in `S.types` are remapped (the deal is unchanged) so neighbouring levels never share a goal colour; odd
+  levels draw two colours freely, even levels draw from what both odd neighbours leave.
 
 ## Generated boards (`src/generated-boards.js`, `tools/`)
 
-- `src/generated-boards.js` is data: 662 boards named `g-<number>`, tag `gen` (also `interior`, `teleport` or
+- `src/generated-boards.js` is data: 661 boards named `g-<number>`, tag `gen` (also `interior`, `teleport` or
   `drop`), in the `T(name, dMin, dMax, tags, mirror, effort, ...rows)` format as an array of entries that
   `layouts.js` turns into templates. The header line `// last: N` is the highest number ever issued.
   The file is append-only: a rerun keeps every entry and only adds new ones; a dropped board's name is never
@@ -175,7 +207,7 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   `tools/.tune-state.json` (gitignored); `--resume` continues it and skips names already in it, so remove a
   name from the file to retune it. A full run takes hours.
 - Balance after tuning: `node tools/sim.mjs 1-300` gives median ratio 100 %, no fallbacks, prepare at most
-  2.9 s. A few single levels of a generated board sit below 70 % (one bot sample; the tuned mean is 85 to 95 %).
+  2.7 s. A few single levels of a generated board sit below 70 % (one bot sample; the tuned mean is 85 to 95 %).
 
 ## Templates (`src/layouts.js`)
 
@@ -206,7 +238,10 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   81 shapes and walled boards, 15 teleporter boards (top rows marked `S`), 16 drop boards. Tags: `teleport` and `drop` gate
   boards by level, `walled`, `split`, `funnel` are the every-5th-level picks; `shape`, `tall`, `wide`, `island`,
   `tower`, `letter`, `lanes`, `snake` are descriptive only (singular, one spelling each). Each was tuned by forcing it onto up to seven levels in its band
-  (effort about effort x 90 / average ratio), then checked with `tools/sim.mjs 1-150`; 153 templates in all.
+  (effort about effort x 90 / average ratio), then checked with `tools/sim.mjs 1-150`.
+  Fourth library (30 boards from `docs/research/2026-11-25-board-generator-research.md`, tuned with `tune-boards --dry`):
+  offcut, flight, breach and others. 183 hand-made templates in all.
+  `TEMPLATES` is `HAND_MADE` followed by `GENERATED` (see Generated boards); `HAND` is the number of hand-made ones.
 - `parse(t, mirror)` gives `{ n, w, h, cell, spawn, tp, exit, zone, drops }`: rows give `h`, tokens per row `w`
   (all rows equal, else it throws), `n = max(w, h)`; cells right of `w` and below `h` are holes in `cell`
   (padding, top left anchor); mirror flips within `w`. `cell` and `spawn` are left

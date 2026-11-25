@@ -99,7 +99,7 @@ the fiction are still working names.
   different exits.
 - **Blocks stop blasts:** blocks that stop worm and bomb blasts instead of letting them pass over,
   so a wall shields what is behind it.
-- **Layered generation (B):** done. A generator and a tuning tool built a library of 662 boards (`src/generated-boards.js`) plus interior boards for plain slots; see `docs/architecture.md`.
+- **Layered generation (B):** done. A generator and a tuning tool built a library of 661 boards (`src/generated-boards.js`: 392 interior boards for plain slots, 269 for template slots); see `docs/architecture.md`.
 
 ## Not doing
 
