@@ -3,7 +3,7 @@
 // --names: tune only these templates (hand-made ones are reported, never written). --dry: write nothing.
 // Progress lives in tools/.tune-state.json (gitignored); --resume continues from it.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
-import { pick, CAP } from '../src/bot.js';
+import { prepare, forget, pick, CAP } from '../src/bot.js';
 import { move, won, mulberry32, hash } from '../src/core.js';
 import { difficulty, paramsFor, forceBoard } from '../src/levels.js';
 import { TEMPLATES, parse } from '../src/layouts.js';
@@ -44,10 +44,8 @@ function reshuffled(S){
   return n;
 }
 
-// a fresh bot module per call: bot.js memoises each level's search, which would ignore a changed board or effort
-let fresh = 0;
-async function measure(t, levels){
-  const { prepare } = await import(`../src/bot.js?tune=${fresh++}`);
+function measure(t, levels){
+  forget();   // bot.js memoises each level's search, which would ignore a changed board or effort
   forceBoard({ kind: 'template', name: t.name, mirror: false });
   const rows = levels.map(l => {
     const t0 = Date.now(), S = prepare(l), ms = Date.now() - t0;
@@ -56,14 +54,14 @@ async function measure(t, levels){
   return rows;
 }
 
-async function tune(t){
+function tune(t){
   const levels = levelsFor(t), before = { effort: t.effort, dMin: t.dMin, dMax: t.dMax };
   if (!levels.length) return { ...before, drop: 'no levels' };
   const hand = !GENERATED.some(e => e[0] === t.name);
   let rows, m;
   try {
     for (let round = 0; ; round++) {
-      rows = await measure(t, levels); m = mean(rows.map(r => r.ratio));
+      rows = measure(t, levels); m = mean(rows.map(r => r.ratio));
       if (round === 3 || Math.abs(m - 90) <= 5) break;
       t.effort = Math.round(t.effort * 90 / m * 100) / 100;
     }
@@ -95,7 +93,7 @@ for (const name of names) {
   const t = TEMPLATES.find(x => x.name === name);
   if (!t) { console.log(`${name}: no such template`); continue }
   if (state[name]) { console.log(`[${i}/${names.length}] ${name} done (resumed)`); continue }
-  const r = await tune(t);
+  const r = tune(t);
   console.log(`[${i}/${names.length}] ${name} effort ${r.before?.effort ?? t.effort} -> ${r.effort}, mean ratio ${r.ratio}%, band ${r.before?.dMin}-${r.before?.dMax} -> ${r.dMin}-${r.dMax}, ${r.levels ?? 0} levels, max ${r.slow} ms, reshuffle ${r.shuf}/3${r.drop ? ', DROP: ' + r.drop : ''}`);
   if (dry || r.hand) continue;
   state[name] = r; save();

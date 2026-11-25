@@ -77,6 +77,7 @@ export function search(level, run = solve){
   return { salt: 0, drop: 1, fb: 2, need0: CAP };   // unreachable in practice; keeps the game going
 }
 const first = new Map();
+export const forget = () => first.clear();   // for offline tools: a changed board or effort must not hit the memo
 function base(level){
   if (first.has(level)) return first.get(level);
   const found = search(level);
