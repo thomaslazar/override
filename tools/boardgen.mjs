@@ -50,9 +50,10 @@ export function deadMask(t){
 }
 
 // Hamming distance over the dead masks, min over b and b mirrored; Infinity for different sizes.
+// `a` and `b` are templates or their `deadMask` strings (precomputed, for many comparisons).
 export function distance(a, b){
-  const m = s => { const [d, bits] = s.split(':'); return [d, bits] };
-  const [da, ba] = m(deadMask(a)), [db, bb] = m(deadMask(b));
+  const m = t => (typeof t === 'string' ? t : deadMask(t)).split(':');
+  const [da, ba] = m(a), [db, bb] = m(b);
   if (da !== db) return Infinity;
   const w = +da.split('x')[0], mir = [...bb].map((_, i) => bb[i - (i % w) + (w - 1 - (i % w))]).join('');
   const ham = x => [...ba].filter((ch, i) => ch !== x[i]).length;
@@ -149,7 +150,9 @@ function compose(rnd, w, h, pool, style, lead){
   // so its copies may be smaller, but never a lone cell (rule 9)
   const run = style === 'balanced' && coin(0.3), big = m => m.shapes.filter(s => size(s) >= (run ? 2 : 4));
   const from = run ? pool.filter(m => m.at === 'in') : lead && coin(0.6) ? lead : pool;
-  const D = pick(rnd, from.filter(m => big(m).length)), ds = pick(rnd, big(D));
+  const fit = from.filter(m => big(m).length);
+  if (!fit.length) return null;
+  const D = pick(rnd, fit), ds = pick(rnd, big(D));
   const side = coin(0.5) ? 'l' : 'r', v = coin(0.5) ? 't' : 'b', far = OPP[PINNED[D.at] ?? v];
   const j = h >= 8 ? Math.floor(rnd() * 3) - 1 : 0, fixed = PINNED[D.at] || D.at === 'edge' || D.at === 'row';
   // the counterweight (rule 3): another motif of the same material, 1 to 3 cells and at most half the mass

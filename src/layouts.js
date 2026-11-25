@@ -1555,7 +1555,7 @@ const HAND_MADE = [
 ];
 export const HAND = HAND_MADE.length;
 export const TEMPLATES = [...HAND_MADE, ...GENERATED.map(([name, dMin, dMax, tags, mirror, effort, rows, every, sig]) =>
-  ({ name, dMin, dMax, tags: tags.split(' '), mirror: !!mirror, effort, rows: rows.split('|'), sig, ...(every ? { every } : {}) }))];
+  ({ name, dMin, dMax, tags: tags.split(' '), mirror: !!mirror, effort, rows: rows.split('|'), sig, ...(tags.split(' ').includes('drop') ? { every } : {}) }))];
 
 
 // The template's static S fields. `zone`: cells where blockers may go (the 'z' cells, or every live

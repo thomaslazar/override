@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parse, check } from '../src/layouts.js';
 import { mulberry32 } from '../src/core.js';
-import { toRows, fills, runsOf3, deadShare, symmetry, distance, generate, MOTIFS } from '../tools/boardgen.mjs';
+import { toRows, fills, runsOf3, deadShare, symmetry, distance, deadMask, generate, MOTIFS } from '../tools/boardgen.mjs';
+import { extend, apart } from '../tools/gen-boards.mjs';
+import { TEMPLATES, HAND } from '../src/layouts.js';
 
 const open = () => Array.from({ length: 9 }, () => Array(9).fill('.'));
 const stamp = (rows, r0, c0) => { const g = open(); rows.forEach((row, r) => row.split('').forEach((ch, c) => { if (ch === '#') g[r0 + r][c0 + c] = '#B' })); return g };
@@ -216,4 +218,47 @@ test('rule 1: the dominant motif has 4 dead cells or more', () => {
     if (new Set(list).size === 1 && list.length > 1) assert.ok(dCells >= 4, show(b));
     else assert.ok(mass(b.grid) >= 4, show(b));
   }
+});
+
+// ---------- extend (tools/gen-boards.mjs) ----------
+const SMALL = { interior: [[7, 7], [9, 9]], other: [[9, 9], [7, 9]] };
+const tpl = e => ({ name: e[0], rows: e[6].split('|') });
+const num = e => +e[0].slice(2);
+
+test('extend keeps existing entries', () => {
+  const prev = extend([], { seed: 1, sizes: SMALL, stopAfter: 30 });
+  assert.ok(prev.length > 5, `${prev.length} entries`);
+  assert.ok(prev.every(e => /^g-\d+$/.test(e[0]) && e.length === 9));
+  const copy = structuredClone(prev), next = extend(prev, { seed: 2, sizes: SMALL, stopAfter: 30 });
+  assert.deepEqual(next.slice(0, prev.length), copy);
+  assert.ok(next.length > prev.length);
+  const top = Math.max(...prev.map(num));
+  assert.ok(next.slice(prev.length).every(e => num(e) > top));
+  // numbering continues from the highest number ever issued, not only from the names left
+  const after = extend(prev, { seed: 3, sizes: SMALL, stopAfter: 30, last: 500 });
+  assert.equal(after[prev.length][0], 'g-501');
+});
+
+test('extend output is distinct', () => {
+  const minDistance = 8, out = extend([], { seed: 5, sizes: SMALL, stopAfter: 50, minDistance });
+  const hand = TEMPLATES.slice(0, HAND).map(deadMask), m = out.map(e => deadMask(tpl(e)));
+  for (let i = 0; i < out.length; i++) {
+    const d = apart(m[i].split(':')[0], minDistance);   // minDistance per 81 cells, scaled by area
+    for (let j = i + 1; j < out.length; j++) assert.ok(distance(m[i], m[j]) >= d, `${out[i][0]} ${out[j][0]}`);
+    for (const [k, x] of hand.entries()) assert.ok(distance(m[i], x) >= d, `${out[i][0]} ${TEMPLATES[k].name}`);
+  }
+  for (const e of out) {
+    // `every` is written only for drop boards
+    if (!e[3].split(' ').includes('drop')) assert.equal(e[7], 0, e[0]);
+  }
+});
+
+test('extend stops', () => {
+  const out = extend([], { seed: 9, sizes: { interior: [[7, 7]], other: [[7, 7]] }, stopAfter: 50 });
+  assert.ok(Array.isArray(out) && out.length > 0 && out.length < 1000);
+});
+
+test('extend budget', () => {
+  const budgetBytes = 3000, out = extend([], { seed: 4, sizes: SMALL, stopAfter: 200, budgetBytes });
+  assert.ok(out.length > 0 && JSON.stringify(out).length <= budgetBytes);
 });

@@ -70,7 +70,8 @@ function pickBoard(level, fb, tags){
   const { pos } = chapterOf(level), d = difficulty(level), roll = r(), pick = r(), low = r(), mirror = r() < .5;
   // about 1 in 2 rising to 4 in 5 over a chapter; the first template level always gets one, TP_FROM a teleporter one, DROP_FROM a drop one
   if (fb === 2 || level < SHAPES_FROM || (level > SHAPES_FROM && level !== TP_FROM && level !== DROP_FROM && roll >= .5 + .3 * (pos - 1) / (CHAPTER - 1))) return square;
-  const open = TEMPLATES.filter(t => !(t.tags.includes('teleport') && level < TP_FROM) && !(t.tags.includes('drop') && level < DROP_FROM));
+  // generated boards (tag gen) stay out until pickBoard takes them in their own slots
+  const open = TEMPLATES.filter(t => !t.tags.includes('gen') && !(t.tags.includes('teleport') && level < TP_FROM) && !(t.tags.includes('drop') && level < DROP_FROM));
   let pool = open.filter(t => d >= t.dMin && d <= t.dMax);
   tags ??= level === TP_FROM ? ['teleport'] : level === DROP_FROM ? ['drop'] : pos % 5 === 0 ? SPIKE_TAGS : [];
   const tagged = pool.filter(t => t.tags.some(x => tags.includes(x)));
