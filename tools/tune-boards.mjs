@@ -67,10 +67,12 @@ function tune(t){
     }
     const slow = Math.max(...rows.map(r => r.ms)), shuf = reshuffled(rows[rows.length >> 1].S);
     const inBand = rows.filter(r => r.ratio >= 60 && r.ratio <= 140).map(r => difficulty(r.l));
+    // every sample passed: keep the provisional band, the samples rarely span all of it
+    const keep = inBand.length === rows.length;
     const drop = m < 70 || m > 130 ? `mean ratio ${m.toFixed(0)}%` : slow > 3000 ? `prepare ${slow} ms` : shuf >= 2 ? `reshuffles in ${shuf} of 3 games`
       : !inBand.length ? 'no level within 60 to 140%' : null;
     return { before, hand, effort: t.effort, ratio: Math.round(m), levels: levels.length, slow, shuf, drop,
-      dMin: inBand.length ? Math.floor(Math.min(...inBand) * 100) / 100 : t.dMin, dMax: inBand.length ? Math.ceil(Math.max(...inBand) * 100) / 100 : t.dMax };
+      dMin: keep ? t.dMin : inBand.length ? Math.floor(Math.min(...inBand) * 100) / 100 : t.dMin, dMax: keep ? t.dMax : inBand.length ? Math.ceil(Math.max(...inBand) * 100) / 100 : t.dMax };
   } finally { forceBoard(null) }
 }
 
