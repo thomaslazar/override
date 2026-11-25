@@ -80,6 +80,8 @@ function fresh(pool, prior){
   const sigs = new Set(prior.slice(0, SIGS).map(b => byName.get(b.name)?.sig).filter(Boolean)), unseen = left.filter(t => !sigs.has(t.sig));
   return unseen.length ? unseen : left;
 }
+// Non-interior templates open before TP_FROM, before DROP_FROM and from then on.
+const OPEN = [0, 1, 2].map(g => TEMPLATES.filter(t => !t.tags.includes('interior') && !(t.tags.includes('teleport') && g < 1) && !(t.tags.includes('drop') && g < 2)));
 function pickBoard(level, fb, tags){
   const r = rngFor(level, 31), square = { kind: 'square', pattern: PATTERNS[Math.floor(r() * PATTERNS.length)] };
   const { pos } = chapterOf(level), d = difficulty(level), roll = r(), pick = r(), low = r(), mirror = r() < .5;
@@ -102,7 +104,7 @@ function pickBoard(level, fb, tags){
     const pool = fresh(sized, prior.interior), t = pool[Math.floor(ipick * pool.length)];
     return prior.interior.slice(0, 2).some(b => b.name === t.name) ? square : use(t);
   }
-  const open = TEMPLATES.filter(t => !t.tags.includes('interior') && !(t.tags.includes('teleport') && level < TP_FROM) && !(t.tags.includes('drop') && level < DROP_FROM));
+  const open = OPEN[level < TP_FROM ? 0 : level < DROP_FROM ? 1 : 2];
   let pool = open.filter(t => d >= t.dMin && d <= t.dMax);
   tags ??= level === TP_FROM ? ['teleport'] : level === DROP_FROM ? ['drop'] : pos % 5 === 0 ? SPIKE_TAGS : [];
   const tagged = pool.filter(t => t.tags.some(x => tags.includes(x)));
