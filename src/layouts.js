@@ -1,4 +1,5 @@
 // Board templates: whole boards drawn as text, parsed into S fields and validated. Pure.
+import { GENERATED } from './generated-boards.js';
 import { dead, gravity, fillBoard, rngFor, above, isSpawner, nbrs } from './core.js';
 
 // Rows of space-separated tokens: '.' live, 'o' hole, '#' block, 'z' live blocker zone, 'S' spawner,
@@ -9,7 +10,7 @@ import { dead, gravity, fillBoard, rngFor, above, isSpawner, nbrs } from './core
 // level's blocker counts and tile goals, for boards with few cascades (tuned with tools/sim.mjs to need ~ 8 + 14 d).
 // Drop templates (tag 'drop', with drop points) add `every`: their drop schedule (S.drops.every; 0 = the next once none is on the board).
 const T = (name, dMin, dMax, tags, mirror, effort, ...rows) => ({ name, dMin, dMax, tags, mirror, effort, rows });
-export const TEMPLATES = [
+const HAND_MADE = [
   T('notch', 0, 0.4, ['shape'], false, 0.6,
     'o o . . . o o',
     'o . . . . . o',
@@ -1552,6 +1553,10 @@ export const TEMPLATES = [
     '. . . . . . . . .',
     'X . X . X . X . X'), every: 3 },
 ];
+export const HAND = HAND_MADE.length;
+export const TEMPLATES = [...HAND_MADE, ...GENERATED.map(([name, dMin, dMax, tags, mirror, effort, rows, every, sig]) =>
+  ({ name, dMin, dMax, tags: tags.split(' '), mirror: !!mirror, effort, rows: rows.split('|'), sig, ...(every ? { every } : {}) }))];
+
 
 // The template's static S fields. `zone`: cells where blockers may go (the 'z' cells, or every live
 // cell without a feature when none is marked). `drops`: [{ i, d }] starting drop tiles.

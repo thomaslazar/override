@@ -17,6 +17,10 @@ test('the workflow copies art', () => {
   assert.match(wf.split('\n').find(l => l.includes('cp -r')), / art /);
 });
 
-test('cache name is override-8', () => {
-  assert.ok(sw.includes("const CACHE = 'override-8'"));
+test('cache name is override-9', () => {
+  assert.ok(sw.includes("const CACHE = 'override-9'"));
+});
+
+test('generated boards file is in SHELL', () => {
+  assert.ok(sw.match(/const SHELL = \[([\s\S]*?)\];/)[1].includes("'src/generated-boards.js'"));
 });

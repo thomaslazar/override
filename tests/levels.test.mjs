@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chapterOf, difficulty, breather, paramsFor, makeAttempt, GOAL, ENC_FROM, FW_FROM, MAX_LEVEL, clampLevel, boardFor, SHAPES_FROM, TP_FROM, DROP_FROM } from '../src/levels.js';
+import { forceBoard, chapterOf, difficulty, breather, paramsFor, makeAttempt, GOAL, ENC_FROM, FW_FROM, MAX_LEVEL, clampLevel, boardFor, SHAPES_FROM, TP_FROM, DROP_FROM } from '../src/levels.js';
 import { findGroups, hasMove, validSave, isSpawner } from '../src/core.js';
 import { parse, TEMPLATES, MIN_SIDE, MAX_W, MAX_H } from '../src/layouts.js';
 
@@ -308,4 +308,21 @@ test('tile goal colours never repeat between neighbouring levels', async () => {
   const shown = l => mkA(l).goals.filter(g => g.kind === 'tiles').map(g => mkA(l).types[g.t]);
   let prev = shown(1);
   for (let l = 2; l <= 80; l++) { const cur = shown(l); assert.ok(!cur.some(c => prev.includes(c)), `levels ${l - 1} and ${l}`); prev = cur }
+});
+
+test('forceBoard pins a board and unpins', () => {
+  forceBoard({ kind: 'template', name: 'heart', mirror: false });
+  assert.equal(boardFor(30).name, 'heart');
+  forceBoard(null);
+  assert.notEqual(boardFor(30), undefined);
+});
+
+test('unknown template name falls back to a plain board', () => {
+  forceBoard({ kind: 'template', name: 'g-nope', mirror: false });
+  try {
+    let S;
+    assert.doesNotThrow(() => { S = makeAttempt(30) });
+    assert.ok(!S.board.startsWith('g-nope'));
+    assert.equal(boardFor(30).kind, 'square');
+  } finally { forceBoard(null) }
 });

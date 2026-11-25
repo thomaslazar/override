@@ -54,7 +54,10 @@ const PATTERNS = ['ring', 'wall', 'cross', 'diagonal', 'pairs'], SPIKE_TAGS = ['
 // while it is one of the last RECENT ones (when the pool allows), and a flippable one flips side
 // on each use.
 const RECENT = 5, picks = [];   // picks[l]: level l's own board (fb 0, default tags), filled in level order
+let forced = null;   // the tuning tool pins one board
+export const forceBoard = b => { forced = b };
 export function boardFor(level, fb = 0, tags){
+  if (forced) return TEMPLATES.some(t => t.name === forced.name) ? forced : { kind: 'square', pattern: 'pairs' };
   if (fb === 0 && tags === undefined) {
     for (let l = picks.length || 1; l <= level; l++) picks[l] = pickBoard(l, 0);
     return picks[level];
