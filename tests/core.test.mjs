@@ -120,6 +120,15 @@ test('zero-day swapped with a tile clears that colour', () => {
   assert.ok(S.goals[0].got >= cs);
 });
 
+test('zero-day swapped with a tile that completes a line: the colour clears and the line still makes its special', () => {
+  const S = mk(['B C A D', 'A A Z A', 'C D B E', 'D E F B']);
+  const { ok, steps } = move(S, idx(S, 0, 2), idx(S, 1, 2));
+  assert.ok(ok);
+  const w = wave(steps);
+  assert.ok(w.fired.some(f => f.s === 'z'), 'the zero-day fires');
+  assert.deepEqual(w.created.map(c => [c.i, c.tile.s, c.tile.t]), [[idx(S, 1, 2), 'v', 0]]);   // the worm follows the swipe
+});
+
 test('zero-day cracks encrypted cells next to the tiles it clears, once each', () => {
   const S = mk(['C B C D', 'E Z C B', 'C D E F', '#2 C F A']);
   move(S, idx(S, 1, 1), idx(S, 1, 2));

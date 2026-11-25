@@ -504,12 +504,14 @@ export function move(S, a, b){
 }
 // Resolves a swap already made (A from a now at b, B at a); spends a move when `pay`. False when nothing happens.
 function resolve(S, A, a, B, b, steps, pay){
-  const swipe = rc(S, a)[0] === rc(S, b)[0] ? 'h' : 'v', lone = !A.s !== !B.s && A.s !== 'z' && B.s !== 'z', drop = isDrop(A) || isDrop(B);
+  const drop = isDrop(A) || isDrop(B), z = A.s === 'z' ? A : B.s === 'z' ? B : null;
+  const swipe = rc(S, a)[0] === rc(S, b)[0] ? 'h' : 'v', lone = !A.s !== !B.s && !(drop && z);
   const go = () => { if (pay) spend(S) };
-  // A lone worm or bomb swapped into a match resolves as that match (it fires in the wave, and the
-  // special the match makes is placed after the clear, so it survives). Otherwise a special swap is a combo.
+  // A lone special swapped into a match resolves as that match (it fires in the wave, and the special the match
+  // makes is placed after the clear, so it survives); a zero-day clears the other tile's colour. Otherwise a
+  // special swap is a combo.
   if (drop && !A.s && !B.s) { go(); cascade(S, steps, [b, a], swipe) }
-  else if (lone && findGroups(S).length) { go(); cascade(S, steps, [b, a], swipe, [A.s ? b : a]) }
+  else if (lone && findGroups(S).length) { go(); if (z) z.target = (z === A ? B : A).t; cascade(S, steps, [b, a], swipe, [A.s ? b : a]) }
   else if ((A.s || B.s) && !(drop && (A.s === 'z' || B.s === 'z'))) { go(); combo(S, A, b, B, a, steps); cascade(S, steps, [], null, [], 2) }   // a zero-day has no colour to take from a drop
   else if (findGroups(S).length) { go(); cascade(S, steps, [b, a], swipe) }
   else return false;
