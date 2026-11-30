@@ -1,8 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chapterOf, difficulty, breather, paramsFor, makeAttempt, GOAL, ENC_FROM, FW_FROM, MAX_LEVEL, clampLevel, boardFor, SHAPES_FROM, TP_FROM, DROP_FROM } from '../src/levels.js';
+import { forceBoard, chapterOf, difficulty, breather, paramsFor, makeAttempt, GOAL, ENC_FROM, FW_FROM, MAX_LEVEL, clampLevel, boardFor, SHAPES_FROM, TP_FROM, DROP_FROM } from '../src/levels.js';
 import { findGroups, hasMove, validSave, isSpawner } from '../src/core.js';
 import { parse, TEMPLATES, MIN_SIDE, MAX_W, MAX_H } from '../src/layouts.js';
+
+const byName = new Map(TEMPLATES.map(t => [t.name, t]));
+const tmplOf = b => b.kind === 'template' ? byName.get(b.name) : null;
+const isInterior = b => !!tmplOf(b)?.tags.includes('interior');
+const LAST = 500;
 
 test('chapters are 30 levels', () => {
   assert.deepEqual(chapterOf(1), { n: 1, start: 1, pos: 1 });
@@ -160,7 +165,7 @@ test('templates mix in, more towards the end of a chapter', () => {
 
 test('board depends on level only', () => {
   const l = SHAPES_FROM, a = makeAttempt(l), b = makeAttempt(l, 3, 2, 0.1, 4);
-  assert.match(a.board, /^[a-z]+$/);
+  assert.match(a.board, /^([a-z]+|g-\d+)$/);
   for (const k of ['board', 'n', 'cell', 'spawn']) assert.deepEqual(b[k], a[k], k);
   assert.ok(validSave(a) && hasMove(a) && findGroups(a).length === 0);
 });
@@ -169,11 +174,12 @@ test('lower-band fallback picks an easier template', () => {
   for (let l = SHAPES_FROM; l <= 120; l++) {
     const b = boardFor(l);
     if (b.kind !== 'template') continue;
+    if (isInterior(b)) { assert.equal(boardFor(l, 1).kind, 'square', `level ${l}`); continue }
     const f = boardFor(l, 1), band = name => TEMPLATES.find(t => t.name === name).dMin;
     assert.equal(f.kind, 'template');
     const drop = name => TEMPLATES.find(t => t.name === name).tags.includes('drop');
     assert.equal(drop(f.name), drop(b.name), `level ${l} keeps drop goals or their absence`);
-    assert.ok(band(f.name) < band(b.name) || band(f.name) === Math.min(...TEMPLATES.filter(t => t.tags.includes('drop') === drop(b.name)).map(t => t.dMin)), `level ${l}`);
+    assert.ok(band(f.name) < band(b.name) || band(f.name) === Math.min(...TEMPLATES.filter(t => !t.tags.includes('interior') && t.tags.includes('drop') === drop(b.name)).map(t => t.dMin)), `level ${l}`);
     assert.equal(/^(square|tall|wide)/.test(makeAttempt(l, 0, 0, 0, 0, 2).board), true);
   }
 });
@@ -250,7 +256,7 @@ test('drop goals only from DROP_FROM, on drop templates; DROP_FROM is a breather
 test('a template\'s starting drops are placed', () => {
   // no library template starts with drops; place one on row 1 of level DROP_FROM's own template
   const t = TEMPLATES.find(x => x.name === boardFor(DROP_FROM).name), saved = t.rows[1], cells = saved.split(' ');
-  const c = cells.indexOf('.'), i = cells.length + (boardFor(DROP_FROM).mirror ? cells.length - 1 - c : c);
+  const c = cells.indexOf('.'), i = parse(t).n + (boardFor(DROP_FROM).mirror ? cells.length - 1 - c : c);
   t.rows[1] = cells.map((x, j) => j === c ? 'D2' : x).join(' ');
   try {
     const l = DROP_FROM, S = makeAttempt(l);
@@ -280,7 +286,7 @@ test('plain levels draw rectangles', () => {
 
 test('rectangle boards are valid and playable', () => {
   let seen = 0;
-  for (let l = 1; l <= 300 && seen < 40; l++) {
+  for (let l = 1; l <= 500 && seen < 40; l++) {
     if (!plain(l) || paramsFor(l).w === paramsFor(l).h) continue;
     const S = makeAttempt(l), { n, w, h } = S;
     seen++;
@@ -308,4 +314,120 @@ test('tile goal colours never repeat between neighbouring levels', async () => {
   const shown = l => mkA(l).goals.filter(g => g.kind === 'tiles').map(g => mkA(l).types[g.t]);
   let prev = shown(1);
   for (let l = 2; l <= 80; l++) { const cur = shown(l); assert.ok(!cur.some(c => prev.includes(c)), `levels ${l - 1} and ${l}`); prev = cur }
+});
+
+test('forceBoard pins a board and unpins', () => {
+  try {
+    forceBoard({ kind: 'template', name: 'heart', mirror: false });
+    assert.equal(boardFor(30).name, 'heart');
+  } finally { forceBoard(null) }
+  assert.notEqual(boardFor(30), undefined);
+});
+
+test('unknown template name falls back to a plain board', () => {
+  forceBoard({ kind: 'template', name: 'g-nope', mirror: false });
+  try {
+    let S;
+    assert.doesNotThrow(() => { S = makeAttempt(30) });
+    assert.ok(!S.board.startsWith('g-nope'));
+    assert.equal(boardFor(30).kind, 'square');
+  } finally { forceBoard(null) }
+});
+
+/* ---------- board picks over levels 1 to 500 ---------- */
+
+test('no interior or generated boards before SHAPES_FROM', () => {
+  for (let l = 1; l < SHAPES_FROM; l++) assert.ok(!tmplOf(boardFor(l)), `level ${l}`);
+});
+
+test('interior boards only in plain slots, at the level’s own size', () => {
+  let seen = 0;
+  for (let l = 1; l <= LAST; l++) {
+    const b = boardFor(l);
+    if (!isInterior(b)) continue;
+    const t = tmplOf(b), { w, h } = parse(t), p = paramsFor(l, 0, 0), d = difficulty(l);
+    assert.deepEqual([w, h], [p.w, p.h], `level ${l} ${b.name}`);
+    assert.ok(d >= t.dMin && d <= t.dMax, `level ${l} ${b.name} band`);
+    seen++;
+  }
+  assert.ok(seen > 20, `${seen} interior levels`);
+});
+
+test('a size without an interior board in band takes the plain board', () => {
+  const inner = TEMPLATES.filter(t => t.tags.includes('interior')), saved = inner.map(t => t.dMin);
+  const levels = [];
+  for (let l = SHAPES_FROM; l <= 200; l++) if (isInterior(boardFor(l))) levels.push(l);
+  assert.ok(levels.length > 5);
+  inner.forEach(t => { t.dMin = 2 });
+  try {
+    for (const l of levels) assert.equal(boardFor(l, 0, []).kind, 'square', `level ${l}`);
+  } finally { inner.forEach((t, i) => { t.dMin = saved[i] }) }
+});
+
+test('interior share of plain slots is 35 to 65 %', () => {
+  let plainSlots = 0, inner = 0;
+  for (let l = SHAPES_FROM; l <= LAST; l++) {
+    const b = boardFor(l);
+    if (b.kind === 'square' || isInterior(b)) { plainSlots++; inner += isInterior(b) }
+  }
+  const s = inner / plainSlots;
+  assert.ok(s >= .35 && s <= .65, `interior share ${s}`);
+});
+
+test('hand-made share of template slots is 20 to 45 %', () => {
+  // forced picks (TP_FROM, DROP_FROM, every 5th level's tags) are left out: no generated board has the spike tags yet
+  let slots = 0, hand = 0;
+  for (let l = SHAPES_FROM; l <= LAST; l++) {
+    const t = tmplOf(boardFor(l));
+    if (!t || t.tags.includes('interior') || chapterOf(l).pos % 5 === 0 || l === TP_FROM || l === DROP_FROM) continue;
+    slots++; hand += !t.tags.includes('gen');
+  }
+  const s = hand / slots;
+  assert.ok(s >= .2 && s <= .45, `hand-made share ${s}`);
+});
+
+test('no board repeats within 50 template picks (median repeat gap)', () => {
+  const at = {}, gaps = [];
+  let i = 0;
+  for (let l = SHAPES_FROM; l <= LAST; l++) {
+    const t = tmplOf(boardFor(l));
+    if (!t || t.tags.includes('interior')) continue;
+    if (t.name in at) gaps.push(i - at[t.name]);
+    at[t.name] = i++;
+  }
+  gaps.sort((a, b) => a - b);
+  assert.ok(gaps.length && gaps[gaps.length >> 1] >= 50, `median gap ${gaps[gaps.length >> 1]} of ${gaps.length}`);
+});
+
+test('no signature repeats within 10 template picks', () => {
+  const last = [];
+  let bad = 0, n = 0;
+  for (let l = SHAPES_FROM; l <= LAST; l++) {
+    const t = tmplOf(boardFor(l));
+    if (!t || t.tags.includes('interior')) continue;
+    n++;
+    if (t.sig && last.slice(0, 10).includes(t.sig)) bad++;
+    last.unshift(t.sig);
+  }
+  // 2 %: a signature may repeat when every board left in the pool shares one of the last 10
+  assert.ok(bad <= n * .02, `${bad} of ${n} picks repeat a signature`);
+});
+
+test('a spike-tag board repeats within 50 template picks only after the rest of its pool came up', () => {
+  // with today's bands no spike repeat falls inside 50 picks; the check guards narrower tuned pools
+  const spike = ['walled', 'split', 'funnel'], seq = [];
+  for (let l = SHAPES_FROM; l <= LAST; l++) {
+    const t = tmplOf(boardFor(l));
+    if (!t || t.tags.includes('interior')) continue;
+    if (chapterOf(l).pos % 5 === 0 && l !== TP_FROM && l !== DROP_FROM) {
+      const d = difficulty(l), pool = TEMPLATES.filter(x => !x.tags.includes('interior') && !(x.tags.includes('teleport') && l < TP_FROM) && !(x.tags.includes('drop') && l < DROP_FROM)
+        && d >= x.dMin && d <= x.dMax && x.tags.some(y => spike.includes(y))).map(x => x.name);
+      const at = seq.lastIndexOf(t.name);
+      if (pool.includes(t.name) && at >= 0 && seq.length - at < 50) {
+        const between = new Set(seq.slice(at + 1).filter(x => pool.includes(x)));
+        assert.ok(between.size >= pool.length - 1, `level ${l} ${t.name} after ${seq.length - at} picks, ${between.size} of ${pool.length} pool boards between`);
+      }
+    }
+    seq.push(t.name);
+  }
 });

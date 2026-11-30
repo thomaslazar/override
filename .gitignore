@@ -5,3 +5,4 @@ node_modules/
 spike/
 .playwright-mcp/
 tmp/
+tools/.tune-state.json

@@ -1,0 +1,103 @@
+// Sets each generated board's effort, dMin and dMax with the bot, and drops boards that will not balance.
+// node tools/tune-boards.mjs [--names a,b] [--resume] [--dry]
+// --names: tune only these templates (hand-made ones are reported, never written). --dry: write nothing.
+// Progress lives in tools/.tune-state.json (gitignored); --resume continues from it.
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { prepare, forget, pick, CAP } from '../src/bot.js';
+import { move, won, mulberry32, hash } from '../src/core.js';
+import { difficulty, paramsFor, forceBoard } from '../src/levels.js';
+import { TEMPLATES, parse } from '../src/layouts.js';
+import { GENERATED } from '../src/generated-boards.js';
+import { render } from './gen-boards.mjs';
+
+const args = process.argv.slice(2), has = k => args.includes(k), val = k => args[args.indexOf(k) + 1];
+const dry = has('--dry'), names = has('--names') ? val('--names').split(',') : GENERATED.map(e => e[0]);
+const STATE = new URL('./.tune-state.json', import.meta.url), FILE = new URL('../src/generated-boards.js', import.meta.url);
+const state = has('--resume') && existsSync(STATE) ? JSON.parse(readFileSync(STATE, 'utf8')) : {};
+const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+
+// up to 7 levels (11 to 400) in the board's band, spread evenly; an interior board only on its own size
+function levelsFor(t){
+  const { w, h } = parse(t), min = t.tags.includes('drop') ? 21 : t.tags.includes('teleport') ? 16 : 11, ok = [];
+  for (let l = min; l <= 400; l++) {
+    const d = difficulty(l);
+    if (d < t.dMin || d > t.dMax) continue;
+    if (t.tags.includes('interior')) { const p = paramsFor(l); if (p.w !== w || p.h !== h) continue }
+    ok.push(l);
+  }
+  return ok.length <= 7 ? ok : Array.from({ length: 7 }, (_, i) => ok[Math.round(i * (ok.length - 1) / 6)]);
+}
+
+// 3 bot games as tools/sim.mjs replays them; how many of them reshuffled
+function reshuffled(S){
+  let n = 0;
+  for (let k = 0; k < 3; k++) {
+    const C = structuredClone(S), rnd = mulberry32(k); C.nice = false; C.seed = hash(S.seed, k, 17); C.moves = CAP; C.limit = 0;
+    let shuffled = false;
+    while (C.moves > 0 && !won(C)) {
+      const p = pick(C, rnd); if (!p) break;
+      const r = move(C, p[0], p[1]); if (!r.ok) break;
+      if (r.steps.some(s => s.k === 'shuffle')) shuffled = true;
+    }
+    if (shuffled) n++;
+  }
+  return n;
+}
+
+function measure(t, levels){
+  forget();   // bot.js memoises each level's search, which would ignore a changed board or effort
+  forceBoard({ kind: 'template', name: t.name, mirror: false });
+  const rows = levels.map(l => {
+    const t0 = Date.now(), S = prepare(l), ms = Date.now() - t0;
+    return { l, S, ms, ratio: 100 * S.need / (8 + 14 * difficulty(l)) };
+  });
+  return rows;
+}
+
+function tune(t){
+  const levels = levelsFor(t), before = { effort: t.effort, dMin: t.dMin, dMax: t.dMax };
+  if (!levels.length) return { ...before, drop: 'no levels' };
+  const hand = !GENERATED.some(e => e[0] === t.name);
+  let rows, m;
+  try {
+    for (let round = 0; ; round++) {
+      rows = measure(t, levels); m = mean(rows.map(r => r.ratio));
+      if (round === 3 || Math.abs(m - 90) <= 5) break;
+      t.effort = Math.round(t.effort * 90 / m * 100) / 100;
+    }
+    const slow = Math.max(...rows.map(r => r.ms)), shuf = reshuffled(rows[rows.length >> 1].S);
+    const inBand = rows.filter(r => r.ratio >= 60 && r.ratio <= 140).map(r => difficulty(r.l));
+    // every sample passed: keep the provisional band, the samples rarely span all of it
+    const keep = inBand.length === rows.length;
+    const drop = m < 70 || m > 130 ? `mean ratio ${m.toFixed(0)}%` : slow > 3000 ? `prepare ${slow} ms` : shuf >= 2 ? `reshuffles in ${shuf} of 3 games`
+      : !inBand.length ? 'no level within 60 to 140%' : null;
+    return { before, hand, effort: t.effort, ratio: Math.round(m), levels: levels.length, slow, shuf, drop,
+      dMin: keep ? t.dMin : inBand.length ? Math.floor(Math.min(...inBand) * 100) / 100 : t.dMin, dMax: keep ? t.dMax : inBand.length ? Math.ceil(Math.max(...inBand) * 100) / 100 : t.dMax };
+  } finally { forceBoard(null) }
+}
+
+function apply(){
+  const out = [];
+  for (const e of GENERATED) {
+    const r = state[e[0]];
+    if (r?.drop) continue;
+    out.push(r ? [e[0], r.dMin, r.dMax, e[3], e[4], r.effort, e[6], e[7], e[8]] : e);
+  }
+  const text = readFileSync(FILE, 'utf8'), last = +text.match(/^\/\/ last: (\d+)$/m)[1];
+  writeFileSync(FILE, render(out, last));
+  console.log(`wrote ${FILE.pathname}: ${out.length} boards kept, ${GENERATED.length - out.length} dropped`);
+}
+
+const save = () => writeFileSync(STATE, JSON.stringify(state));
+let i = 0;
+for (const name of names) {
+  i++;
+  const t = TEMPLATES.find(x => x.name === name);
+  if (!t) { console.log(`${name}: no such template`); continue }
+  if (state[name]) { console.log(`[${i}/${names.length}] ${name} done (resumed)`); continue }
+  const r = tune(t);
+  console.log(`[${i}/${names.length}] ${name} effort ${r.before?.effort ?? t.effort} -> ${r.effort}, mean ratio ${r.ratio}%, band ${r.before?.dMin}-${r.before?.dMax} -> ${r.dMin}-${r.dMax}, ${r.levels ?? 0} levels, max ${r.slow} ms, reshuffle ${r.shuf}/3${r.drop ? ', DROP: ' + r.drop : ''}`);
+  if (dry || r.hand) continue;
+  state[name] = r; save();
+}
+if (!dry && names.some(n => state[n])) apply();
