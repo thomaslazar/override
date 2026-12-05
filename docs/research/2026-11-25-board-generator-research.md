@@ -134,6 +134,8 @@ generator to know.
 - **Hole `o` on a board without `S` marks**: a gap. `above` skips holes, so tiles fall straight through
   and the cell under a gap is fed as if the gap were not there. Matches do not cross it. A gap of any
   shape is fair.
+  _Update 2026-12-05: holes are now walls. Nothing falls through one, and the live cell straight under a hole
+  spawns, as in the top row. `fills` and `above` follow this; the text above is the old rule._
 - **Hole `o` on a board with `S` marks**: behaves like a block for gravity (holes separate regions there).
 
 The fill rule, as one pass from the top row down (checked: it agrees with `check`’s “never gets a tile”

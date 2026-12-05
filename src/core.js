@@ -21,20 +21,19 @@ export const nbrs = (S, i) => { const [r, c] = rc(S, i); return [at(S, r - 1, c)
 export const tile = (S, t, s = null) => ({ id: S.ids++, t, s, lock: false });
 // Static cells (S.cell: 0 live, 1 hole, 2 block; absent: all live). A dead cell never holds a tile.
 export const dead = (S, i) => !!S.cell?.[i];
-// The cell gravity pulls from, or -1. Without marked spawners (S.spawn) tiles fall straight through holes
-// (not blocks); with them a hole separates regions, each fed by its own spawners or teleporters. Teleporters
+// The cell gravity pulls from, or -1. A hole is a wall: nothing falls through it, and without marked spawners
+// (S.spawn) the live cell straight under a hole spawns; with them each region is fed by its own spawners or teleporters. Teleporters
 // (S.tp: [[ingress, egress]]) link the bottom of the ingress to the top of the egress: the egress pulls from
 // the ingress, the cell below an ingress from nothing.
 export function above(S, i){
   const p = S.tp?.find(x => x[1] === i);
   if (p) return p[0];
-  let j = i - S.n;
-  while (!S.spawn && j >= 0 && S.cell?.[j] === 1) j -= S.n;
-  return j < 0 || S.tp?.some(x => x[0] === j) ? -1 : j;
+  const j = i - S.n;
+  return j < 0 || (!S.spawn && S.cell?.[j] === 1) || S.tp?.some(x => x[0] === j) ? -1 : j;
 }
-// The spawner at i ({ i, d }) or null. Without S.spawn every live cell with only holes above it (the top of
-// its column) spawns any kind.
-const colTop = (S, i) => { let j = i - S.n; while (j >= 0 && S.cell?.[j] === 1) j -= S.n; return j < 0 };
+// The spawner at i ({ i, d }) or null. Without S.spawn every live cell in the top row or straight under a hole
+// spawns any kind.
+const colTop = (S, i) => i < S.n || S.cell?.[i - S.n] === 1;
 export const isSpawner = (S, i) => S.spawn ? S.spawn.find(x => x.i === i) ?? null
   : !dead(S, i) && colTop(S, i) ? { i, d: -1 } : null;
 export const movable = (S, i) => { const x = S.grid[i]; return !!x && !x.lock };

@@ -664,7 +664,7 @@ const HAND_MADE = [
     '. # . . . . . # .',
     '. . . . . . . . .',
     '. . . . . . . . .'),
-  T('postbox', 0.1, 0.6, ['shape', 'tall'], false, 0.8,
+  T('postbox', 0.1, 0.6, ['shape', 'tall'], false, 0.7,
     'o . . . . o',
     '. . . . . .',
     '. . . . . .',
