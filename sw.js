@@ -2,7 +2,7 @@
 // Requests skip the browser's HTTP cache (GitHub Pages sends max-age=600) and revalidate
 // with the server, so a deploy shows up on the next launch. Offline, or when no response arrives within 3 s, the
 // cached copy is used.
-const CACHE = 'override-9';   // a new name drops the old cache, see activate; only override- caches, the origin is shared with Kiln and Splice
+const CACHE = 'override-10';   // a new name drops the old cache, see activate; only override- caches, the origin is shared with Kiln and Splice
 const SHELL = ['./', 'index.html', 'style.css', 'fonts/barlow-semi-condensed-latin-400.woff2', 'fonts/barlow-semi-condensed-latin-600.woff2',
   'fonts/share-tech-mono-latin-400.woff2',
   'src/core.js', 'src/palette.js', 'src/levels.js', 'src/layouts.js', 'src/generated-boards.js', 'src/bot.js', 'src/plays.js', 'src/deck.js', 'src/worker.js', 'src/ui.js', 'src/music.js', 'src/audio.js', 'manifest.webmanifest',

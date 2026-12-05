@@ -387,7 +387,7 @@ function readPal(){
 }
 function fit(){
   const wr = $('#wrap'), bw = S?.w ?? S?.n ?? 8, bh = S?.h ?? S?.n ?? 8;
-  dpr = devicePixelRatio || 1; cs = Math.floor(Math.min((wr.clientWidth - 12) / (bw + .22), (wr.clientHeight - 12) / (bh + .22)));
+  dpr = devicePixelRatio || 1; cs = Math.floor(Math.min((wr.clientWidth - 14) / (bw + .22), (wr.clientHeight - 14) / (bh + .22)));
   M = Math.ceil(cs * .11) + 6; panel = null;
   const w = bw * cs + 2 * M, h = bh * cs + 2 * M;
   cv.style.width = w + 'px'; cv.style.height = h + 'px'; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
