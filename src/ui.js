@@ -396,7 +396,7 @@ function fit(){
 // 4.5/44 of a cell outside them (outer corners 0.055 of a cell, inner 0.02) and glowing. Holes stay transparent,
 // so the screen's dots show through. Drawn once per board and size, then copied each frame.
 function panelImage(){
-  if (panel?.cell === S.cell && panel.w === S.w && panel.h === S.h && panel.c.width === cv.width && panel.c.height === cv.height) return panel.c;
+  if (panel && panel.cell === S.cell && panel.w === S.w && panel.h === S.h && panel.c.width === cv.width && panel.c.height === cv.height) return panel.c;
   const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height;
   const x = c.getContext('2d'), p = new Path2D(), off = cs * 4.5 / 44, W = S.w * cs, H = S.h * cs;
   x.setTransform(dpr, 0, 0, dpr, M * dpr, M * dpr);
