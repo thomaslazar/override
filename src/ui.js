@@ -201,6 +201,8 @@ let sprites = new Map(), vEnc = [], fx = [], sel = -1;
 // Hint: after HINT_MS without input, if the board has at most HINT_MAX swaps, the first one wriggles
 // (reduced motion: outlined instead). Any input, move, sheet or menu resets the wait.
 const HINT_MS = 10000, HINT_MAX = 2;
+// a wave's beats: match to the first specials, then each deeper special in a chain
+const CASCADE_MS = [150, 90];
 let idleAt = 0, hint;   // hint: undefined = not checked yet, null = none to show, [a, b] = cells
 const idle = () => { idleAt = performance.now(); hint = undefined };
 // Rebuilds the view from S: used at level start and after every move's animation (keeps view and state equal).
@@ -251,24 +253,43 @@ async function animate(steps, speed = 1){
     if (s.k === 'convert') { if (inFinale && shown) { shown.moves = Math.max(0, shown.moves - (s.spent ?? 1)); hud() } if (inFinale) for (const c of s.cells) { sprites.get(idAt.get(c.i)).s = c.s; await wait(50) }   // they light up one by one
       else { for (const c of s.cells) sprites.get(idAt.get(c.i)).s = c.s; if (s.cells.length) await wait(450) } }
     if (s.k === 'wave') {
-      const fire = f => { const q = sprites.get(idAt.get(f.i)); flash(f.i, f.s, q && q.t >= 0 ? PAL.t[S.types[q.t]] : undefined) };
+      const colOf = i => { const q = sprites.get(idAt.get(i)); return q && q.t >= 0 ? PAL.t[S.types[q.t]] : undefined };
+      const cols = new Map(s.fired.map(f => [f.i, colOf(f.i)]));   // taken now: a special's own tile may pop before it fires
+      const fire = f => flash(f.i, f.s, cols.get(f.i));
       const pop = c => { const p = sprites.get(c.id); fx.push({ k: 'pop', p, at: performance.now() }); sparks(p.x + .5, p.y + .5, p.t >= 0 ? PAL.t[S.types[p.t]] : '#ffffff', 5, 5); sprites.delete(c.id); idAt.delete(c.i) };
-      if (s.rockets) {   // rockets streak to their targets before the hits pop
-        const q = sprites.get(idAt.get(s.rockets[0].from)), col = q && q.t >= 0 ? PAL.t[S.types[q.t]] : GLOW;
-        for (const f of s.rockets) fx.push({ k: 'flight', ...f, col, at: performance.now() });
+      const crack = c => { vEnc[c.i] = c.hp; fx.push({ k: 'crack', i: c.i, at: performance.now() }) };
+      const unlock = i => { sprites.get(idAt.get(i)).lock = false };
+      const flights = async fl => {   // rockets streak to their targets before the hits pop
+        if (!fl?.length) return;
+        const col = cols.get(fl[0].from) ?? GLOW;
+        for (const f of fl) fx.push({ k: 'flight', ...f, col, at: performance.now() });
         if (!RM) await wait(inFinale ? 90 : 180);
-        for (const f of s.rockets) if (f.s) flash(f.to, f.s, col);   // rocket + worm or bomb: it goes off at each target
-      }
-      for (const c of s.cracked) { vEnc[c.i] = c.hp; fx.push({ k: 'crack', i: c.i, at: performance.now() }) }
-      for (const i of s.unlocked) sprites.get(idAt.get(i)).lock = false;
+        for (const f of fl) if (f.s) flash(f.to, f.s, col);   // rocket + worm or bomb: it goes off at each target
+      };
       if (inFinale && s.fired.length > 1) {
+        await flights(s.rockets);
+        s.cracked.forEach(crack); s.unlocked.forEach(unlock);
         // the finale's blasts go off one after the other: each cleared tile pops with the nearest special
         const at = i => [Math.floor(i / S.n), i % S.n], near = (a, b) => { const [r, c] = at(a), [q, d] = at(b); return Math.max(Math.abs(r - q), Math.abs(c - d)) };
         const groups = s.fired.map(f => ({ f, c: [] }));
         for (const c of s.cleared) groups.reduce((g, x) => near(c.i, x.f.i) < near(c.i, g.f.i) ? x : g).c.push(c);
         for (let g = 0; g < groups.length && !skip; g++) { if (g) await wait(60); fire(groups[g].f); groups[g].c.forEach(pop) }
         if (skip) return;
-      } else { s.fired.forEach(fire); s.cleared.forEach(pop) }
+      } else {
+        // a cascade: the match pops first, then each special goes off a beat later, and the specials its
+        // blast sets off a shorter beat after that (s.depth: cell -> how many specials deep it was hit)
+        const dOf = i => s.depth?.[i] ?? 0;
+        const top = Math.max(0, ...s.cleared.map(c => dOf(c.i)), ...s.cracked.map(c => dOf(c.i)), ...s.fired.map(f => dOf(f.i) + 1));
+        for (let d = 0; d <= top; d++) {
+          if (d) await wait(d === 1 ? CASCADE_MS[0] : CASCADE_MS[1]);
+          const by = s.fired.filter(f => dOf(f.i) === d - 1);
+          await flights(s.rockets?.filter(f => by.some(b => b.i === f.from)));
+          by.forEach(fire);
+          s.cracked.filter(c => dOf(c.i) === d).forEach(crack);
+          s.unlocked.filter(i => dOf(i) === d).forEach(unlock);
+          s.cleared.filter(c => dOf(c.i) === d).forEach(pop);
+        }
+      }
       for (const c of s.created) { const y = Math.floor(c.i / S.n), x = c.i % S.n; sprites.set(c.tile.id, { ...c.tile, x, y, tx: x, ty: y }); idAt.set(c.i, c.tile.id) }
       if (shown) { shown.score += s.points ?? 0; shown.got = s.got }
       hud(); await wait(inFinale ? 120 : 190);

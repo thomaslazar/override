@@ -72,7 +72,9 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   not cleared), clears the rest and counts goals, then places the new specials. A special
   created on a cell whose firewalled tile was only unlocked consumes that tile: it appears in
   the wave's `cleared` and counts for the tiles goal. No wave clears a drop (blasts and zero-days pass it
-  by; a zero-day's random colour is never a drop's).
+  by; a zero-day's random colour is never a drop's). `depth` (only when a special fired) maps a cell to how many
+  specials deep it was hit: a cell a special at depth d blasts gets d + 1, the match itself is 0 (absent); a crack
+  takes its earliest hit.
 - **rockets**: a fired rocket hits `rocketTargets(S, from, 3, cells)` (exported): distinct cells, never dead,
   a drop, empty and not encrypted, the rocket's own cell or one the wave already clears (`cells`), by tier:
   firewalled tiles, encrypted cells, tiles of a colour a tiles goal still needs, the tile directly under a drop,
@@ -334,8 +336,10 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   always equals the state. `animate(steps)` plays the `move` steps in order (swap and back,
   combo flash, convert, wave with flashes, cracks, unlocks, pops and created specials (blasts: worm beams
   shoot out both ways, bombs flash and send two shock rings, sparks fly from every fired special and cleared
-  tile, the board shakes; `BOOM.spark`/`BOOM.shake` scale it; a wave with `rockets` first draws a bright
-  streak per flight, `flight` fx, and waits 180 ms, 90 in the finale, none with reduced motion, before the hits pop,
+  tile, the board shakes; `BOOM.spark`/`BOOM.shake` scale it; outside the finale a wave plays as a cascade by
+  `depth`: the match's tiles pop first, then after `CASCADE_MS[0]` (150 ms) the specials it set off fire and their
+  hits pop, and each deeper special in the chain follows `CASCADE_MS[1]` (90 ms) later; a rocket's flights
+  draw a bright streak per flight when its turn comes, `flight` fx, and waits 180 ms, 90 in the finale, none with reduced motion, before the hits pop,
   then a flight with `s` (from `rw`/`rb`) flashes a worm beam or bomb blast at its target; rocket combos flash shock rings like a bomb), fall (a run of
   gravity passes plays as one drop: tiles accelerate, `GRAV`, and hop once on landing, `HOP`; new
   tiles start stacked above their spawner and are clipped to below its top edge, `top`, cleared on landing

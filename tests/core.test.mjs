@@ -113,6 +113,17 @@ test('a special fires on any swap where it lands', () => {
   for (let c = 0; c < 4; c++) assert.ok(w.cleared.some(x => x.i === idx(S, 1, c)), 'row 1 cleared');
 });
 
+test('a chain of specials records blast depth: one deeper per special in the chain', () => {
+  const S = mk(['A B C D', 'E Ah F Bv', 'C D E F', 'D E F A']);
+  const { ok, steps } = move(S, idx(S, 1, 1), idx(S, 1, 2));
+  assert.ok(ok);
+  const w = wave(steps), d = i => w.depth?.[i] ?? 0;
+  assert.equal(d(idx(S, 1, 2)), 0, 'the swapped special');
+  assert.equal(d(idx(S, 1, 0)), 1, 'its row');
+  assert.equal(d(idx(S, 1, 3)), 1, 'the worm it hits');
+  for (const r of [0, 2, 3]) assert.equal(d(idx(S, r, 3)), 2, 'the worm’s column');
+});
+
 test('zero-day swapped with a tile clears that colour', () => {
   const S = mk(['C B C D', 'E Z C B', 'C D E F', 'D C F A'], { goals: [{ kind: 'tiles', t: 2, need: 99, got: 0 }] });
   const cs = S.grid.filter(x => x && x.t === 2).length;

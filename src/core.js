@@ -253,6 +253,8 @@ function bump(S, kind, t){ for (const g of S.goals) if (g.kind === kind && (kind
 function wave(S, cells, matched, creates, fired = new Set(), chain = 1){
   const step = { k: 'wave', fired: [], cleared: [], cracked: [], unlocked: [], created: [] };
   const queue = [...cells], near = new Set(matched);   // near: cleared like a match, so they crack their neighbours
+  const depth = {};   // cell -> blast depth (absent: 0, cleared by the match itself); the UI pops depth by depth
+  const dOf = i => depth[i] ?? 0;
   while (queue.length) {
     const i = queue.pop(), x = S.grid[i];
     if (!x || !x.s || fired.has(x.id)) continue;
@@ -260,12 +262,14 @@ function wave(S, cells, matched, creates, fired = new Set(), chain = 1){
     const a = area(S, i, x, cells);
     if (x.s === 'r') (step.rockets ??= []).push(...a.map(to => ({ from: i, to })));   // flights, for the UI
     if (x.s === 'z') a.forEach(j => near.add(j));   // a zero-day's tiles count as matched
-    for (const j of a) if (!cells.has(j)) { cells.add(j); queue.push(j) }
+    for (const j of a) if (!cells.has(j)) { cells.add(j); queue.push(j); depth[j] = dOf(i) + 1 }
   }
-  const hit = new Set();
-  for (const i of cells) if (S.enc[i]) hit.add(i);
-  for (const i of near) for (const j of nbrs(S, i)) if (S.enc[j]) hit.add(j);
-  for (const i of hit) { S.enc[i]--; step.cracked.push({ i, hp: S.enc[i] }); if (!S.enc[i]) bump(S, 'crack') }
+  const hit = new Map();   // encrypted cell -> depth of the earliest hit
+  const hitAt = (j, d) => { if (!hit.has(j) || d < hit.get(j)) hit.set(j, d) };
+  for (const i of cells) if (S.enc[i]) hitAt(i, dOf(i));
+  for (const i of near) for (const j of nbrs(S, i)) if (S.enc[j]) hitAt(j, dOf(i));
+  for (const [i, d] of hit) { S.enc[i]--; step.cracked.push({ i, hp: S.enc[i] }); if (d) depth[i] = d; if (!S.enc[i]) bump(S, 'crack') }
+  if (Object.keys(depth).length) step.depth = depth;
   for (const i of cells) {
     const x = S.grid[i];
     if (!x || isDrop(x)) continue;   // blasts pass drops by
