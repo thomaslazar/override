@@ -24,13 +24,13 @@ body{
 #strip::after{content:"";position:absolute;inset:auto 0 0 0;height:28px;background:linear-gradient(transparent,var(--bg))}
 /* the deck: frame from pieces, plug, keys and stickers as their own images */
 #deckwrap{flex:1;min-height:0;display:flex;padding:0 6px 10px;margin-top:-26px}
-#deck{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;
+#deck{position:relative;flex:1;min-height:0;min-width:0;display:flex;flex-direction:column;
   border-style:solid;border-width:47px 30px 47px 30px;border-image:url(art/deck.webp) 188 128 189 128 fill stretch}
 #deck .plug{position:absolute;left:50%;top:-95px;width:64px;transform:translateX(-50%);z-index:3;pointer-events:none}
 #deck .key{position:absolute;top:-56px;width:30px;z-index:3;pointer-events:none}
 #deck .kl{left:58px}#deck .kr{right:58px}
 #deck .sticker{position:absolute;z-index:4;pointer-events:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.6))}
-#screen{flex:1;min-height:0;display:flex;flex-direction:column;gap:4px;position:relative;background:var(--screen);padding:6px 6px 5px;overflow:hidden}
+#screen{flex:1;min-height:0;display:flex;flex-direction:column;gap:4px;position:relative;background:radial-gradient(circle,rgba(160,190,175,.18) .6px,transparent .9px) 0 0/3px 3px,var(--screen);padding:6px 6px 5px;overflow:hidden}
 #screen::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:5;background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 3px)}
 #log{font:11px/1.35 var(--mono);color:#6fcf94;opacity:.85}
 #log>div::before{content:"> "}

@@ -1938,3 +1938,33 @@ export function exitDistance(L, swap = 1){
     if (a >= 0 && !dead(S, a)) dist[a] = Math.min(dist[a], dist[v] + 1);
   }
 }
+
+// The board's outline: closed loops of corner points [x, y, kind] in cell units around the live (non-hole) cells,
+// clockwise on screen (live area on the right, hole loops run the other way), kind 'out' on a convex corner of
+// the live area and 'in' on a concave one. Where two holes touch at a corner, the loop turns inward there, so
+// the live cells stay joined and each hole keeps its own loop.
+export function outline(cell, w, h, n){
+  const live = (r, c) => r >= 0 && c >= 0 && r < h && c < w && cell?.[r * n + c] !== 1, next = new Map(), key = (x, y) => x + ',' + y;
+  const edge = (x, y, to) => next.has(key(x, y)) ? next.get(key(x, y)).push(to) : next.set(key(x, y), [to]);
+  for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) {
+    if (!live(r, c)) continue;
+    if (!live(r - 1, c)) edge(c, r, [c + 1, r]);
+    if (!live(r, c + 1)) edge(c + 1, r, [c + 1, r + 1]);
+    if (!live(r + 1, c)) edge(c + 1, r + 1, [c, r + 1]);
+    if (!live(r, c - 1)) edge(c, r + 1, [c, r]);
+  }
+  const cross = (a, p, b) => (p[0] - a[0]) * (b[1] - p[1]) - (p[1] - a[1]) * (b[0] - p[0]), loops = [];
+  while (next.size) {
+    // start on a corner with one way on (a pinch is entered, never started from) and stop back there
+    const k0 = [...next.keys()].find(k => next.get(k).length === 1), loop = [];
+    let prev = null, pt = k0.split(',').map(Number);
+    while (next.has(key(...pt)) && !(prev && key(...pt) === k0)) {
+      const out = next.get(key(...pt)), j = prev ? Math.max(0, out.findIndex(b => cross(prev, pt, b) < 0)) : 0;
+      const to = out.splice(j, 1)[0]; if (!out.length) next.delete(key(...pt));
+      loop.push(pt); prev = pt; pt = to;
+    }
+    const m = loop.length, at = i => loop[(i + m) % m];
+    loops.push(loop.map((p, i) => [p[0], p[1], cross(at(i - 1), p, at(i + 1))]).filter(p => p[2]).map(([x, y, t]) => [x, y, t > 0 ? 'out' : 'in']));
+  }
+  return loops;
+}
