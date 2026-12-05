@@ -192,7 +192,7 @@ and drop goals `{ kind: 'drop', d, need, got }`.
 
 ## Generated boards (`src/generated-boards.js`, `tools/`)
 
-- `src/generated-boards.js` is data: 661 boards named `g-<number>`, tag `gen` (also `interior`, `teleport` or
+- `src/generated-boards.js` is data: 648 boards named `g-<number>`, tag `gen` (also `interior`, `teleport` or
   `drop`), in the `T(name, dMin, dMax, tags, mirror, effort, ...rows)` format as an array of entries that
   `layouts.js` turns into templates. The header line `// last: N` is the highest number ever issued.
   The file is append-only: a rerun keeps every entry and only adds new ones; a dropped board's name is never
