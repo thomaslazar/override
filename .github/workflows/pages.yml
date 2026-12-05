@@ -25,13 +25,10 @@ jobs:
           node-version: 26
       - run: node --test
 
-  deploy:
+  build:
     needs: test
     if: github.event_name != 'pull_request'   # pull requests only run the tests
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - name: Collect site files
@@ -42,5 +39,14 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
+
+  # its own job: a rerun of a failed deploy reuses the uploaded site, and the artifact is listed by then
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v5
