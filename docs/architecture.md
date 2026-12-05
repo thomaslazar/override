@@ -16,8 +16,8 @@ player, off for the bot). A tile is `{ id, t, s, lock }`; `s` is `null`, `'h'`/`
 `{ id, t: -1, s: null, lock: false, d }` (`d` its kind, `0..DROP_KINDS - 1`, `DROP_KINDS = 3`; `isDrop(x)`).
 Optional static layout (absent on square boards and old saves): `cell` (per cell `0` live, `1` hole,
 `2` block; `dead(S, i)`) and `spawn` (`[{ i, d }]`, `d` drop kind or `-1`; `isSpawner(S, i)`, which
-without `spawn` means every live cell with only holes above it, the top of its column). A dead cell never holds a tile, never fills and is
-never matched; blasts pass over it. Without marked spawners tiles fall straight through holes (`above` skips them, not blocks); with them a hole
+without `spawn` means every live cell in the top row or straight under a hole). A dead cell never holds a tile, never fills and is
+never matched; blasts pass over it. A hole is a wall: nothing falls through it (`above` is `-1` under one, without marked spawners the cell under it spawns); with marked spawners a hole
 separates regions, each fed by its own spawners or teleporters. `tp` (`[[ingress, egress]]`): one-way teleporters; `above(S, egress)`
 is the ingress and `above` of the cell below an ingress is `-1`, so gravity and its fed test follow them while
 diagonal slides, matches and blasts keep to board adjacency. `validSave` checks all three when present
@@ -192,7 +192,7 @@ and drop goals `{ kind: 'drop', d, need, got }`.
 
 ## Generated boards (`src/generated-boards.js`, `tools/`)
 
-- `src/generated-boards.js` is data: 661 boards named `g-<number>`, tag `gen` (also `interior`, `teleport` or
+- `src/generated-boards.js` is data: 648 boards named `g-<number>`, tag `gen` (also `interior`, `teleport` or
   `drop`), in the `T(name, dMin, dMax, tags, mirror, effort, ...rows)` format as an array of entries that
   `layouts.js` turns into templates. The header line `// last: N` is the highest number ever issued.
   The file is append-only: a rerun keeps every entry and only adds new ones; a dropped board's name is never
@@ -376,7 +376,7 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   final number at once and no blink.
 - Input: pointer down then drag past a third of a cell swaps with that neighbour; tap a tile,
   then an adjacent tile, also swaps. Tapping a selected worm or bomb again fires it (`move(S, i, i)`). Dead cells take no input (`cellAt` returns -1, a drag onto one
-  does nothing); worm sparks skip them. Only the `S.w` x `S.h` rectangle is drawn and touched: `fit()` sets `cs = floor(min(wrap width / w, wrap height / h))` and a canvas of `w * cs` by `h * cs` (centred by `#wrap`), the draw loop skips padding cells, `cellAt` and drag targets stop at the rectangle, and worm sparks, beams and the clear-all flash span `w` or `h`. Old saves get `S.w`, `S.h` = `S.n` on load. Gates: `busy`, a 400 ms `grace` after a sheet closes or a
+  does nothing); worm sparks skip them. Only the `S.w` x `S.h` rectangle is drawn and touched: `fit()` sets `cs = floor(min((wrap width - 12) / (w + .22), (wrap height - 12) / (h + .22)))`, a margin `M = ceil(.11 cs) + 6` px and a canvas of `w * cs + 2M` by `h * cs + 2M` (centred by `#wrap`; `#deck` has `min-width:0` so a wide canvas cannot widen the deck); the cells start at (`M`, `M`), for drawing and for `cellAt`, the draw loop skips padding cells, `cellAt` and drag targets stop at the rectangle, and worm sparks, beams and the clear-all flash span `w` or `h`. Old saves get `S.w`, `S.h` = `S.n` on load. Gates: `busy`, a 400 ms `grace` after a sheet closes or a
   level starts, any open sheet or menu (`blocked()`), a won or lost state.
 - Tool bar: `#tools` in `#soft` next to Menu, one button per tool (`itemIcon` 18 px and the count, `aria-label`
   "{item}, {n} left", `aria-pressed`), drawn by `toolBar()` from `hud()`; disabled at 0 in stock, at 0 moves, while
@@ -404,10 +404,16 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   (data packet along its line), `drawBomb` (chip with lit pins), `drawRocket` (slim rocket outline tilted up and right, fins, a
   flickering exhaust, the colour's glyph in the free corner), `drawZero` (turning ring in the
   level's colours); blockers are `drawEnc` (static slab, amber outline for hits left) and
-  `drawFw` (flames and cage bars). Dead cells: a hole is `drawHole` (faint back-slash hatching, no cell background, running on across neighbouring holes), so the board's
-  edge follows the shape; a block is `drawBlock` (a dark riveted steel plate with faint hatching, no
-  glow). `spawnMark` draws a small down chevron on the top edge of a spawner only where spawners differ
-  from the plain top row (`S.spawn` entries below row 0 or limited to a drop kind). `tpMark` draws a
+  `drawFw` (flames and cage bars). `#screen` shows a dot matrix of switched-off pixels (a 3 px radial-gradient
+  layer at .18 under the scanlines). The board is one lit panel (`panelImage()`): `outline(S.cell, w, h, n)` in
+  `layouts.js` traces closed loops of corners around the live cells (kind `out` or `in`; where two holes touch at
+  a corner the loop turns inward, so each hole keeps its own loop), each corner moves out 4.5/44 of a cell and is
+  rounded 0.055 of a cell (outer) or 0.02 (inner), the panel is filled dark with a faint radial phosphor gradient
+  (.06 to .015) and scanlines, and its edge glows. It is drawn once per board and canvas size to an offscreen
+  canvas and copied each frame. Dead cells: a hole is not drawn at all (the canvas stays transparent and the
+  screen's dots show through); a block is `drawBlock` (a dark riveted steel plate with faint hatching, no
+  glow). `spawnMark` draws a small down chevron on the top edge of every spawning cell (`isSpawner`), top row
+  included. `tpMark` draws a
   teleporter end as a small port bracket with the pair's letter (A, B, ... by pair order), open to the
   bottom edge on the ingress and to the top edge on the egress, in the pair's colour (`TP_COL`), under the tiles.
   `exitMark` draws a drop point as an amber slot along the cell's bottom edge with two chevrons pointing out of

@@ -167,7 +167,9 @@ square board (old saves keep working).
 - Changed in testing (owner, 2026-11-15): no template again within the last 5 template boards while
   the pool has others; a mirrored template alternates sides on each use. A board split in halves
   (split, wall) has an odd size so the split sits in the middle (wall is 9 x 9 now). Holes are drawn
-  as faint hatching, so off-board areas read as such and not as empty black.
+  as faint hatching, so off-board areas read as such and not as empty black. (Superseded 2026-12-05 by
+  `2026-12-05-solid-holes-design.md`: holes stop tiles, cells under them spawn, every spawner is marked, and the
+  board is a lit panel with holes showing the screen.)
 - Changed in testing (owner, 2026-11-15, second round): templates are the majority now, about 1 in 2
   rising to 4 in 5 over a chapter (square boards only have five patterns and felt like the same few
   boards). A level whose pick would repeat one of the last two template boards gets a square board

@@ -1,5 +1,6 @@
 // Override UI: language, worker client, rendering, step animation, input, sheets, saving.
-import { move, tool, finale, won, lost, fromSave, toSave, hash, mulberry32, validMoves, dead, isDrop, applyGear } from './core.js';
+import { move, tool, finale, won, lost, fromSave, toSave, hash, mulberry32, validMoves, dead, isDrop, applyGear, isSpawner } from './core.js';
+import { outline } from './layouts.js';
 import { ITEMS, deckFrom, payout, lootFor, gearFor, buy, take, add } from './deck.js';
 import { paletteFor } from './palette.js';
 import { songFor, STEPS, GUITAR, barPlan } from './music.js';
@@ -378,7 +379,7 @@ function lose(){ showSheet(t('loseTitle'), t('loseText'), [[t('retry'), () => br
 
 /* ---------- drawing ---------- */
 const cv = $('#board'); let g = cv.getContext('2d');
-let cs = 40, dpr = 1, PAL = {};
+let cs = 40, dpr = 1, M = 0, PAL = {}, panel = null;   // M: canvas margin round the cells for the outline and its glow
 function readPal(){
   const st = getComputedStyle(document.documentElement);
   for (const k of ['cell', 'ink', 'dim', 'enc', 'encInk', 'fw', 'sel', 'acc', 'screen']) PAL[k] = st.getPropertyValue('--' + k).trim();
@@ -386,8 +387,38 @@ function readPal(){
 }
 function fit(){
   const wr = $('#wrap'), bw = S?.w ?? S?.n ?? 8, bh = S?.h ?? S?.n ?? 8;
-  dpr = devicePixelRatio || 1; cs = Math.floor(Math.min(wr.clientWidth / bw, wr.clientHeight / bh));
-  cv.style.width = bw * cs + 'px'; cv.style.height = bh * cs + 'px'; cv.width = Math.round(bw * cs * dpr); cv.height = Math.round(bh * cs * dpr);
+  dpr = devicePixelRatio || 1; cs = Math.floor(Math.min((wr.clientWidth - 14) / (bw + .22), (wr.clientHeight - 14) / (bh + .22)));
+  M = Math.ceil(cs * .11) + 6; panel = null;
+  const w = bw * cs + 2 * M, h = bh * cs + 2 * M;
+  cv.style.width = w + 'px'; cv.style.height = h + 'px'; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+}
+// The lit board: one panel (faint phosphor gradient and scanlines) under the cells, its outline traced per corner
+// 4.5/44 of a cell outside them (outer corners 0.055 of a cell, inner 0.02) and glowing. Holes stay transparent,
+// so the screen's dots show through. Drawn once per board and size, then copied each frame.
+function panelImage(){
+  if (panel?.cell === S.cell && panel.w === S.w && panel.h === S.h && panel.c.width === cv.width && panel.c.height === cv.height) return panel.c;
+  const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height;
+  const x = c.getContext('2d'), p = new Path2D(), off = cs * 4.5 / 44, W = S.w * cs, H = S.h * cs;
+  x.setTransform(dpr, 0, 0, dpr, M * dpr, M * dpr);
+  for (const L of outline(S.cell, S.w, S.h, S.n)) {
+    const n = L.length, V = L.map((q, i) => {
+      const a = L[(i + n - 1) % n], b = L[(i + 1) % n], d1 = [Math.sign(q[0] - a[0]), Math.sign(q[1] - a[1])], d2 = [Math.sign(b[0] - q[0]), Math.sign(b[1] - q[1])];
+      return { x: q[0] * cs + off * (d1[1] + d2[1]), y: q[1] * cs + off * (-d1[0] - d2[0]), r: cs * (q[2] === 'out' ? .055 : .02) };
+    });
+    const mid = (u, v) => [(u.x + v.x) / 2, (u.y + v.y) / 2];
+    p.moveTo(...mid(V[n - 1], V[0]));
+    for (let i = 0; i < n; i++) { const v = V[i], w = V[(i + 1) % n]; p.arcTo(v.x, v.y, ...mid(v, w), v.r); p.lineTo(...mid(v, w)) }
+    p.closePath();
+  }
+  x.save(); x.fillStyle = x.strokeStyle = 'rgba(125,255,176,.55)'; x.lineWidth = 2; x.shadowColor = '#31ff8a'; x.shadowBlur = 5 * dpr; x.fill(p, 'evenodd'); x.stroke(p); x.restore();
+  x.save(); x.fillStyle = '#06120c'; x.fill(p, 'evenodd'); x.clip(p, 'evenodd');
+  const gr = x.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, H * .7); gr.addColorStop(0, 'rgba(49,255,138,.06)'); gr.addColorStop(1, 'rgba(49,255,138,.015)');
+  x.fillStyle = gr; x.fillRect(-M, -M, W + 2 * M, H + 2 * M);
+  x.fillStyle = 'rgba(0,0,0,.22)'; for (let y = -M; y < H + M; y += 3) x.fillRect(-M, y, W + 2 * M, 1);
+  x.restore();
+  x.strokeStyle = 'rgba(125,255,176,.45)'; x.lineWidth = 1; x.stroke(p);
+  panel = { cell: S.cell, w: S.w, h: S.h, c };
+  return c;
 }
 const GLYPHS = ['ロ', 'ハ', 'メ', 'ト', 'Ξ', 'ミ', 'ム'];   // one character per glyph slot (types)
 const MONO = getComputedStyle(document.documentElement).getPropertyValue('--mono');
@@ -536,17 +567,9 @@ function drawBlock(cx, cy){
   g.fillStyle = '#69737e'; for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { g.beginPath(); g.arc(cx + x * a * .72, cy + y * a * .72, cs * .045, 0, 7); g.fill() }
   g.restore();
 }
-// hole: off the board; faint back-slash hatching that runs on across neighbouring holes (blocks hatch the other way)
-function drawHole(x, y){
-  const sp = cs / 4;
-  g.save(); g.beginPath(); g.rect(x, y, cs, cs); g.clip();
-  g.strokeStyle = 'rgba(120,135,150,.16)'; g.lineWidth = 1; g.beginPath();
-  for (let t = -cs; t <= cs; t += sp) { g.moveTo(x + t, y); g.lineTo(x + t + cs, y + cs) }
-  g.stroke(); g.restore();
-}
-// spawner mark: a small down chevron on the cell's top edge, only where the spawners are not the plain top row
+// spawner mark: a small down chevron on the cell's top edge of every spawning cell, top row included
 const spawnMark = (cx, y) => { const w = cs * .12; g.save(); g.fillStyle = PAL.dim; g.beginPath(); g.moveTo(cx - w, y); g.lineTo(cx + w, y); g.lineTo(cx, y + w * .8); g.fill(); g.restore() };
-const marked = i => S.spawn?.some(x => x.i === i && (i >= S.n || x.d !== -1));
+const marked = i => !!isSpawner(S, i);
 // teleporter mark: a port bracket with the pair's letter, open to the cell's bottom edge on the ingress and to
 // its top edge on the egress; both ends of a pair share letter and colour (letters are marks, not text)
 const TP_COL = ['#5ad1ff', '#ffb347', '#c792ff', '#7dffb0', '#ff7aa8', '#ffe066', '#e9f0ff', '#7fa8ff'];
@@ -629,13 +652,14 @@ function frame(ts){
   const dt = Math.min(.05, (ts - last) / 1000) * pace; last = ts;
   if (S) {
     const n = S.n, step = 11 * dt;
-    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, S.w * cs, S.h * cs);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.setTransform(dpr, 0, 0, dpr, M * dpr, M * dpr);
     const sp = RM ? 1 : Math.min(1, (ts - shake.at) / 260);
     if (sp < 1) { const a = shake.amp * (1 - sp) ** 2; g.translate((fxRnd() - .5) * 2 * a, (fxRnd() - .5) * 2 * a) }
+    g.drawImage(panelImage(), -M, -M, cv.width / dpr, cv.height / dpr);
     for (let i = 0; i < n * n; i++) {
       const r = Math.floor(i / n), c = i % n, d = S.cell?.[i];
       if (c >= S.w || r >= S.h) continue;   // padding of the n x n grid
-      if (d === 1) { drawHole(c * cs, r * cs); continue }
+      if (d === 1) continue;   // a hole: not drawn
       if (d === 2) { drawBlock(c * cs + cs / 2, r * cs + cs / 2); continue }
       g.fillStyle = PAL.cell; g.beginPath(); g.roundRect(c * cs + cs * .04, r * cs + cs * .04, cs * .92, cs * .92, cs * .1); g.fill();
       if (vEnc[i]) drawEnc(c * cs + cs / 2, r * cs + cs / 2, vEnc[i]);
@@ -954,7 +978,7 @@ function wiggle(ts){
   return m;
 }
 const blocked = () => busy || performance.now() < grace || !S || $('#sheet').classList.contains('on') || !$('#menu').hidden;
-const cellAt = e => { const b = cv.getBoundingClientRect(), r = Math.floor((e.clientY - b.top) / cs), c = Math.floor((e.clientX - b.left) / cs); return r >= 0 && c >= 0 && r < S.h && c < S.w && !dead(S, r * S.n + c) ? r * S.n + c : -1 };
+const cellAt = e => { const b = cv.getBoundingClientRect(), r = Math.floor((e.clientY - b.top - M) / cs), c = Math.floor((e.clientX - b.left - M) / cs); return r >= 0 && c >= 0 && r < S.h && c < S.w && !dead(S, r * S.n + c) ? r * S.n + c : -1 };
 const adjacent = (a, b) => Math.abs(Math.floor(a / S.n) - Math.floor(b / S.n)) + Math.abs(a % S.n - b % S.n) === 1;
 cv.onpointerdown = e => { idle(); if (blocked()) return; const p = cellAt(e); if (p < 0) return; press = { p, x: e.clientX, y: e.clientY, id: e.pointerId }; cv.setPointerCapture(e.pointerId) };
 cv.onpointermove = e => {

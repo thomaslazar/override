@@ -18,9 +18,8 @@ export function fills(grid){
     const t = grid[r][c];
     if (blockish(t)) { ok[r][c] = true; continue } // a block itself is never a live cell
     if (isHole(t)) continue;
-    let a = r - 1;
-    while (a >= 0 && isHole(grid[a][c]) && !hasS) a--;
-    if (a < 0) { ok[r][c] = true; continue }
+    const a = r - 1;
+    if (a < 0 || (!hasS && isHole(grid[a][c]))) { ok[r][c] = true; continue }   // top row, or under a hole: spawns
     if (!blockish(grid[a][c])) { ok[r][c] = ok[a][c]; continue }
     // unfed from above: takes a live, filling cell diagonally above this one (row r - 1)
     ok[r][c] = [c - 1, c + 1].some(d => d >= 0 && d < w && !isDead(grid[r - 1][d]) && ok[r - 1][d]);

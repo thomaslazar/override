@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TEMPLATES, parse, check, exitDistance, MIN_SIDE, MAX_W, MAX_H } from '../src/layouts.js';
+import { TEMPLATES, parse, check, exitDistance, MIN_SIDE, MAX_W, MAX_H, outline } from '../src/layouts.js';
 
 test('every template parses, both mirrors, and check() is empty', () => {
   assert.ok(TEMPLATES.length >= 7);
@@ -139,4 +139,33 @@ test('parse mirrors within the width', () => {
 test('check: size per side', () => {
   for (const [w, h] of [[4, 9], [10, 9], [9, 12]]) assert.match(check(parse(rect(w, h)))[0], /^size /);
   for (const [w, h] of [[5, 11], [9, 11]]) assert.deepEqual(check(parse(rect(w, h))), []);
+});
+
+// shoelace area of a loop in cell units (clockwise on screen, y down, counts positive)
+const area = L => L.reduce((s, [x, y], i) => { const [u, v] = L[(i + 1) % L.length]; return s + x * v - u * y }, 0) / 2;
+const checkOutline = (loops, live, name) => {
+  for (const L of loops) {
+    assert.ok(L.length >= 4, name + ': loop has corners');
+    L.forEach(([x, y, k], i) => {
+      const [u, v] = L[(i + 1) % L.length];
+      assert.ok((x === u) !== (y === v), `${name}: edge (${x},${y})-(${u},${v}) axis-aligned`);
+      assert.ok(k === 'out' || k === 'in', name + ': kind');
+    });
+  }
+  assert.equal(loops.reduce((s, L) => s + area(L), 0), live, name + ': enclosed area is the live cells');
+};
+
+test('outline: closed axis-aligned loops around the live cells of every template', () => {
+  for (const t of TEMPLATES) for (const m of [false, true]) {
+    const L = parse(t, m), live = Array.from({ length: L.w * L.h }, (_, k) => L.cell?.[Math.floor(k / L.w) * L.n + k % L.w] !== 1).filter(Boolean).length;
+    checkOutline(outline(L.cell, L.w, L.h, L.n), live, t.name + (m ? ' mirrored' : ''));
+  }
+});
+
+test('outline: a plain board is one rectangle; holes touching at a corner keep the loops apart', () => {
+  assert.deepEqual(outline(undefined, 3, 2, 3), [[[0, 0, 'out'], [3, 0, 'out'], [3, 2, 'out'], [0, 2, 'out']]]);
+  const cell = [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0];   // 4 x 4, holes at (1,1) and (2,2)
+  const loops = outline(cell, 4, 4, 4);
+  checkOutline(loops, 14, 'diagonal holes');
+  assert.ok(loops.flat().filter(([x, y]) => x === 2 && y === 2).every(p => p[2] === 'in'), 'the pinch point is an inner corner');
 });

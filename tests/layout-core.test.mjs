@@ -213,14 +213,27 @@ test('validSave: n 5..11 with w and h', () => {
   assert.ok(validSave(old));
 });
 
-test('tiles fall straight through holes; the top live cell of a column spawns', () => {
+test('holes stop tiles: a cell under a hole spawns, nothing falls through', () => {
   const S = mk(['o . o', 'A o B', '. C .']);
-  assert.equal(above(S, 6), 3);           // (2,0) pulls from (1,0)
-  assert.equal(above(S, 7), 1);           // (2,1) pulls from (0,1) through the hole at (1,1)
-  assert.ok(isSpawner(S, 3) && isSpawner(S, 1) && isSpawner(S, 5), 'cells with only holes above spawn');
-  assert.ok(!isSpawner(S, 6) && !isSpawner(S, 7));
+  assert.equal(above(S, 6), 3);            // (2,0) pulls from (1,0)
+  assert.equal(above(S, 7), -1);           // (2,1) sits under the hole at (1,1)
+  assert.ok(isSpawner(S, 3) && isSpawner(S, 1) && isSpawner(S, 5), 'cells under a hole or the top edge spawn');
+  assert.ok(isSpawner(S, 7), 'the cell under the middle hole spawns');
+  assert.ok(!isSpawner(S, 6));
   const steps = []; gravity(S, steps);
-  assert.ok(steps.every(s => s.k !== 'fall' || s.moves.every(m => m.from % 3 === m.to % 3)), 'nothing slides sideways');
+  assert.ok(steps.every(s => s.k !== 'fall' || s.moves.every(m => m.from !== 1)), 'the tile above the hole stays');
+});
+
+test('a wide middle hole: every cell under it spawns and gets a tile', () => {
+  const S = mk(['A B C D E', 'B o o o A', '. . . . .', 'D E A B C', 'E A B C D']);
+  for (const i of [11, 12, 13]) assert.ok(isSpawner(S, i), `cell ${i} under the hole spawns`);
+  const steps = []; gravity(S, steps);
+  for (const i of [10, 11, 12, 13, 14]) assert.ok(S.grid[i], `cell ${i} filled`);
+});
+
+test('with marked spawners nothing changes: no implicit spawner under a hole', () => {
+  const S = mk(['.S .S .S', 'A o B', '. . .']);
+  assert.equal(isSpawner(S, 7), null);
 });
 
 test('with marked spawners a hole row separates regions: nothing falls through it', () => {
