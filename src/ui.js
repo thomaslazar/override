@@ -284,7 +284,8 @@ async function animate(steps, speed = 1){
         for (let d = 0; d <= top; d++) {
           if (d) await wait(d === 1 ? CASCADE_MS[0] : CASCADE_MS[1]);
           const by = s.fired.filter(f => dOf(f.i) === d - 1);
-          await flights(s.rockets?.filter(f => by.some(b => b.i === f.from)));
+          // a rocket combo's flights leave the swap cell, whose specials are not in s.fired: they fly first
+          await flights(s.rockets?.filter(f => d ? by.some(b => b.i === f.from) : !s.fired.some(b => b.i === f.from)));
           by.forEach(fire);
           s.cracked.filter(c => dOf(c.i) === d).forEach(crack);
           s.unlocked.filter(i => dOf(i) === d).forEach(unlock);
