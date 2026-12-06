@@ -242,3 +242,18 @@ test('with marked spawners a hole row separates regions: nothing falls through i
   const steps = []; gravity(S, steps);
   assert.ok(steps.every(s => s.k !== 'fall' || s.moves.every(m => Math.floor(m.from / S.n) > 2)), 'no tile crosses the hole row');
 });
+
+test('a teleporter cut off from its spawners does not cycle tiles slid into its ingress (issue #4)', () => {
+  const S = mk([
+    'AS BS CS DS ES AS BS CS DS',
+    'A! B! #1 C! #B #B #B #B E',
+    'D! . #1 . #B #B #B #B A',
+    'B . . . . . . . #1',
+    'C D #1 . E . . . .',
+    '#1 #1 #1 A B! . . . C',
+    '. C! . #1 A B C D E',
+    '. . . . A B C D E',
+    'o o o o B C D E A'], { tp: [[66, 34], [65, 33], [64, 32], [63, 31]] });
+  const steps = []; gravity(S, steps);
+  assert.ok(steps.length < 40, `settles (${steps.length} steps)`);
+});
