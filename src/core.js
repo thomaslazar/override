@@ -304,8 +304,21 @@ export function gravity(S, steps, calm = false){
     reach[j] = false;
     return reach[j] = !(dead(S, j) || S.enc[j] || S.grid[j]?.lock) && ((spawns[j] ??= !!isSpawner(S, j)) || reaches(up[j] ??= above(S, j)));
   };
-  // whether walking up from j (straight and through teleporters) meets i
-  const downstream = (i, j) => { for (let k = 0; k < n * n && j >= 0; k++) if ((j = up[j] ??= above(S, j)) === i) return true; return false };
+  // whether a tile leaving i can come back round to j: falling (straight, through teleporters) or sliding
+  // diagonally down; without teleporters everything flows down, so a cell above i is never downstream
+  const flow = [], downstream = (i, j) => {
+    if (!flow[i]) {
+      const seen = new Set(), todo = [i];
+      while (todo.length) {
+        const x = todo.pop(), [r, c] = rc(S, x);
+        const next = [r + 1 < n ? x + n : -1, ...(S.tp ?? []).filter(p => p[0] === x).map(p => p[1]),
+          r + 1 < n && c > 0 ? x + n - 1 : -1, r + 1 < n && c + 1 < n ? x + n + 1 : -1];
+        for (const y of next) if (y >= 0 && !dead(S, y) && !seen.has(y) && (y !== x + n || (up[y] ??= above(S, y)) === x)) { seen.add(y); todo.push(y) }
+      }
+      flow[i] = seen;
+    }
+    return flow[i].has(j);
+  };
   // ponytail: pass cap only stops a teleporter loop (layouts.check rejects those) from cycling a gap forever
   for (let pass = 0; pass < 8 * n * n; pass++) {
     const step = { k: 'fall', moves: [], spawns: [] };
