@@ -1,5 +1,6 @@
 // Board templates: whole boards drawn as text, parsed into S fields and validated. Pure.
 import { GENERATED } from './generated-boards.js';
+import { FIELDS } from './generated-fields.js';
 import { dead, gravity, fillBoard, rngFor, above, isSpawner, nbrs } from './core.js';
 
 // Rows of space-separated tokens: '.' live, 'o' hole, '#' block, 'z' live blocker zone, 'S' spawner,
@@ -1856,7 +1857,7 @@ const HAND_MADE = [
     'b2 b1 b2 b1 b2 b1 . . .'),
 ];
 export const HAND = HAND_MADE.length;
-export const TEMPLATES = [...HAND_MADE, ...GENERATED.map(([name, dMin, dMax, tags, mirror, effort, rows, every, sig]) =>
+export const TEMPLATES = [...HAND_MADE, ...[...GENERATED, ...FIELDS].map(([name, dMin, dMax, tags, mirror, effort, rows, every, sig]) =>
   ({ name, dMin, dMax, tags: tags.split(' '), mirror: !!mirror, effort, rows: rows.split('|'), sig, ...(tags.split(' ').includes('drop') ? { every } : {}) }))];
 
 // The template's static S fields. `zone`: cells where blockers may go (the 'z' cells, or every live

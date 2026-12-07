@@ -222,6 +222,29 @@ and drop goals `{ kind: 'drop', d, need, got }`.
 - Balance after tuning: `node tools/sim.mjs 1-300` gives median ratio 100 %, no fallbacks, prepare at most
   2.7 s. A few single levels of a generated board sit below 70 % (one bot sample; the tuned mean is 85 to 95 %).
 
+## Generated box fields (`src/generated-fields.js`, `tools/`)
+
+- `src/generated-fields.js` is data: `FIELDS`, 150 box fields named `f-<number>`, tags `gen field`, in the same
+  entry format as `GENERATED` (provisional band 0.3 to 1, effort 1, `every` 0), sig
+  `field:<lanes>:<shape>:<texture>:<hardness>:<kind>`, header `// last: N`, append-only. `TEMPLATES` appends it
+  after `GENERATED`. It is in `SHELL` (the workflow copies all of `src`).
+- `tools/fieldgen.mjs` (pure) builds one field: `field(w, h, recipe)` gives template rows from one part of each
+  kind in `PARTS`. Lanes (free cells, `+`-joined parts with an optional width: `top`, `top-2`, `bottom`, `left`,
+  `right`, `sides`, `middle-h`, `middle-v`, `two-h`, `bottom+sides`, `middle-h+middle-v` and others) are cut
+  first; the shape (`full`, `circle`, `diamond`, `pyramid-up`/`-down`, `hourglass`, `hourglass-side`, `ring`,
+  `cross`, `stripes`, `frame`, `x`) is a mask over the bounding box of the cells left; the texture (`checker`,
+  `solid`, `stripes-h`, `stripes-v`, `sparse`) keeps some mask cells; hardness sets layers from a box's depth
+  in the mask (`1`, `2`, `3`, `hard-middle` 1 at the edge to 3 inside, `hard-ring` 3 at depth 2 in 1s, `rows`,
+  `cols`, `hard-edge`); the kind makes boxes, cages or both (`mixed`: cages on one parity the texture leaves).
+  `peels(rows)` is the refill rule: a free cell is fed in the top row or when the cell straight or diagonally
+  above is free and fed; a box next to a fed cell opens and counts as free; every box must open. A solid field
+  under a lone bottom lane fails it (nothing would ever refill the lane).
+- `node tools/gen-fields.mjs [--seed N] [--count N]` draws sizes (every plain-board size of levels 11 to 400)
+  and parts at random and keeps a field when its sig and size and its rows (either way round) are new, it
+  passes `check` both ways, boxes and cages cover at least a fifth of the board, and it peels; it stops when
+  the library holds `count` (default 150). `tools/gen-boards.mjs` leaves tag `field` templates out of its shape
+  seeds and sizes.
+
 ## Templates (`src/layouts.js`)
 
 - `TEMPLATES`: whole boards drawn as rows of space-separated tokens (`.` live, `o` hole, `#` block,

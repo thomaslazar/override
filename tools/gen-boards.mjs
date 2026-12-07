@@ -14,9 +14,11 @@ const BAND = { interior: [0, 1, 1], shape: [0.1, 0.9, 0.9], teleport: [0.4, 1, 0
 const PER_BIN = 3;   // boards kept per bin (sig plus size)
 
 // Interior boards in every plain-board size of levels 11 to 400, as often as it occurs; the others in the hand-made sizes.
+// Hand-made boards as shape seeds: box fields (tag 'field') are not shapes.
+const HAND_SHAPES = TEMPLATES.slice(0, HAND).filter(t => !t.tags.includes('field'));
 export const SIZES = {
   interior: Array.from({ length: 390 }, (_, i) => { const p = paramsFor(11 + i); return [p.w, p.h] }),
-  other: TEMPLATES.slice(0, HAND).map(t => { const L = parse(t); return [L.w, L.h] }),
+  other: HAND_SHAPES.map(t => { const L = parse(t); return [L.w, L.h] }),
 };
 export const DEFAULTS = { seed: 1, sizes: SIZES, budgetBytes: 240000, minDistance: 8, stopAfter: 3000, last: 0 };
 
@@ -37,7 +39,7 @@ export function extend(existing, opts = {}){
     masks.set(k, [...(masks.get(k) ?? []), m]);
     if (bin) bins.set(bin, (bins.get(bin) ?? 0) + 1);
   };
-  for (const t of TEMPLATES.slice(0, HAND)) keep(deadMask(t));
+  for (const t of HAND_SHAPES) keep(deadMask(t));
   for (const e of existing) { const m = mask(e); keep(m, binOf(e, m)) }
   let inner = out.filter(e => e[3].split(' ').includes('interior')).length;
   let n = Math.max(last, ...existing.map(e => +e[0].slice(2))), bytes = JSON.stringify(out).length, miss = 0;
