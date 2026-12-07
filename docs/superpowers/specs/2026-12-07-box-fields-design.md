@@ -89,6 +89,8 @@ sizes and hardness patterns, built by a generator.
 - **Existing levels:** everything before the first field level stays exactly as it is. From there, some
   template slots become field boards, which is the point. New random draws are appended after the existing
   ones in each stream, so the other draws (and so the other boards and goals) do not shift.
+- **Tile goal floor:** a field whose teardown (box layers plus cages) is below the level's effort target
+  `8 + 14 d` always gets a tile goal as well, since `effort` scales only that goal; decided without a draw.
 - **Goal draw:** a field branch in `makeAttempt` takes its share from the level's goal stream, appended last.
 - **Slot:** fields are their own slot kind with their own no-repeat window (like interior boards), drawn from
   a new draw appended to `pickBoard`'s stream; mirror alternation as for other templates.

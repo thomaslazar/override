@@ -208,8 +208,10 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   from one draw of the goal stream, taken where other boards draw whether they get a tile goal (so no other
   board's draws move): below .6 a crack goal (every box) and a firewall goal (every cage, when there are any),
   below .85 those plus one tile goal, else only one tile goal (sized as on other templates, never the two-colour
-  split); then the boxes and cages stay as obstacles. Fields are in no pick pool yet (`OPEN` leaves them out),
-  so they come up only through `forceBoard`.
+  split); then the boxes and cages stay as obstacles. A field whose teardown (box layers plus cages) is below the
+  level's effort target `8 + 14 d` gets the tile goal whatever the draw (no extra draw), since `effort` scales only
+  that goal. Fields are not in `OPEN`; they come up through their own run slot (see board picking above) or
+  `forceBoard`.
 
 ## Generated boards (`src/generated-boards.js`, `tools/`)
 
@@ -228,11 +230,13 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   `prepare` takes over 3000 ms, or that reshuffles in 2 of 3 bot games. The band keeps its provisional
   value when all samples land in 60 to 140 %, else it narrows to the passing samples. Progress lives in
   `tools/.tune-state.json` (gitignored); `--resume` continues it and skips names already in it, so remove a
-  name from the file to retune it. A full run takes hours. `--fields` tunes the box fields instead and writes
+  name from the file to retune it. Always pass `--resume`: a run without it rewrites the state file with only
+  the names it tunes. A full run takes hours. `--fields` tunes the box fields instead and writes
   `src/generated-fields.js` with `tools/gen-fields.mjs`'s renderer (same header and `last:`): their levels start at
   `FIELD_FROM` and their band starts at 0 to 1 instead of the provisional .3 to 1, so a field the bot balances at
   low `d` also reaches chapter openings. A field's `effort` only scales its tile goal (the teardown goals come
-  from the boxes and cages drawn), so a field whose teardown alone is too much gets dropped. Hand-made fields
+  from the boxes and cages drawn), so a field whose teardown alone is too much gets dropped (one with too little
+  always gets a tile goal, see goals above). Hand-made fields
   (`checker`) are only reported. Field and board names (`f-`, `g-`) share the state file without colliding.
 - Balance after tuning: `node tools/sim.mjs 1-300` gives median ratio 100 %, no fallbacks, prepare at most
   2.7 s. A few single levels of a generated board sit below 70 % (one bot sample; the tuned mean is 85 to 95 %).

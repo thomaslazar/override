@@ -3,7 +3,8 @@
 // --fields: tune the box fields (src/generated-fields.js) instead of src/generated-boards.js; their levels start at
 // FIELD_FROM and their band starts at 0, so a field that balances at low d also serves chapter openings.
 // --names: tune only these templates (hand-made ones are reported, never written). --dry: write nothing.
-// Progress lives in tools/.tune-state.json (gitignored); --resume continues from it.
+// Progress lives in tools/.tune-state.json (gitignored); --resume continues from it. Always pass --resume: a run
+// without it rewrites the state file with only the names it tunes.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { prepare, forget, pick, CAP } from '../src/bot.js';
 import { move, won, mulberry32, hash } from '../src/core.js';

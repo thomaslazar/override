@@ -240,8 +240,11 @@ export function makeAttempt(level, fails = 0, salt = 0, drop = 0, deal = 0, fb =
   const cracks = S.enc.filter(Boolean).length;
   // a field: about 60 % tear the field down (boxes, and cages when it has any), 25 % that and a tile goal, 15 % only
   // a tile goal (the field an obstacle); its own draw where the other boards draw tileGoal, so they keep their draws
+  // a field whose teardown (box layers plus cages) is below the level's effort target (8 + 14 d) always gets the
+  // tile goal too, as effort scales only that goal; no draw, so no stream moves
   const fieldRoll = field ? gr() : 0, fieldDown = field && fieldRoll < .85;
-  const tileGoal = field ? fieldRoll >= .6 : kinds.length ? (cracks ? 1 : 0) + (fwSpots.length ? 1 : 0) + kinds.length < 3 && gr() < .5
+  const teardown = field ? L.boxes.reduce((s, b) => s + b.hp, 0) + L.cages.length : 0;
+  const tileGoal = field ? fieldRoll >= .6 || teardown < 8 + 14 * p.d : kinds.length ? (cracks ? 1 : 0) + (fwSpots.length ? 1 : 0) + kinds.length < 3 && gr() < .5
     : (cracks ? 1 : 0) + (fwSpots.length ? 1 : 0) < 2 || gr() < .5 || L && cracks + fwSpots.length < n;
   if (!tileGoal && !field) {
     for (let i = 0; i < nn; i++) if (S.enc[i]) S.enc[i] = Math.min(3, S.enc[i] + 1);

@@ -463,6 +463,15 @@ test('field goals: crack (and cage) goals, sometimes a tile goal, sometimes only
   assert.ok(kinds.crack > 90 && kinds.crack < 150 && kinds.mixed > 25 && kinds.mixed < 75 && kinds.tiles > 10 && kinds.tiles < 50, JSON.stringify(kinds));
 });
 
+test('a field with less teardown than the level\'s target always gets a tile goal; a heavy one need not', () => {
+  const goals = (name, level) => { forceBoard({ kind: 'template', name, mirror: false });
+    try { return Array.from({ length: 100 }, (_, salt) => makeAttempt(level, 0, salt).goals.map(x => x.kind)) } finally { forceBoard(null) } };
+  for (const g of goals('f-34', 57)) assert.ok(g.includes('tiles'), JSON.stringify(g));   // 6 hits, target 8 + 14 d
+  const heavy = goals('checker', 31);   // 72 hits at d 0.25
+  assert.ok(heavy.some(g => g.includes('crack') && !g.includes('tiles')));
+  assert.ok(heavy.some(g => g.includes('crack') && g.includes('tiles')));
+});
+
 test('levels keep their board unless they became a field, and fields start at FIELD_FROM', () => {
   const before = JSON.parse(readFileSync(new URL('./fixtures/boards-before-fields.json', import.meta.url)));
   let fields = 0;
