@@ -27,9 +27,12 @@ Read before changing behaviour:
   ratio (need / target), w/m (waves per move) and 4+ (share of moves with 4+ waves), and a summary line.
   `--refill nice` also re-solves with the helpful refill on and prints what it saves.
 - Board library: `node tools/gen-boards.mjs [--seed N] [--stop-after N]` adds generated boards (append-only);
-  `node tools/tune-boards.mjs [--names a,b] [--resume] [--dry]` tunes effort and band with the bot and drops boards
+  `node tools/tune-boards.mjs [--fields] [--names a,b] [--resume] [--dry]` tunes effort and band with the bot and drops boards
   that will not balance (hours for the whole library; progress in `tools/.tune-state.json`, gitignored; to retune a
-  name, delete its entry first).
+  name, delete its entry first; always pass `--resume`, a run without it rewrites the state file with only the new
+  names). `--fields` tunes the box fields in `src/generated-fields.js` instead.
+- Box field library: `node tools/gen-fields.mjs [--seed N] [--count N | --checker N]` fills `src/generated-fields.js` up to `count`
+  fields (default 150, the tuner may drop some; append-only) from the parts in `tools/fieldgen.mjs`; `--checker N` instead appends N pure checker fields.
 - Play log report: `node tools/plays.mjs <file> [file ...]` over logs exported from Settings, by level and by board.
 - Browser checks: headless Chromium with `--virtual-time-budget` stalls the worker; use real time.
   `node tools/shot.mjs <url> <out.png> [--size WxH] [--dpr N] [--won] [--eval JS] [--reduced-motion]`
@@ -47,6 +50,8 @@ Read before changing behaviour:
 - `src/levels.js`: chapters, difficulty, `paramsFor`, `boardFor` (square pattern or template), `makeAttempt`, pure. Tested in `tests/levels.test.mjs`.
 - `src/layouts.js`: board templates (shapes, teleporters, drops), `parse`, `check`, `exitDistance`, pure. Tested in `tests/layouts.test.mjs`.
 - `src/generated-boards.js`: the generated board library (`g-<n>`, tuned data, append-only; in `SHELL`). Built by `tools/gen-boards.mjs`, tuned by `tools/tune-boards.mjs`.
+- `src/generated-fields.js`: the generated box field library (`f-<n>`, tag `field`, append-only; in `SHELL`). Built by `tools/gen-fields.mjs`
+  (parts in `tools/fieldgen.mjs`, tested in `tests/fieldgen.test.mjs`).
 - `src/bot.js`: greedy bot over the core API, pure; sets each attempt's move limit. Tested in
   `tests/bot.test.mjs`. `tools/sim.mjs`: balance report with it.
 - `src/deck.js`: cred, stock, loot and gear offers, pure (`tests/deck.test.mjs`).
@@ -63,7 +68,7 @@ Read before changing behaviour:
 - `fonts/`: Barlow Semi Condensed (latin 400 and 600) and Share Tech Mono (latin 400, terminal text), woff2, self-hosted, with `OFL.txt`.
 - `art/`: generated WebP images (lock plates, deck frame, plug, keys, stickers). Everything drawn on the board is code. `docs/art.md` has the prompts, cut-out steps and rules. All of `art/` and `fonts/` must be in `SHELL` and the workflow copy; `tests/shell.test.mjs` checks this.
 - `manifest.webmanifest`, `sw.js`, `icons/`: PWA. `sw.js` is network first (revalidates; 3 s
-  bounds the wait for response headers only, cache is the offline or slow fallback). `CACHE` is `override-10`; rename it when `sw.js`
+  bounds the wait for response headers only, cache is the offline or slow fallback). `CACHE` is `override-11`; rename it when `sw.js`
   changes how it caches or `SHELL` changes, so `activate` drops the old cache (only `override-`
   caches). `icons/og.png` (1200 x 630) is the link preview card, rendered from `tools/og.html`; not in `SHELL`.
   App icons (a 3 x 3 board with a lit row of three メ; `icon-192.png`, `icon-512.png`, `apple-touch-icon.png` 180, `icon-maskable-512.png`) are rendered
@@ -78,7 +83,7 @@ Read before changing behaviour:
 ## Working rules
 
 - Every `localStorage` key and cache name starts with `override-` (now `override-v1`,
-  `override-run`, `override-lang`, `override-palette`, `override-plays`, `override-best`, `override-deck`, `override-music`, `override-volume`, `override-10`; the old `override-theme` is ignored, not deleted); the origin is shared with
+  `override-run`, `override-lang`, `override-palette`, `override-plays`, `override-best`, `override-deck`, `override-music`, `override-volume`, `override-11`; the old `override-theme` is ignored, not deleted); the origin is shared with
   Kiln and Splice, and `sw.js` only deletes `override-` caches.
 - Conventional Commits. Ask before committing unless the owner has said otherwise for the
   current work. Work happens on one branch per plan, merged into `master` locally; no pull

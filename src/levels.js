@@ -44,27 +44,34 @@ export function paramsFor(level, fails = 0, drop = 0){
 }
 
 /* ---------- boards ---------- */
-// First levels that may use templates, teleporter templates, drop templates (each first on a breather).
-export const SHAPES_FROM = 11, TP_FROM = 16, DROP_FROM = 21;
+// First levels that may use templates, teleporter templates, drop templates (each first on a breather), box fields.
+export const SHAPES_FROM = 11, TP_FROM = 16, DROP_FROM = 21, FIELD_FROM = 26;
 const PATTERNS = ['ring', 'wall', 'cross', 'diagonal', 'pairs'], SPIKE_TAGS = ['walled', 'split', 'funnel'];
 
 // The level's board, from `level` only (its own stream, so the older streams keep their draws).
 // fb 1: a template of a lower band (or the easiest one), fb 2: a square board. `tags`: preferred
 // template tags, by default the tougher ones on every 5th level. Plain slots from SHAPES_FROM take an
 // interior board of their own size about half the time; template slots take a hand-made board 1 in 3.
-// A board is not picked again while it is one of the last WINDOW of its slot kind (template or interior,
+// From FIELD_FROM a template slot becomes a box field 1 in 3 (1 in 2 on a spike); the board it replaces
+// still counts in the template window, so the other levels keep their boards. A field pick takes a pure checker
+// field 1 in 3 when one is in band.
+// A board is not picked again while it is one of the last WINDOW of its slot kind (template, interior, field or checker field,
 // when the pool allows), nor a signature one of the last SIGS, and a flippable one flips side on each use.
-const WINDOW = 50, SIGS = 10, picks = [], uses = new Map();   // picks[l]: level l's own board (fb 0, default tags), filled in level order; uses: name -> its levels
+const WINDOW = 50, SIGS = 10, picks = [], base = [], uses = new Map();   // picks[l]: level l's own board (fb 0, default tags), filled in level order; base[l]: the same without fields; uses: name -> its levels
 const byName = new Map(TEMPLATES.map(t => [t.name, t]));
 const INTERIOR = TEMPLATES.filter(t => t.tags.includes('interior')).map(t => ({ t, w: t.rows[0].trim().split(/\s+/).length, h: t.rows.length }));
+const FIELDS = TEMPLATES.filter(t => t.tags.includes('field') && t.tags.includes('gen'));
+// the pure checker fields (shape full, texture checker): their own pool and window, about 1 in 3 field picks
+const isChecker = t => /^field:[^:]+:full:checker:/.test(t.sig), CHECKER = FIELDS.filter(isChecker), OTHER = FIELDS.filter(t => !isChecker(t));
+const isField = b => b.kind === 'template' && byName.get(b.name).tags.includes('field');
 let forced = null;   // the tuning tool pins one board
 export const forceBoard = b => { forced = b };
 export function boardFor(level, fb = 0, tags){
   if (forced) return TEMPLATES.some(t => t.name === forced.name) ? forced : { kind: 'square', pattern: 'pairs' };
   if (fb === 0 && tags === undefined) {
     for (let l = picks.length || 1; l <= level; l++) {
-      const b = picks[l] = pickBoard(l, 0);
-      if (b.kind === 'template') uses.has(b.name) ? uses.get(b.name).push(l) : uses.set(b.name, [l]);
+      picks[l] = pickBoard(l, 0);
+      for (const b of new Set([base[l], picks[l]])) if (b.kind === 'template') uses.has(b.name) ? uses.get(b.name).push(l) : uses.set(b.name, [l]);
     }
     return picks[level];
   }
@@ -80,23 +87,36 @@ function fresh(pool, prior){
   const sigs = new Set(prior.slice(0, SIGS).map(b => byName.get(b.name)?.sig).filter(Boolean)), unseen = left.filter(t => !sigs.has(t.sig));
   return unseen.length ? unseen : left;
 }
-// Non-interior templates open before TP_FROM, before DROP_FROM and from then on.
-const OPEN = [0, 1, 2].map(g => TEMPLATES.filter(t => !t.tags.includes('interior') && !(t.tags.includes('teleport') && g < 1) && !(t.tags.includes('drop') && g < 2)));
+// Non-interior templates open before TP_FROM, before DROP_FROM and from then on. Box fields have their own slot.
+const OPEN = [0, 1, 2].map(g => TEMPLATES.filter(t => !t.tags.includes('interior') && !t.tags.includes('field') && !(t.tags.includes('teleport') && g < 1) && !(t.tags.includes('drop') && g < 2)));
 function pickBoard(level, fb, tags){
   const r = rngFor(level, 31), square = { kind: 'square', pattern: PATTERNS[Math.floor(r() * PATTERNS.length)] };
   const { pos } = chapterOf(level), d = difficulty(level), roll = r(), pick = r(), low = r(), mirror = r() < .5;
-  const inner = r(), hand = r(), ipick = r();
-  // earlier boards of each slot kind, newest first; 400 levels back bound the scan when interior boards are rare
-  const prior = { template: [], interior: [] };
-  for (let l = level - 1; l >= Math.max(SHAPES_FROM, level - 400) && (prior.template.length < WINDOW || prior.interior.length < WINDOW); l--) {
-    const b = picks[l];
+  const inner = r(), hand = r(), ipick = r(), fdraw = r(), fpick = r(), cdraw = r();
+  // earlier boards of each slot kind, newest first (template and interior from base, so fields shift nothing);
+  // 400 levels back bound the scan when interior boards are rare
+  const prior = { template: [], interior: [], field: [], checker: [] };
+  for (let l = level - 1; l >= Math.max(SHAPES_FROM, level - 400) && Object.values(prior).some(p => p.length < WINDOW); l--) {
+    const fk = isField(picks[l]) && (isChecker(byName.get(picks[l].name)) ? 'checker' : 'field');
+    if (fk && prior[fk].length < WINDOW) prior[fk].push(picks[l]);
+    const b = base[l];
     if (b.kind !== 'template') continue;
     const kind = byName.get(b.name)?.tags.includes('interior') ? 'interior' : 'template';
     if (prior[kind].length < WINDOW) prior[kind].push(b);
   }
-  const use = t => { const prev = uses.get(t.name)?.findLast(l => l < level); return { kind: 'template', name: t.name, mirror: t.mirror && (prev ? !picks[prev].mirror : mirror) } };
+  const use = t => { const prev = uses.get(t.name)?.findLast(l => l < level); return { kind: 'template', name: t.name, mirror: t.mirror && (prev ? !(t.tags.includes('field') ? picks : base)[prev].mirror : mirror) } };
+  const own = fb === 0 && tags === undefined;
   // about 1 in 2 rising to 4 in 5 over a chapter; the first template level always gets one, TP_FROM a teleporter one, DROP_FROM a drop one
-  if (fb === 2 || level < SHAPES_FROM || (level > SHAPES_FROM && level !== TP_FROM && level !== DROP_FROM && roll >= .5 + .3 * (pos - 1) / (CHAPTER - 1))) {
+  const plain = fb === 2 || level < SHAPES_FROM || (level > SHAPES_FROM && level !== TP_FROM && level !== DROP_FROM && roll >= .5 + .3 * (pos - 1) / (CHAPTER - 1));
+  const board = plain ? plainBoard() : templateBoard();
+  if (own) base[level] = board;
+  // a template slot from FIELD_FROM (own board only; the teleporter and drop debuts come before it): a box field 1 in 3, 1 in 2 on a spike
+  if (!own || plain || level < FIELD_FROM || fdraw >= (pos % 5 ? 1 / 3 : .5)) return board;
+  const inBand = t => d >= t.dMin && d <= t.dMax, ck = CHECKER.filter(inBand), other = OTHER.filter(inBand);
+  const fields = ck.length && (cdraw < 1 / 3 || !other.length) ? fresh(ck, prior.checker) : fresh(other, prior.field);
+  return fields.length ? use(fields[Math.floor(fpick * fields.length)]) : board;
+
+  function plainBoard(){
     // a plain slot: half of them (own board only) an interior board of the level's size in band, else the plain board
     if (fb || level < SHAPES_FROM || inner >= .5) return square;
     const { w, h } = paramsFor(level, 0, 0), sized = INTERIOR.filter(x => x.w === w && x.h === h && d >= x.t.dMin && d <= x.t.dMax).map(x => x.t);
@@ -104,24 +124,26 @@ function pickBoard(level, fb, tags){
     const pool = fresh(sized, prior.interior), t = pool[Math.floor(ipick * pool.length)];
     return prior.interior.slice(0, 2).some(b => b.name === t.name) ? square : use(t);
   }
-  const open = OPEN[level < TP_FROM ? 0 : level < DROP_FROM ? 1 : 2];
-  let pool = open.filter(t => d >= t.dMin && d <= t.dMax);
-  tags ??= level === TP_FROM ? ['teleport'] : level === DROP_FROM ? ['drop'] : pos % 5 === 0 ? SPIKE_TAGS : [];
-  const tagged = pool.filter(t => t.tags.some(x => tags.includes(x)));
-  if (tagged.length) pool = tagged;
-  // forced picks (tags) use hand-made and generated boards together; others take a hand-made one 1 in 3, or the other pool when one is empty
-  else if (!tags.length) { const own = pool.filter(t => t.tags.includes('gen') === hand >= 1 / 3); if (own.length) pool = own }
-  if (!pool.length) return square;
-  const before = prior.template, left = fresh(pool, before);
-  let t = left[Math.floor(pick * left.length)];
-  // a thin pool (low difficulty) would repeat one of the last two template boards: a square board instead
-  if (fb === 0 && pos % 5 && level !== TP_FROM && level !== DROP_FROM && before.slice(0, 2).some(b => b.name === t.name)) return square;
-  if (fb === 1) {
-    // same drop-ness, so a fallback never adds or removes a drop goal
-    const kin = open.filter(x => x.tags.includes('drop') === t.tags.includes('drop')), lower = kin.filter(x => x.dMin < t.dMin);
-    t = lower.length ? lower[Math.floor(low * lower.length)] : kin.reduce((a, b) => b.dMin < a.dMin ? b : a);
+  function templateBoard(){
+    const open = OPEN[level < TP_FROM ? 0 : level < DROP_FROM ? 1 : 2];
+    let pool = open.filter(t => d >= t.dMin && d <= t.dMax);
+    tags ??= level === TP_FROM ? ['teleport'] : level === DROP_FROM ? ['drop'] : pos % 5 === 0 ? SPIKE_TAGS : [];
+    const tagged = pool.filter(t => t.tags.some(x => tags.includes(x)));
+    if (tagged.length) pool = tagged;
+    // forced picks (tags) use hand-made and generated boards together; others take a hand-made one 1 in 3, or the other pool when one is empty
+    else if (!tags.length) { const own = pool.filter(t => t.tags.includes('gen') === hand >= 1 / 3); if (own.length) pool = own }
+    if (!pool.length) return square;
+    const before = prior.template, left = fresh(pool, before);
+    let t = left[Math.floor(pick * left.length)];
+    // a thin pool (low difficulty) would repeat one of the last two template boards: a square board instead
+    if (fb === 0 && pos % 5 && level !== TP_FROM && level !== DROP_FROM && before.slice(0, 2).some(b => b.name === t.name)) return square;
+    if (fb === 1) {
+      // same drop-ness, so a fallback never adds or removes a drop goal
+      const kin = open.filter(x => x.tags.includes('drop') === t.tags.includes('drop')), lower = kin.filter(x => x.dMin < t.dMin);
+      t = lower.length ? lower[Math.floor(low * lower.length)] : kin.reduce((a, b) => b.dMin < a.dMin ? b : a);
+    }
+    return use(t);
   }
-  return use(t);
 }
 
 // Order of a square pattern's cells (rows 2 and below): lower scores fill first.
@@ -150,7 +172,7 @@ export function goalColours(level){
 export function makeAttempt(level, fails = 0, salt = 0, drop = 0, deal = 0, fb = 0){
   const p = paramsFor(level, fails, drop), board = boardFor(level, fb);
   const tpl = board.kind === 'template' ? TEMPLATES.find(t => t.name === board.name) : null, L = tpl && parse(tpl, board.mirror);
-  const effort = tpl ? tpl.effort : 1;
+  const effort = tpl ? tpl.effort : 1, field = !!(L?.boxes.length || L?.cages.length);
   const n = L ? L.n : p.n, w = L ? L.w : p.w, h = L ? L.h : p.h, nn = n * n, lr = rngFor(level, salt, 2);
   const order = Array.from({ length: TYPES }, (_, i) => i), tr = rngFor(level, 4);
   for (let j = TYPES - 1; j > 0; j--) { const m = Math.floor(tr() * (j + 1)); [order[j], order[m]] = [order[m], order[j]] }
@@ -174,7 +196,8 @@ export function makeAttempt(level, fails = 0, salt = 0, drop = 0, deal = 0, fb =
   const gr = rngFor(level, salt, 5), wantCrack = p.enc > 0, wantFw = p.fw > 0 && (gr() < .5 || level === FW_FROM) && kinds.length < 2; // the tutorial hint needs a firewall
   const fwSpots = [];
   const inRow = r => S.enc.slice(r * n, r * n + n).filter(Boolean).length;
-  if (L) {
+  if (field) for (const { i, hp } of L.boxes) S.enc[i] = hp;   // a box field: boxes as drawn, layers as drawn
+  else if (L) {
     // templates: blockers only on zone cells, never on a spawner, at most a third of them (a packed zone
     // stalls); counts scaled from paramsFor's w * h plain board to the template's live cells; in a small zone
     // (a walled pocket, under 2n cells) encrypted cells take one hit, as few matches reach it
@@ -220,9 +243,15 @@ export function makeAttempt(level, fails = 0, salt = 0, drop = 0, deal = 0, fb =
   // goals decided here, before the fill: a level with no tile goal ends quickly, as rockets aim at blockers first;
   // blocker-only levels get a layer more on every encrypted cell (up to 3) and twice the firewalls, drop levels the layer
   const cracks = S.enc.filter(Boolean).length;
-  const tileGoal = kinds.length ? (cracks ? 1 : 0) + (fwSpots.length ? 1 : 0) + kinds.length < 3 && gr() < .5
+  // a field: about 60 % tear the field down (boxes, and cages when it has any), 25 % that and a tile goal, 15 % only
+  // a tile goal (the field an obstacle); its own draw where the other boards draw tileGoal, so they keep their draws
+  // a field whose teardown (box layers plus cages) is below the level's effort target (8 + 14 d) always gets the
+  // tile goal too, as effort scales only that goal; no draw, so no stream moves
+  const fieldRoll = field ? gr() : 0, fieldDown = field && fieldRoll < .85;
+  const teardown = field ? L.boxes.reduce((s, b) => s + b.hp, 0) + L.cages.length : 0;
+  const tileGoal = field ? fieldRoll >= .6 || teardown < 8 + 14 * p.d : kinds.length ? (cracks ? 1 : 0) + (fwSpots.length ? 1 : 0) + kinds.length < 3 && gr() < .5
     : (cracks ? 1 : 0) + (fwSpots.length ? 1 : 0) < 2 || gr() < .5 || L && cracks + fwSpots.length < n;
-  if (!tileGoal) {
+  if (!tileGoal && !field) {
     for (let i = 0; i < nn; i++) if (S.enc[i]) S.enc[i] = Math.min(3, S.enc[i] + 1);
     const pool = (L ? L.zone.filter(i => !isSpawner(S, i)) : Array.from({ length: w * (h - 1) }, (_, j) => (1 + Math.floor(j / w)) * n + j % w))
       .filter(i => !S.enc[i] && !fwSpots.includes(i) && !L?.drops.some(x => x.i === i));
@@ -231,19 +260,21 @@ export function makeAttempt(level, fails = 0, salt = 0, drop = 0, deal = 0, fb =
   fillBoard(S, rngFor(level, salt, 3, deal));
   for (const { i, d } of L?.drops ?? []) S.grid[i] = dropTile(S, d);
   for (const i of fwSpots) S.grid[i].lock = true;
+  for (const i of field ? L.cages : []) S.grid[i].lock = true;
   if (!hasMove(S)) reshuffle(S, []);
   S.shuffles = 0;
   const shape = w === h ? 'square' : w > h ? 'wide' : 'tall';
   S.board = L ? board.name : wantCrack || fwSpots.length ? `${shape}:${board.pattern}` : shape;
   // goals
-  if (cracks) S.goals.push({ kind: 'crack', need: cracks, got: 0 });
+  if (cracks && (!field || fieldDown)) S.goals.push({ kind: 'crack', need: cracks, got: 0 });
   if (fwSpots.length) S.goals.push({ kind: 'firewall', need: fwSpots.length, got: 0 });
+  if (fieldDown && L.cages.length) S.goals.push({ kind: 'firewall', need: L.cages.length, got: 0 });
   // a template level with only a few blockers always gets a tile goal too, so it is never near free (drops are work enough)
   if (tileGoal) {
     // goals ignore fails: size from the fails-0 colour count, colours from those that survive easing
     const kBase = paramsFor(level, 0, drop).k, kGoal = Math.max(4, kBase - 1);
     const need = Math.round(effort * GOAL * (15 + 25 * p.d) * 5 / kBase), t = Math.floor(gr() * kGoal);
-    if (p.d > .5 && S.goals.length < 2 && !kinds.length && gr() < .4) {
+    if (p.d > .5 && S.goals.length < 2 && !kinds.length && !field && gr() < .4) {
       const u = (t + 1 + Math.floor(gr() * (kGoal - 1))) % kGoal;
       S.goals.push({ kind: 'tiles', t, need: Math.round(need * .6), got: 0 }, { kind: 'tiles', t: u, need: Math.round(need * .6), got: 0 });
     } else S.goals.push({ kind: 'tiles', t, need, got: 0 });

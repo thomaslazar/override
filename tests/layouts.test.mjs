@@ -169,3 +169,19 @@ test('outline: a plain board is one rectangle; holes touching at a corner keep t
   checkOutline(loops, 14, 'diagonal holes');
   assert.ok(loops.flat().filter(([x, y]) => x === 2 && y === 2).every(p => p[2] === 'in'), 'the pinch point is an inner corner');
 });
+
+test('field tokens: boxes with layers and cages parse and mirror', () => {
+  const t = { name: 'f-test', tags: ['field'], mirror: true, rows: ['. . . .', 'b1 . b3 .', '. c . .', '. . . .'] };
+  const L = parse(t), M = parse(t, true);
+  assert.deepEqual(L.boxes, [{ i: 4, hp: 1 }, { i: 6, hp: 3 }]);
+  assert.deepEqual(L.cages, [9]);
+  assert.deepEqual(M.boxes.map(b => b.i).sort((a, b) => a - b), [5, 7]);
+  assert.deepEqual(M.cages, [10]);
+  // 4 x 4 is under MIN_SIDE: only the size message, nothing about the boxes
+  assert.deepEqual(check(L).filter(m => !m.startsWith('size')), []);
+});
+
+test('check rejects a box that can never be reached', () => {
+  const t = { name: 'f-sealed', tags: ['field'], rows: ['. . . .', 'o o o .', 'o b2 o .', 'o o o .'] };
+  assert.ok(check(parse(t)).some(m => /can never be reached/.test(m)));
+});

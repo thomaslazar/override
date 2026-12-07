@@ -15,12 +15,14 @@ test('every art, font and source file is in SHELL', () => {
 test('the workflow copies art', () => {
   const wf = readFileSync('.github/workflows/pages.yml', 'utf8');
   assert.match(wf.split('\n').find(l => l.includes('cp -r')), / art /);
+  assert.match(wf.split('\n').find(l => l.includes('cp -r')), / src /);   // src/generated-fields.js rides with src
 });
 
-test('cache name is override-10', () => {
-  assert.ok(sw.includes("const CACHE = 'override-10'"));
+test('cache name is override-11', () => {
+  assert.ok(sw.includes("const CACHE = 'override-11'"));
 });
 
-test('generated boards file is in SHELL', () => {
-  assert.ok(sw.match(/const SHELL = \[([\s\S]*?)\];/)[1].includes("'src/generated-boards.js'"));
+test('generated boards and fields files are in SHELL', () => {
+  const shell = sw.match(/const SHELL = \[([\s\S]*?)\];/)[1];
+  assert.ok(shell.includes("'src/generated-boards.js'") && shell.includes("'src/generated-fields.js'"));
 });

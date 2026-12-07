@@ -1,10 +1,13 @@
 // Board templates: whole boards drawn as text, parsed into S fields and validated. Pure.
 import { GENERATED } from './generated-boards.js';
+import { FIELDS } from './generated-fields.js';
 import { dead, gravity, fillBoard, rngFor, above, isSpawner, nbrs } from './core.js';
 
 // Rows of space-separated tokens: '.' live, 'o' hole, '#' block, 'z' live blocker zone, 'S' spawner,
 // 'S0'..'S2' spawner for that drop kind only, 'iA'..'iH' / 'eA'..'eH' teleporter ingress / egress of
-// pair A..H, 'X' drop point, 'D0'..'D2' live cell starting with that drop tile.
+// pair A..H, 'X' drop point, 'D0'..'D2' live cell starting with that drop tile, 'b1'..'b3' live cell with an
+// encrypted box of that many layers, 'c' live cell whose tile starts locked (a cage). A template with boxes or
+// cages is a field (tag 'field'): they are placed exactly as drawn, never at random.
 // With any 'S' only marked cells spawn, so a template with one marks its top row too.
 // `mirror`: the template is not left-right symmetric and may be flipped for variety. `effort`: factor on the
 // level's blocker counts and tile goals, for boards with few cascades (tuned with tools/sim.mjs to need ~ 8 + 14 d).
@@ -1841,19 +1844,31 @@ const HAND_MADE = [
     'o o . . . . . . o',
     'o o o . . . . o o',
     'o o o X . X X o o'), every: 3 },
+  // a hand-made box field: free top row and right columns, a checker of 1- and 2-layer boxes on the rest
+  T('checker', 0.3, 1, ['field'], true, 1,
+    '. . . . . . . . .',
+    'b1 b2 b1 b2 b1 b2 . . .',
+    'b2 b1 b2 b1 b2 b1 . . .',
+    'b1 b2 b1 b2 b1 b2 . . .',
+    'b2 b1 b2 b1 b2 b1 . . .',
+    'b1 b2 b1 b2 b1 b2 . . .',
+    'b2 b1 b2 b1 b2 b1 . . .',
+    'b1 b2 b1 b2 b1 b2 . . .',
+    'b2 b1 b2 b1 b2 b1 . . .'),
 ];
 export const HAND = HAND_MADE.length;
-export const TEMPLATES = [...HAND_MADE, ...GENERATED.map(([name, dMin, dMax, tags, mirror, effort, rows, every, sig]) =>
+export const TEMPLATES = [...HAND_MADE, ...[...GENERATED, ...FIELDS].map(([name, dMin, dMax, tags, mirror, effort, rows, every, sig]) =>
   ({ name, dMin, dMax, tags: tags.split(' '), mirror: !!mirror, effort, rows: rows.split('|'), sig, ...(tags.split(' ').includes('drop') ? { every } : {}) }))];
 
 // The template's static S fields. `zone`: cells where blockers may go (the 'z' cells, or every live
-// cell without a feature when none is marked). `drops`: [{ i, d }] starting drop tiles.
+// cell without a feature when none is marked). `drops`: [{ i, d }] starting drop tiles. `boxes`: [{ i, hp }]
+// placed encrypted boxes, `cages`: [i] placed locked tiles.
 export const MIN_SIDE = 5, MAX_W = 9, MAX_H = 11;
 
 export function parse(t, mirror = false){
   const h = t.rows.length, w = t.rows[0].trim().split(/\s+/).length, n = Math.max(w, h);
   // padding (right of w, below h) stays hole
-  const cell = Array(n * n).fill(1), spawn = [], ins = {}, outs = {}, exit = [], drops = [], zone = [], plain = [];
+  const cell = Array(n * n).fill(1), spawn = [], ins = {}, outs = {}, exit = [], drops = [], zone = [], plain = [], boxes = [], cages = [];
   t.rows.forEach((row, r) => {
     const toks = row.trim().split(/\s+/);
     if (toks.length !== w) throw new Error(`${t.name}: row ${r} has ${toks.length} cells, not ${w}`);
@@ -1874,18 +1889,22 @@ export function parse(t, mirror = false){
         side[m[2]] = i;
       }
       else if ((m = tok.match(/^D([0-2])$/))) drops.push({ i, d: +m[1] });
+      else if ((m = tok.match(/^b([1-3])$/))) boxes.push({ i, hp: +m[1] });
+      else if (tok === 'c') cages.push(i);
       else throw new Error(`${t.name}: bad token ${tok}`);
     });
   });
   const tp = Object.keys(ins).sort().map(k => [ins[k], outs[k] ?? -1]);
   for (const k of Object.keys(outs)) if (!(k in ins)) tp.push([-1, outs[k]]);
-  return { n, w, h, cell: cell.some(x => x) ? cell : undefined, spawn: spawn.length ? spawn : undefined, tp, exit, zone: zone.length ? zone : plain, drops };
+  return { n, w, h, cell: cell.some(x => x) ? cell : undefined, spawn: spawn.length ? spawn : undefined, tp, exit, zone: zone.length ? zone : plain, drops, boxes, cages };
 }
 
 // Problems with a parsed layout, empty when it is fair: size, teleporter pairs complete, on live cells,
 // one pair per cell, no egress that also spawns (it is fed only by its ingress), no gravity loop through
 // a teleporter (filling an empty board does not show one), every spawner and starting drop reaches a drop
-// point (on a board with drop points), every live cell gets a tile from an empty
+// point (on a board with drop points), every box and cage can be reached (a flood from the other live cells
+// through live orthogonal neighbours, teleporters ignored: a box next to a cleared cell can be hit, and once
+// open it opens its neighbours), every live cell gets a tile from an empty
 // board by gravity (straight or diagonal), and a filled board has a legal move.
 export function check(L){
   const { n } = L, w = L.w ?? n, h = L.h ?? n, out = [];
@@ -1893,6 +1912,19 @@ export function check(L){
   const S = { v: 1, level: 1, fails: 0, salt: 0, drop: 0, n, w, h, k: 6, types: [0, 1, 2, 3, 4, 5, 6],
     grid: Array(n * n).fill(null), enc: Array(n * n).fill(0), goals: [], moves: 1, limit: 1, need: 0,
     seed: 1, spawns: 0, shuffles: 0, ids: 0, score: 0, nice: false, cell: L.cell, spawn: L.spawn, tp: L.tp };
+  const placed = [...(L.boxes ?? []).map(b => b.i), ...L.cages ?? []];
+  if (placed.length) {
+    const seen = Array(n * n).fill(false), stack = [];
+    for (let i = 0; i < n * n; i++) if (!dead(S, i) && !placed.includes(i)) { seen[i] = true; stack.push(i) }
+    while (stack.length) {
+      const i = stack.pop(), r = Math.floor(i / n), c = i % n;
+      for (const [rr, cc] of [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]]) {
+        const j = rr * n + cc;
+        if (rr >= 0 && cc >= 0 && rr < h && cc < w && !seen[j] && !dead(S, j)) { seen[j] = true; stack.push(j) }
+      }
+    }
+    for (const i of placed) if (!seen[i]) out.push(`box ${Math.floor(i / n)},${i % n} can never be reached`);
+  }
   for (const s of L.spawn ?? []) if (dead(S, s.i)) out.push(`spawner ${s.i} is a dead cell`);
   const tp = L.tp ?? [], ends = tp.flat();
   if (ends.some(i => i < 0)) out.push('a teleporter pair is incomplete');

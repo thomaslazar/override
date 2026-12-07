@@ -149,14 +149,27 @@ and drop goals `{ kind: 'drop', d, need, got }`.
     when one fits its band; otherwise the plain board.
   - A template slot takes a hand-made board with probability 1/3, else a generated one (tag `gen`); the other
     pool when one is empty. Tag-forced picks (`TP_FROM`, `DROP_FROM`, every 5th level) and `fb` 1 fallbacks use both pools; `forceBoard` (the tuner) pins one board and skips picking.
-  - A board is not picked again within `WINDOW` (50) picks of the same slot kind (template or interior),
+  - From `FIELD_FROM` (26) a template slot (fb 0, default tags) becomes a box
+    field (tags `field` and `gen`; the hand-made `checker` is a test fixture and never picked) when a draw appended to the stream is below 1 / 3 (.5 on
+    every 5th level), picked in band from its own `fresh` window. Fields are never forced by tags and never an
+    `fb` 1 fallback (that keeps the template the slot would have had). The pure checker fields (sig shape `full`,
+    texture `checker`) are a pool of their own: a further draw appended to the stream takes them 1 in 3 when any
+    is in band (always when no other field is), each pool with its own `fresh` window (about a third of the field
+    levels in 26 to 500). The template a field replaced still counts:
+    `boardFor` caches it in `base` next to `picks`, and the template and interior windows and the flip history
+    read `base`, so every non-field level keeps the board it had before fields (`tests/fixtures/boards-before-fields.json`).
+    About 38 field levels in 1 to 300, 76 in 1 to 500. A field needs `d` inside its band like any template, so a
+    level whose `d` no field's band covers (often a chapter opening, at low `d`) gets the template instead. Accepted
+    trade-off: a flippable template whose slot a field took flips in `base` without being shown, so its next use
+    can show the same side as the use before.
+  - A board is not picked again within `WINDOW` (50) picks of the same slot kind (template, interior or field),
     and no shape signature repeats within `SIGS` (10), where the pool allows. A thin pool still falls back to the
     other rule: the pool minus the last picks, at least one board stays.
   - A flippable template flips side on each use. This needs the earlier levels' own boards, so `boardFor` fills a
-    module cache `picks` in level order (fb 0, default tags) and reads it.
+    module cache `picks` (and `base`, the same without fields) in level order (fb 0, default tags) and reads it.
   - A pick that would still repeat one of the last two template boards (a thin pool at low difficulty) gives a
     square board instead (not on spikes, `TP_FROM` or `DROP_FROM`).
-  - Measured over levels 1 to 500: 95 plain, 81 interior, 177 hand-made and 147 generated picks (the rest are
+  - Measured over levels 1 to 500 on `base` (the sequence without fields, before fields existed): 95 plain, 81 interior, 177 hand-made and 147 generated picks (the rest are
     squares, and levels before `SHAPES_FROM`). Interior share of plain slots from level 11 to 500: 49 % (81 of 166).
     Median gap before a board repeats, in picks of its slot kind: template 96, interior 62; plain squares
     (few patterns) 3. Reproduce with a throwaway script over `boardFor`.
@@ -192,6 +205,16 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   colour, or two at 60% each on harder levels). Tile goals show in `goalColours(level)` (`levels.js`): the colour
   slots in `S.types` are remapped (the deal is unchanged) so neighbouring levels never share a goal colour; odd
   levels draw two colours freely, even levels draw from what both odd neighbours leave.
+  Box fields (templates with `b1`..`b3` or `c` cells, tag `field`) skip all of the above placement: boxes go
+  exactly where drawn with the drawn layers, cages are the drawn `c` cells, locked after the fill. No caps, no
+  `p.hp`, no count scaling, no extra layer or firewalls on a level without a tile goal. A field level's goals come
+  from one draw of the goal stream, taken where other boards draw whether they get a tile goal (so no other
+  board's draws move): below .6 a crack goal (every box) and a firewall goal (every cage, when there are any),
+  below .85 those plus one tile goal, else only one tile goal (sized as on other templates, never the two-colour
+  split); then the boxes and cages stay as obstacles. A field whose teardown (box layers plus cages) is below the
+  level's effort target `8 + 14 d` gets the tile goal whatever the draw (no extra draw), since `effort` scales only
+  that goal. Fields are not in `OPEN`; they come up through their own run slot (see board picking above) or
+  `forceBoard`.
 
 ## Generated boards (`src/generated-boards.js`, `tools/`)
 
@@ -204,21 +227,64 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   distinct, binned library (check both mirrors, fill rule, every live cell in a run of 3, at most 2 motif kinds
   and 4 motif instances, interior dead share 4 to 20 %, Hamming distance to every other board above a threshold)
   and rewrites the file with provisional bands and efforts.
-- `node tools/tune-boards.mjs [--names a,b] [--resume] [--dry]` sets each board's `effort`, `dMin` and `dMax`
-  with the bot: it forces the board onto up to 7 levels of its band (`forceBoard`), scales `effort` by
+- `node tools/tune-boards.mjs [--fields] [--names a,b] [--resume] [--dry]` sets each board's `effort`, `dMin` and `dMax`
+  with the bot: it forces the board onto up to 15 levels of its band (`forceBoard`), scales `effort` by
   90 / mean ratio for up to 3 rounds, and drops a board whose mean ratio is outside 70 to 130 %, whose
-  `prepare` takes over 3000 ms, or that reshuffles in 2 of 3 bot games. The band keeps its provisional
-  value when all samples land in 60 to 140 %, else it narrows to the passing samples. Progress lives in
+  `prepare` takes over 3000 ms, or that reshuffles in 2 of 3 bot games. In difficulty order, the longest run of
+  samples within 60 to 140 % sets the band: an end keeps its provisional value when the run reaches the outermost
+  sample, else it is cut at the run's last passing sample, so a failing side moves the band away from it. Progress lives in
   `tools/.tune-state.json` (gitignored); `--resume` continues it and skips names already in it, so remove a
-  name from the file to retune it. A full run takes hours.
+  name from the file to retune it. Always pass `--resume`: a run without it rewrites the state file with only
+  the names it tunes. A full run takes hours. `--fields` tunes the box fields instead and writes
+  `src/generated-fields.js` with `tools/gen-fields.mjs`'s renderer (same header and `last:`): their levels start at
+  `FIELD_FROM` and their band starts at 0 to 1 instead of the provisional .3 to 1, so a field the bot balances at
+  low `d` also reaches chapter openings. A field's `effort` only scales its tile goal (the teardown goals come
+  from the boxes and cages drawn), so a field whose teardown alone is too much gets dropped (one with too little
+  always gets a tile goal, see goals above). Hand-made fields
+  (`checker`) are only reported. Field and board names (`f-`, `g-`) share the state file without colliding.
 - Balance after tuning: `node tools/sim.mjs 1-300` gives median ratio 100 %, no fallbacks, prepare at most
   2.7 s. A few single levels of a generated board sit below 70 % (one bot sample; the tuned mean is 85 to 95 %).
+
+## Generated box fields (`src/generated-fields.js`, `tools/`)
+
+- `src/generated-fields.js` is data: `FIELDS`, 154 box fields (150 generated and 36 pure checker fields; the tuner, `tools/tune-boards.mjs --fields`, dropped 32) named `f-<number>`, tags `gen field`, in the same
+  entry format as `GENERATED` (provisional band 0.3 to 1, effort 1, `every` 0), sig
+  `field:<lanes>:<shape>:<texture>:<hardness>:<kind>`, header `// last: N`, append-only. `TEMPLATES` appends it
+  after `GENERATED`. It is in `SHELL` (the workflow copies all of `src`).
+- `tools/fieldgen.mjs` (pure) builds one field: `field(w, h, recipe)` gives template rows from one part of each
+  kind in `PARTS`. Lanes (free cells, `+`-joined parts with an optional width: `top`, `top-2`, `bottom`, `left`,
+  `right`, `sides`, `middle-h`, `middle-v`, `two-h`, `bottom+sides`, `middle-h+middle-v` and others) are cut
+  first; the shape (`full`, `circle`, `diamond`, `pyramid-up`/`-down`, `hourglass`, `hourglass-side`, `ring`,
+  `cross`, `stripes`, `frame`, `x`) is a mask over the bounding box of the cells left; the texture (`checker`,
+  `solid`, `stripes-h`, `stripes-v`, `sparse`) keeps some mask cells; hardness sets layers from a box's depth
+  in the mask (`1`, `2`, `3`, `hard-middle` 1 at the edge to 3 inside, `hard-ring` 3 at depth 2 in 1s, `rows`,
+  `cols`, `hard-edge`); the kind makes boxes, cages or both (`mixed`: cages on one parity the texture leaves).
+  `peels(rows)` is the refill rule: a free cell is fed in the top row or when the cell straight or diagonally
+  above is free and fed; a box next to a fed cell opens and counts as free; every box must open. A solid field
+  under a lone bottom lane fails it (nothing would ever refill the lane).
+  `shapeFaults(w, h, recipe)` is the look rule: the mask covers at least 40 % of the cells the lanes leave, a
+  silhouette's mask (every shape but `full` and `stripes`) spans at least 4 x 4, and a texture other than
+  `sparse` keeps at least 40 % of the mask.
+- `node tools/gen-fields.mjs [--seed N] [--count N]` draws sizes (every plain-board size of levels 11 to 400)
+  and parts at random from the options used least so far (within 2), a silhouette's texture from solid and
+  checker (twice as often) and the stripes, never sparse. It keeps a field when its sig and size and its rows
+  (either way round) are new, it passes `shapeFaults`, `check` both ways, has at least 6 boxes and cages, and
+  peels; it stops when the library holds `count` (default 150; the tuner may then drop some). To start over, replace the file with
+  `export const FIELDS = [];` (`layouts.js` imports it, so it must exist). `tools/gen-boards.mjs` leaves tag `field` templates out of its shape
+  seeds and sizes.
+- `node tools/gen-fields.mjs --checker N [--seed N]` instead appends `N` pure checker fields (the owner's first
+  drawing): shape `full`, texture `checker`, lanes from `CHECKER.lanes` in `tools/fieldgen.mjs` (`top+right-3`,
+  `top+right-2`, `bottom+sides-2`, `top+sides-2`, `middle-v-2`, `middle-v-3`, `middle-h`, `middle-h-2`,
+  `top+bottom`; mirror covers left and right), hardness `1` (mostly) or `2`, `hard-middle`, `hard-ring` on boards
+  of `HARD_FROM` (63) cells or more, kind mostly `box`. Sizes and lanes are spread over this family alone; the same
+  faults apply. f-151 to f-186 came from it.
 
 ## Templates (`src/layouts.js`)
 
 - `TEMPLATES`: whole boards drawn as rows of space-separated tokens (`.` live, `o` hole, `#` block,
   `z` blocker zone, `S` spawner, `S0`..`S2` drop spawner, `iA`/`eA` teleporter pair, `X` drop point,
-  `D0`..`D2` starting drop tile) with `name`, a difficulty band `dMin`..`dMax`, `tags`, `mirror`
+  `D0`..`D2` starting drop tile, `b1`..`b3` encrypted box with that many layers, `c` cage: a live cell whose tile
+  starts locked) with `name`, a difficulty band `dMin`..`dMax`, `tags`, `mirror`
   (not symmetric, may be flipped) and `effort` (factor on blocker counts and tile goals). Any `S` means only marked cells spawn, so such a template marks
   its top row too. Stage 1 has shapes (notch, pillars, diamond, hourglass, frame) and walled or split
   boards (split, wall, pocket). Teleporter templates mark their spawners explicitly: `crossing` (a
@@ -245,9 +311,11 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   `tower`, `letter`, `lanes`, `snake` are descriptive only (singular, one spelling each). Each was tuned by forcing it onto up to seven levels in its band
   (effort about effort x 90 / average ratio), then checked with `tools/sim.mjs 1-150`.
   Fourth library (30 boards from `docs/research/2026-11-25-board-generator-research.md`, tuned with `tune-boards --dry`):
-  offcut, flight, breach and others. 183 hand-made templates in all.
+  offcut, flight, breach and others. 183 hand-made templates in all, then `checker`, the first box field (a
+  checker of 1- and 2-layer boxes under a free top row, beside three free columns; flippable).
   `TEMPLATES` is `HAND_MADE` followed by `GENERATED` (see Generated boards); `HAND` is the number of hand-made ones.
-- `parse(t, mirror)` gives `{ n, w, h, cell, spawn, tp, exit, zone, drops }`: rows give `h`, tokens per row `w`
+- `parse(t, mirror)` gives `{ n, w, h, cell, spawn, tp, exit, zone, drops, boxes, cages }` (`boxes`: `[{ i, hp }]`,
+  `cages`: `[i]`, empty when none): rows give `h`, tokens per row `w`
   (all rows equal, else it throws), `n = max(w, h)`; cells right of `w` and below `h` are holes in `cell`
   (padding, top left anchor); mirror flips within `w`. `cell` and `spawn` are left
   out when the template needs none (square, no holes). `S.w`, `S.h` are the visible rectangle, `S.n` the grid;
@@ -258,7 +326,9 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   fed by its ingress only), an egress in a gravity loop (walking `above` up from it comes back to it;
   filling an empty board does not show a loop), a live cell that an
   empty board never fills by `gravity` (straight, through teleporters, or diagonal), no legal move after `fillBoard`,
-  and on a board with drop points a spawner or starting drop with no path to one (`exitDistance`). The dummy
+  on a board with drop points a spawner or starting drop with no path to one (`exitDistance`), and a box or cage
+  that can never be reached (`box r,c can never be reached`: a flood from every other live cell through live
+  orthogonal neighbours, teleporters ignored, misses it; checked before the other checks can return early). The dummy
   board has no `drops` schedule, so nothing spawns drops while it settles.
 - `exitDistance(layout, swap = 1)`: cost from each cell to the nearest drop point (`Infinity`: none), cheapest
   paths back from the drop points: 1 per cell a drop falls (through teleporters), `swap` per swap with a
