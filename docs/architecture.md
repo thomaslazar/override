@@ -152,7 +152,10 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   - From `FIELD_FROM` (26) a template slot (fb 0, default tags) becomes a box
     field (tags `field` and `gen`; the hand-made `checker` is a test fixture and never picked) when a draw appended to the stream is below .25 (.5 on
     every 5th level), picked in band from its own `fresh` window. Fields are never forced by tags and never an
-    `fb` 1 fallback (that keeps the template the slot would have had). The template a field replaced still counts:
+    `fb` 1 fallback (that keeps the template the slot would have had). The pure checker fields (sig shape `full`,
+    texture `checker`) are a pool of their own: a further draw appended to the stream takes them 1 in 3 when any
+    is in band (always when no other field is), each pool with its own `fresh` window (about a third of the field
+    levels in 26 to 500). The template a field replaced still counts:
     `boardFor` caches it in `base` next to `picks`, and the template and interior windows and the flip history
     read `base`, so every non-field level keeps the board it had before fields (`tests/fixtures/boards-before-fields.json`).
     About 38 field levels in 1 to 300, 76 in 1 to 500. A field needs `d` inside its band like any template, so a
@@ -243,7 +246,7 @@ and drop goals `{ kind: 'drop', d, need, got }`.
 
 ## Generated box fields (`src/generated-fields.js`, `tools/`)
 
-- `src/generated-fields.js` is data: `FIELDS`, 125 box fields (150 generated, 25 dropped by `tools/tune-boards.mjs --fields`) named `f-<number>`, tags `gen field`, in the same
+- `src/generated-fields.js` is data: `FIELDS`, 161 box fields (150 generated, 25 dropped by `tools/tune-boards.mjs --fields`, then 36 pure checker fields not yet tuned) named `f-<number>`, tags `gen field`, in the same
   entry format as `GENERATED` (provisional band 0.3 to 1, effort 1, `every` 0), sig
   `field:<lanes>:<shape>:<texture>:<hardness>:<kind>`, header `// last: N`, append-only. `TEMPLATES` appends it
   after `GENERATED`. It is in `SHELL` (the workflow copies all of `src`).
@@ -268,6 +271,12 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   peels; it stops when the library holds `count` (default 150; the tuner may then drop some). To start over, replace the file with
   `export const FIELDS = [];` (`layouts.js` imports it, so it must exist). `tools/gen-boards.mjs` leaves tag `field` templates out of its shape
   seeds and sizes.
+- `node tools/gen-fields.mjs --checker N [--seed N]` instead appends `N` pure checker fields (the owner's first
+  drawing): shape `full`, texture `checker`, lanes from `CHECKER.lanes` in `tools/fieldgen.mjs` (`top+right-3`,
+  `top+right-2`, `bottom+sides-2`, `top+sides-2`, `middle-v-2`, `middle-v-3`, `middle-h`, `middle-h-2`,
+  `top+bottom`; mirror covers left and right), hardness `1` (mostly) or `2`, `hard-middle`, `hard-ring` on boards
+  of `HARD_FROM` (63) cells or more, kind mostly `box`. Sizes and lanes are spread over this family alone; the same
+  faults apply. f-151 to f-186 came from it.
 
 ## Templates (`src/layouts.js`)
 

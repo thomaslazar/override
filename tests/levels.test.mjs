@@ -486,3 +486,13 @@ test('no field repeats within its window', () => {
   const seen = [];
   for (let l = FIELD_FROM; l <= 400; l++) { const b = boardFor(l); if (b.kind === 'template' && b.name.startsWith('f-')) { assert.ok(!seen.slice(-20).includes(b.name), `${b.name} at ${l}`); seen.push(b.name) } }
 });
+
+test('pure checker fields take a share of the field levels', () => {
+  let fields = 0, checker = 0;
+  for (let l = 26; l <= 500; l++) {
+    const t = tmplOf(boardFor(l));
+    if (!t?.tags.includes('field')) continue;
+    fields++; if (/^field:[^:]+:full:checker:/.test(t.sig)) checker++;
+  }
+  assert.ok(checker >= .2 * fields && checker <= .5 * fields, `${checker} of ${fields}`);
+});

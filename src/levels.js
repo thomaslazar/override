@@ -53,13 +53,16 @@ const PATTERNS = ['ring', 'wall', 'cross', 'diagonal', 'pairs'], SPIKE_TAGS = ['
 // template tags, by default the tougher ones on every 5th level. Plain slots from SHAPES_FROM take an
 // interior board of their own size about half the time; template slots take a hand-made board 1 in 3.
 // From FIELD_FROM a template slot becomes a box field 1 in 4 (1 in 2 on a spike); the board it replaces
-// still counts in the template window, so the other levels keep their boards.
-// A board is not picked again while it is one of the last WINDOW of its slot kind (template, interior or field,
+// still counts in the template window, so the other levels keep their boards. A field pick takes a pure checker
+// field 1 in 3 when one is in band.
+// A board is not picked again while it is one of the last WINDOW of its slot kind (template, interior, field or checker field,
 // when the pool allows), nor a signature one of the last SIGS, and a flippable one flips side on each use.
 const WINDOW = 50, SIGS = 10, picks = [], base = [], uses = new Map();   // picks[l]: level l's own board (fb 0, default tags), filled in level order; base[l]: the same without fields; uses: name -> its levels
 const byName = new Map(TEMPLATES.map(t => [t.name, t]));
 const INTERIOR = TEMPLATES.filter(t => t.tags.includes('interior')).map(t => ({ t, w: t.rows[0].trim().split(/\s+/).length, h: t.rows.length }));
 const FIELDS = TEMPLATES.filter(t => t.tags.includes('field') && t.tags.includes('gen'));
+// the pure checker fields (shape full, texture checker): their own pool and window, about 1 in 3 field picks
+const isChecker = t => /^field:[^:]+:full:checker:/.test(t.sig), CHECKER = FIELDS.filter(isChecker), OTHER = FIELDS.filter(t => !isChecker(t));
 const isField = b => b.kind === 'template' && byName.get(b.name).tags.includes('field');
 let forced = null;   // the tuning tool pins one board
 export const forceBoard = b => { forced = b };
@@ -89,12 +92,13 @@ const OPEN = [0, 1, 2].map(g => TEMPLATES.filter(t => !t.tags.includes('interior
 function pickBoard(level, fb, tags){
   const r = rngFor(level, 31), square = { kind: 'square', pattern: PATTERNS[Math.floor(r() * PATTERNS.length)] };
   const { pos } = chapterOf(level), d = difficulty(level), roll = r(), pick = r(), low = r(), mirror = r() < .5;
-  const inner = r(), hand = r(), ipick = r(), fdraw = r(), fpick = r();
+  const inner = r(), hand = r(), ipick = r(), fdraw = r(), fpick = r(), cdraw = r();
   // earlier boards of each slot kind, newest first (template and interior from base, so fields shift nothing);
   // 400 levels back bound the scan when interior boards are rare
-  const prior = { template: [], interior: [], field: [] };
+  const prior = { template: [], interior: [], field: [], checker: [] };
   for (let l = level - 1; l >= Math.max(SHAPES_FROM, level - 400) && Object.values(prior).some(p => p.length < WINDOW); l--) {
-    if (isField(picks[l]) && prior.field.length < WINDOW) prior.field.push(picks[l]);
+    const fk = isField(picks[l]) && (isChecker(byName.get(picks[l].name)) ? 'checker' : 'field');
+    if (fk && prior[fk].length < WINDOW) prior[fk].push(picks[l]);
     const b = base[l];
     if (b.kind !== 'template') continue;
     const kind = byName.get(b.name)?.tags.includes('interior') ? 'interior' : 'template';
@@ -108,7 +112,8 @@ function pickBoard(level, fb, tags){
   if (own) base[level] = board;
   // a template slot from FIELD_FROM (own board only; the teleporter and drop debuts come before it): a box field 1 in 4, 1 in 2 on a spike
   if (!own || plain || level < FIELD_FROM || fdraw >= (pos % 5 ? .25 : .5)) return board;
-  const fields = fresh(FIELDS.filter(t => d >= t.dMin && d <= t.dMax), prior.field);
+  const inBand = t => d >= t.dMin && d <= t.dMax, ck = CHECKER.filter(inBand), other = OTHER.filter(inBand);
+  const fields = ck.length && (cdraw < 1 / 3 || !other.length) ? fresh(ck, prior.checker) : fresh(other, prior.field);
   return fields.length ? use(fields[Math.floor(fpick * fields.length)]) : board;
 
   function plainBoard(){

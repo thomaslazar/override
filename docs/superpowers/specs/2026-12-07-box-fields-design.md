@@ -100,6 +100,8 @@ sizes and hardness patterns, built by a generator.
   (a box next to a cleared cell can be hit, and once open it opens its neighbours); every box must be reached.
   `check` and the tune run cover the rest (a legal move after the fill, balance).
 - **Mirror:** `parse` mirrors the new tokens with the row like every other token.
+- **Pure checker family** (owner request 2026-12-08): fields with shape `full`, texture `checker` and wide lanes, as in
+  the first drawing, added to the library (`gen-fields.mjs --checker N`) and given about 1 in 3 field picks, own window.
 
 ## Left to the builder
 
