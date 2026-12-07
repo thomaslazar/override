@@ -59,7 +59,7 @@ const PATTERNS = ['ring', 'wall', 'cross', 'diagonal', 'pairs'], SPIKE_TAGS = ['
 const WINDOW = 50, SIGS = 10, picks = [], base = [], uses = new Map();   // picks[l]: level l's own board (fb 0, default tags), filled in level order; base[l]: the same without fields; uses: name -> its levels
 const byName = new Map(TEMPLATES.map(t => [t.name, t]));
 const INTERIOR = TEMPLATES.filter(t => t.tags.includes('interior')).map(t => ({ t, w: t.rows[0].trim().split(/\s+/).length, h: t.rows.length }));
-const FIELDS = TEMPLATES.filter(t => t.tags.includes('field'));
+const FIELDS = TEMPLATES.filter(t => t.tags.includes('field') && t.tags.includes('gen'));
 const isField = b => b.kind === 'template' && byName.get(b.name).tags.includes('field');
 let forced = null;   // the tuning tool pins one board
 export const forceBoard = b => { forced = b };

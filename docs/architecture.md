@@ -150,7 +150,7 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   - A template slot takes a hand-made board with probability 1/3, else a generated one (tag `gen`); the other
     pool when one is empty. Tag-forced picks (`TP_FROM`, `DROP_FROM`, every 5th level) and `fb` 1 fallbacks use both pools; `forceBoard` (the tuner) pins one board and skips picking.
   - From `FIELD_FROM` (26) a template slot (fb 0, default tags) becomes a box
-    field (tag `field`, the hand-made `checker` included) when a draw appended to the stream is below .25 (.5 on
+    field (tags `field` and `gen`; the hand-made `checker` is a test fixture and never picked) when a draw appended to the stream is below .25 (.5 on
     every 5th level), picked in band from its own `fresh` window. Fields are never forced by tags and never an
     `fb` 1 fallback (that keeps the template the slot would have had). The template a field replaced still counts:
     `boardFor` caches it in `base` next to `picks`, and the template and interior windows and the flip history
@@ -239,7 +239,7 @@ and drop goals `{ kind: 'drop', d, need, got }`.
 
 ## Generated box fields (`src/generated-fields.js`, `tools/`)
 
-- `src/generated-fields.js` is data: `FIELDS`, 150 box fields named `f-<number>`, tags `gen field`, in the same
+- `src/generated-fields.js` is data: `FIELDS`, 126 box fields (150 generated, 24 dropped by `tools/tune-boards.mjs --fields`) named `f-<number>`, tags `gen field`, in the same
   entry format as `GENERATED` (provisional band 0.3 to 1, effort 1, `every` 0), sig
   `field:<lanes>:<shape>:<texture>:<hardness>:<kind>`, header `// last: N`, append-only. `TEMPLATES` appends it
   after `GENERATED`. It is in `SHELL` (the workflow copies all of `src`).
@@ -261,7 +261,7 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   and parts at random from the options used least so far (within 2), a silhouette's texture from solid and
   checker (twice as often) and the stripes, never sparse. It keeps a field when its sig and size and its rows
   (either way round) are new, it passes `shapeFaults`, `check` both ways, has at least 6 boxes and cages, and
-  peels; it stops when the library holds `count` (default 150). To start over, replace the file with
+  peels; it stops when the library holds `count` (default 150; the tuner may then drop some). To start over, replace the file with
   `export const FIELDS = [];` (`layouts.js` imports it, so it must exist). `tools/gen-boards.mjs` leaves tag `field` templates out of its shape
   seeds and sizes.
 

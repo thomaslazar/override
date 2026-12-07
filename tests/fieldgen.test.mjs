@@ -32,8 +32,8 @@ test('a template has boxes or cages exactly when it has tag field', () => {
   for (const t of TEMPLATES) { const L = parse(t); assert.equal(L.boxes.length + L.cages.length > 0, t.tags.includes('field'), t.name) }
 });
 
-test('the library: about 150 fields, f- names, distinct sig and size, all peel', () => {
-  assert.ok(FIELDS.length >= 140, FIELDS.length);
+test('the library: a tuned set of fields (the tuner drops some), f- names, distinct sig and size, all peel', () => {
+  assert.ok(FIELDS.length >= 100, FIELDS.length);
   const bins = new Set();
   for (const [name, , , tags, , , rows, , sig] of FIELDS) {
     assert.match(name, /^f-\d+$/); assert.equal(tags, 'gen field'); assert.match(sig, /^field:/);
