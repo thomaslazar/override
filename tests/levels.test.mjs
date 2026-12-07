@@ -431,3 +431,28 @@ test('a spike-tag board repeats within 50 template picks only after the rest of 
     seq.push(t.name);
   }
 });
+
+/* ---------- box fields ---------- */
+
+test('a field level places its boxes and cages as drawn and keeps them on a retry', () => {
+  forceBoard({ kind: 'template', name: 'checker', mirror: false });
+  const L = parse(TEMPLATES.find(t => t.name === 'checker'));
+  for (const fails of [0, 1, 2]) {
+    const S = makeAttempt(60, fails);
+    for (const { i, hp } of L.boxes) assert.equal(S.enc[i], hp);
+    for (const i of L.cages) assert.ok(S.grid[i].lock);
+    assert.equal(S.enc.filter(Boolean).length, L.boxes.length);
+  }
+  forceBoard(null);
+});
+
+test('field goals: crack (and cage) goals, sometimes a tile goal, sometimes only tiles', () => {
+  forceBoard({ kind: 'template', name: 'checker', mirror: false });
+  const kinds = { crack: 0, mixed: 0, tiles: 0 };
+  for (let salt = 0; salt < 200; salt++) {
+    const g = makeAttempt(60, 0, salt).goals.map(x => x.kind);
+    kinds[g.includes('crack') ? (g.includes('tiles') ? 'mixed' : 'crack') : 'tiles']++;
+  }
+  forceBoard(null);
+  assert.ok(kinds.crack > 90 && kinds.crack < 150 && kinds.mixed > 25 && kinds.mixed < 75 && kinds.tiles > 10 && kinds.tiles < 50, JSON.stringify(kinds));
+});

@@ -192,6 +192,14 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   colour, or two at 60% each on harder levels). Tile goals show in `goalColours(level)` (`levels.js`): the colour
   slots in `S.types` are remapped (the deal is unchanged) so neighbouring levels never share a goal colour; odd
   levels draw two colours freely, even levels draw from what both odd neighbours leave.
+  Box fields (templates with `b1`..`b3` or `c` cells, tag `field`) skip all of the above placement: boxes go
+  exactly where drawn with the drawn layers, cages are the drawn `c` cells, locked after the fill. No caps, no
+  `p.hp`, no count scaling, no extra layer or firewalls on a level without a tile goal. A field level's goals come
+  from one draw of the goal stream, taken where other boards draw whether they get a tile goal (so no other
+  board's draws move): below .6 a crack goal (every box) and a firewall goal (every cage, when there are any),
+  below .85 those plus one tile goal, else only one tile goal (sized as on other templates, never the two-colour
+  split); then the boxes and cages stay as obstacles. Fields are in no pick pool yet (`OPEN` leaves them out),
+  so they come up only through `forceBoard`.
 
 ## Generated boards (`src/generated-boards.js`, `tools/`)
 
@@ -218,7 +226,8 @@ and drop goals `{ kind: 'drop', d, need, got }`.
 
 - `TEMPLATES`: whole boards drawn as rows of space-separated tokens (`.` live, `o` hole, `#` block,
   `z` blocker zone, `S` spawner, `S0`..`S2` drop spawner, `iA`/`eA` teleporter pair, `X` drop point,
-  `D0`..`D2` starting drop tile) with `name`, a difficulty band `dMin`..`dMax`, `tags`, `mirror`
+  `D0`..`D2` starting drop tile, `b1`..`b3` encrypted box with that many layers, `c` cage: a live cell whose tile
+  starts locked) with `name`, a difficulty band `dMin`..`dMax`, `tags`, `mirror`
   (not symmetric, may be flipped) and `effort` (factor on blocker counts and tile goals). Any `S` means only marked cells spawn, so such a template marks
   its top row too. Stage 1 has shapes (notch, pillars, diamond, hourglass, frame) and walled or split
   boards (split, wall, pocket). Teleporter templates mark their spawners explicitly: `crossing` (a
@@ -245,9 +254,11 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   `tower`, `letter`, `lanes`, `snake` are descriptive only (singular, one spelling each). Each was tuned by forcing it onto up to seven levels in its band
   (effort about effort x 90 / average ratio), then checked with `tools/sim.mjs 1-150`.
   Fourth library (30 boards from `docs/research/2026-11-25-board-generator-research.md`, tuned with `tune-boards --dry`):
-  offcut, flight, breach and others. 183 hand-made templates in all.
+  offcut, flight, breach and others. 183 hand-made templates in all, then `checker`, the first box field (a
+  checker of 1- and 2-layer boxes under a free top row, beside three free columns; flippable).
   `TEMPLATES` is `HAND_MADE` followed by `GENERATED` (see Generated boards); `HAND` is the number of hand-made ones.
-- `parse(t, mirror)` gives `{ n, w, h, cell, spawn, tp, exit, zone, drops }`: rows give `h`, tokens per row `w`
+- `parse(t, mirror)` gives `{ n, w, h, cell, spawn, tp, exit, zone, drops, boxes, cages }` (`boxes`: `[{ i, hp }]`,
+  `cages`: `[i]`, empty when none): rows give `h`, tokens per row `w`
   (all rows equal, else it throws), `n = max(w, h)`; cells right of `w` and below `h` are holes in `cell`
   (padding, top left anchor); mirror flips within `w`. `cell` and `spawn` are left
   out when the template needs none (square, no holes). `S.w`, `S.h` are the visible rectangle, `S.n` the grid;
@@ -258,7 +269,9 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   fed by its ingress only), an egress in a gravity loop (walking `above` up from it comes back to it;
   filling an empty board does not show a loop), a live cell that an
   empty board never fills by `gravity` (straight, through teleporters, or diagonal), no legal move after `fillBoard`,
-  and on a board with drop points a spawner or starting drop with no path to one (`exitDistance`). The dummy
+  on a board with drop points a spawner or starting drop with no path to one (`exitDistance`), and a box or cage
+  that can never be reached (`box r,c can never be reached`: a flood from every other live cell through live
+  orthogonal neighbours, teleporters ignored, misses it; checked before the other checks can return early). The dummy
   board has no `drops` schedule, so nothing spawns drops while it settles.
 - `exitDistance(layout, swap = 1)`: cost from each cell to the nearest drop point (`Infinity`: none), cheapest
   paths back from the drop points: 1 per cell a drop falls (through teleporters), `swap` per swap with a
