@@ -6,7 +6,7 @@ the fiction are still working names.
 
 ## Next, in order
 
-Box fields: 157 tuned fields (150 generated plus 36 pure checker fields, 29 dropped by the tuner; pure checker fields take about 1 in 3 field picks) from level 26; the hand-made `checker` is a test fixture the run never picks.
+Box fields: 154 tuned fields (150 generated plus 36 pure checker fields, 32 dropped by the tuner; pure checker fields take about 1 in 3 field picks; a template slot becomes a field 1 in 3) from level 26; the hand-made `checker` is a test fixture the run never picks.
 
 1. **More blockers.** The genre’s usual set, in the fiction:
    - **ICE:** a hardened cell that matches next to it do not touch; only worms, bombs and

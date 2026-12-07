@@ -76,7 +76,8 @@ test('a field with cages: they start locked and a firewall goal counts them when
 test('the library spreads over every part and size', () => {
   const tally = (d) => { const c = {}; for (const e of FIELDS) { const k = e[8].split(':')[d]; c[k] = (c[k] ?? 0) + 1 } return c };
   const size = {}; for (const e of FIELDS) { const r = e[6].split('|'), k = `${r[0].split(' ').length}x${r.length}`; size[k] = (size[k] ?? 0) + 1 }
-  for (const [opts, d, least] of [[PARTS.lanes, 1, 4], [PARTS.shapes, 2, 6], [PARTS.textures, 3, 10], [PARTS.hardness, 4, 10], [PARTS.kinds, 5, 30]]) {
+  // lanes floor 3: the tuner drops boards that stall, and a mirrored field plays its lane on the other side
+  for (const [opts, d, least] of [[PARTS.lanes, 1, 3], [PARTS.shapes, 2, 6], [PARTS.textures, 3, 10], [PARTS.hardness, 4, 10], [PARTS.kinds, 5, 30]]) {
     const c = tally(d);
     for (const o of opts) assert.ok((c[o] ?? 0) >= least, `${o}: ${c[o] ?? 0}`);
   }

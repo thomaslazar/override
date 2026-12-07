@@ -247,7 +247,7 @@ and drop goals `{ kind: 'drop', d, need, got }`.
 
 ## Generated box fields (`src/generated-fields.js`, `tools/`)
 
-- `src/generated-fields.js` is data: `FIELDS`, 157 box fields (150 generated and 36 pure checker fields; the tuner, `tools/tune-boards.mjs --fields`, dropped 29) named `f-<number>`, tags `gen field`, in the same
+- `src/generated-fields.js` is data: `FIELDS`, 154 box fields (150 generated and 36 pure checker fields; the tuner, `tools/tune-boards.mjs --fields`, dropped 32) named `f-<number>`, tags `gen field`, in the same
   entry format as `GENERATED` (provisional band 0.3 to 1, effort 1, `every` 0), sig
   `field:<lanes>:<shape>:<texture>:<hardness>:<kind>`, header `// last: N`, append-only. `TEMPLATES` appends it
   after `GENERATED`. It is in `SHELL` (the workflow copies all of `src`).
