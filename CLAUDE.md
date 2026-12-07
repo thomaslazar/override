@@ -27,9 +27,9 @@ Read before changing behaviour:
   ratio (need / target), w/m (waves per move) and 4+ (share of moves with 4+ waves), and a summary line.
   `--refill nice` also re-solves with the helpful refill on and prints what it saves.
 - Board library: `node tools/gen-boards.mjs [--seed N] [--stop-after N]` adds generated boards (append-only);
-  `node tools/tune-boards.mjs [--names a,b] [--resume] [--dry]` tunes effort and band with the bot and drops boards
+  `node tools/tune-boards.mjs [--fields] [--names a,b] [--resume] [--dry]` tunes effort and band with the bot and drops boards
   that will not balance (hours for the whole library; progress in `tools/.tune-state.json`, gitignored; to retune a
-  name, delete its entry first).
+  name, delete its entry first). `--fields` tunes the box fields in `src/generated-fields.js` instead.
 - Box field library: `node tools/gen-fields.mjs [--seed N] [--count N]` fills `src/generated-fields.js` up to `count`
   fields (default 150; append-only) from the parts in `tools/fieldgen.mjs`.
 - Play log report: `node tools/plays.mjs <file> [file ...]` over logs exported from Settings, by level and by board.

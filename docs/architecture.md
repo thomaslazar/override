@@ -149,13 +149,16 @@ and drop goals `{ kind: 'drop', d, need, got }`.
     when one fits its band; otherwise the plain board.
   - A template slot takes a hand-made board with probability 1/3, else a generated one (tag `gen`); the other
     pool when one is empty. Tag-forced picks (`TP_FROM`, `DROP_FROM`, every 5th level) and `fb` 1 fallbacks use both pools; `forceBoard` (the tuner) pins one board and skips picking.
-  - From `FIELD_FROM` (26) a template slot (fb 0, default tags; not `TP_FROM` or `DROP_FROM`) becomes a box
+  - From `FIELD_FROM` (26) a template slot (fb 0, default tags) becomes a box
     field (tag `field`, the hand-made `checker` included) when a draw appended to the stream is below .25 (.5 on
     every 5th level), picked in band from its own `fresh` window. Fields are never forced by tags and never an
     `fb` 1 fallback (that keeps the template the slot would have had). The template a field replaced still counts:
     `boardFor` caches it in `base` next to `picks`, and the template and interior windows and the flip history
     read `base`, so every non-field level keeps the board it had before fields (`tests/fixtures/boards-before-fields.json`).
-    About 38 field levels in 1 to 300, 76 in 1 to 500.
+    About 38 field levels in 1 to 300, 76 in 1 to 500. A field needs `d` inside its band like any template, so a
+    level whose `d` no field's band covers (often a chapter opening, at low `d`) gets the template instead. Accepted
+    trade-off: a flippable template whose slot a field took flips in `base` without being shown, so its next use
+    can show the same side as the use before.
   - A board is not picked again within `WINDOW` (50) picks of the same slot kind (template, interior or field),
     and no shape signature repeats within `SIGS` (10), where the pool allows. A thin pool still falls back to the
     other rule: the pool minus the last picks, at least one board stays.
@@ -163,7 +166,7 @@ and drop goals `{ kind: 'drop', d, need, got }`.
     module cache `picks` (and `base`, the same without fields) in level order (fb 0, default tags) and reads it.
   - A pick that would still repeat one of the last two template boards (a thin pool at low difficulty) gives a
     square board instead (not on spikes, `TP_FROM` or `DROP_FROM`).
-  - Measured over levels 1 to 500: 95 plain, 81 interior, 177 hand-made and 147 generated picks (the rest are
+  - Measured over levels 1 to 500 on `base` (the sequence without fields, before fields existed): 95 plain, 81 interior, 177 hand-made and 147 generated picks (the rest are
     squares, and levels before `SHAPES_FROM`). Interior share of plain slots from level 11 to 500: 49 % (81 of 166).
     Median gap before a board repeats, in picks of its slot kind: template 96, interior 62; plain squares
     (few patterns) 3. Reproduce with a throwaway script over `boardFor`.
@@ -219,13 +222,18 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   distinct, binned library (check both mirrors, fill rule, every live cell in a run of 3, at most 2 motif kinds
   and 4 motif instances, interior dead share 4 to 20 %, Hamming distance to every other board above a threshold)
   and rewrites the file with provisional bands and efforts.
-- `node tools/tune-boards.mjs [--names a,b] [--resume] [--dry]` sets each board's `effort`, `dMin` and `dMax`
+- `node tools/tune-boards.mjs [--fields] [--names a,b] [--resume] [--dry]` sets each board's `effort`, `dMin` and `dMax`
   with the bot: it forces the board onto up to 7 levels of its band (`forceBoard`), scales `effort` by
   90 / mean ratio for up to 3 rounds, and drops a board whose mean ratio is outside 70 to 130 %, whose
   `prepare` takes over 3000 ms, or that reshuffles in 2 of 3 bot games. The band keeps its provisional
   value when all samples land in 60 to 140 %, else it narrows to the passing samples. Progress lives in
   `tools/.tune-state.json` (gitignored); `--resume` continues it and skips names already in it, so remove a
-  name from the file to retune it. A full run takes hours.
+  name from the file to retune it. A full run takes hours. `--fields` tunes the box fields instead and writes
+  `src/generated-fields.js` with `tools/gen-fields.mjs`'s renderer (same header and `last:`): their levels start at
+  `FIELD_FROM` and their band starts at 0 to 1 instead of the provisional .3 to 1, so a field the bot balances at
+  low `d` also reaches chapter openings. A field's `effort` only scales its tile goal (the teardown goals come
+  from the boxes and cages drawn), so a field whose teardown alone is too much gets dropped. Hand-made fields
+  (`checker`) are only reported. Field and board names (`f-`, `g-`) share the state file without colliding.
 - Balance after tuning: `node tools/sim.mjs 1-300` gives median ratio 100 %, no fallbacks, prepare at most
   2.7 s. A few single levels of a generated board sit below 70 % (one bot sample; the tuned mean is 85 to 95 %).
 

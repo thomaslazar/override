@@ -106,8 +106,8 @@ function pickBoard(level, fb, tags){
   const plain = fb === 2 || level < SHAPES_FROM || (level > SHAPES_FROM && level !== TP_FROM && level !== DROP_FROM && roll >= .5 + .3 * (pos - 1) / (CHAPTER - 1));
   const board = plain ? plainBoard() : templateBoard();
   if (own) base[level] = board;
-  // a template slot from FIELD_FROM (own board only, not the teleporter or drop debut): a box field 1 in 4, 1 in 2 on a spike
-  if (!own || plain || level < FIELD_FROM || level === TP_FROM || level === DROP_FROM || fdraw >= (pos % 5 ? .25 : .5)) return board;
+  // a template slot from FIELD_FROM (own board only; the teleporter and drop debuts come before it): a box field 1 in 4, 1 in 2 on a spike
+  if (!own || plain || level < FIELD_FROM || fdraw >= (pos % 5 ? .25 : .5)) return board;
   const fields = fresh(FIELDS.filter(t => d >= t.dMin && d <= t.dMax), prior.field);
   return fields.length ? use(fields[Math.floor(fpick * fields.length)]) : board;
 
