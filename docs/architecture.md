@@ -239,10 +239,15 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   `peels(rows)` is the refill rule: a free cell is fed in the top row or when the cell straight or diagonally
   above is free and fed; a box next to a fed cell opens and counts as free; every box must open. A solid field
   under a lone bottom lane fails it (nothing would ever refill the lane).
+  `shapeFaults(w, h, recipe)` is the look rule: the mask covers at least 40 % of the cells the lanes leave, a
+  silhouette's mask (every shape but `full` and `stripes`) spans at least 4 x 4, and a texture other than
+  `sparse` keeps at least 40 % of the mask.
 - `node tools/gen-fields.mjs [--seed N] [--count N]` draws sizes (every plain-board size of levels 11 to 400)
-  and parts at random and keeps a field when its sig and size and its rows (either way round) are new, it
-  passes `check` both ways, boxes and cages cover at least a fifth of the board, and it peels; it stops when
-  the library holds `count` (default 150). `tools/gen-boards.mjs` leaves tag `field` templates out of its shape
+  and parts at random from the options used least so far (within 2), a silhouette's texture from solid and
+  checker (twice as often) and the stripes, never sparse. It keeps a field when its sig and size and its rows
+  (either way round) are new, it passes `shapeFaults`, `check` both ways, has at least 6 boxes and cages, and
+  peels; it stops when the library holds `count` (default 150). To start over, replace the file with
+  `export const FIELDS = [];` (`layouts.js` imports it, so it must exist). `tools/gen-boards.mjs` leaves tag `field` templates out of its shape
   seeds and sizes.
 
 ## Templates (`src/layouts.js`)

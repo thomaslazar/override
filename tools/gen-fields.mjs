@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { mulberry32 } from '../src/core.js';
 import { parse, check } from '../src/layouts.js';
-import { PARTS, field, peels } from './fieldgen.mjs';
+import { PARTS, SILHOUETTES, field, peels, shapeFaults } from './fieldgen.mjs';
 import { SIZES } from './gen-boards.mjs';
 
 // Provisional band and effort; tools/tune-boards.mjs replaces them.
@@ -17,29 +17,39 @@ export const FIELD_SIZES = [...new Set(SIZES.interior.map(s => s.join('x')))].so
 export const DEFAULTS = { seed: 1, count: 150, last: 0, stopAfter: 20000 };
 
 const flip = rows => rows.map(r => r.split(' ').reverse().join(' '));
-// Problems with a field's rows, empty when it ships: check both ways, boxes and cages on at least a fifth of
-// the board (and at least 6), so it reads as a field, and it peels.
-export function faults(rows){
-  const out = [], least = Math.max(6, Math.ceil(rows.length * rows[0].split(' ').length / 5));
-  for (const m of [false, true]) { const L = parse({ name: 'f', rows }, m); out.push(...check(L)); if (L.boxes.length + L.cages.length < least) out.push(`fewer than ${least} boxes and cages`) }
+// Problems with a field, empty when it ships: it reads as its shape (shapeFaults), passes check both ways, has
+// at least 6 boxes and cages, and peels.
+export function faults(rows, recipe){
+  const [w, h] = [rows[0].split(' ').length, rows.length], out = recipe ? shapeFaults(w, h, recipe) : [];
+  for (const m of [false, true]) { const L = parse({ name: 'f', rows }, m); out.push(...check(L)); if (L.boxes.length + L.cages.length < 6) out.push('fewer than 6 boxes and cages') }
   if (!peels(rows)) out.push('starves the refill');
   return out;
 }
 
 // `existing` plus new entries in the GENERATED tuple format, until there are `count`: size and parts drawn at
-// random, no two with the same sig and size, no two with the same rows either way round.
+// random from the options used least so far (within 2; any option after 500 misses in a row, so a part that
+// rarely fits cannot stall it), no two with the same sig and size, no two with the same rows either way round.
 export function extend(existing, opts = {}){
   const { seed, count, last, stopAfter } = { ...DEFAULTS, ...opts };
-  const rnd = mulberry32(seed), out = [...existing], bins = new Set(), seen = new Set(), any = a => a[Math.floor(rnd() * a.length)];
-  const keep = (sig, size, rows) => { bins.add(`${sig}:${size}`); seen.add(rows.join('|')); seen.add(flip(rows).join('|')) };
+  const rnd = mulberry32(seed), out = [...existing], bins = new Set(), seen = new Set(), used = new Map(), any = a => a[Math.floor(rnd() * a.length)];
+  const draw = (key, opts) => {
+    const c = opts.map(o => used.get(key(o)) ?? 0), lo = Math.min(...c);
+    return any(miss > 500 ? opts : opts.filter((o, j) => c[j] <= lo + 2));
+  };
+  const keep = (sig, size, rows) => {
+    bins.add(`${sig}:${size}`); seen.add(rows.join('|')); seen.add(flip(rows).join('|'));
+    for (const k of [`size:${size}`, ...sig.split(':').slice(1).map((x, d) => `${d}:${x}`)]) used.set(k, (used.get(k) ?? 0) + 1);
+  };
   for (const e of existing) { const rows = e[6].split('|'); keep(e[8], `${rows[0].split(' ').length}x${rows.length}`, rows) }
-  let n = Math.max(last, ...existing.map(e => +e[0].slice(2))), miss = 0;
+  let n = Math.max(last, ...existing.map(e => +e[0].slice(2))), miss = 0;   // miss: read by draw
   while (out.length < count && miss < stopAfter) {
     miss++;
-    const size = any(FIELD_SIZES), [w, h] = size.split('x').map(Number);
-    const recipe = Object.fromEntries(DIMS.map((k, d) => [k, any(OPTIONS[d])]));
+    const size = draw(s => `size:${s}`, FIELD_SIZES), [w, h] = size.split('x').map(Number);
+    const recipe = Object.fromEntries(DIMS.map((k, d) => [k, draw(o => `${d}:${o}`, OPTIONS[d])]));
+    // a silhouette reads best solid or checkered (twice as often as stripes) and is lost in sparse dots
+    if (SILHOUETTES.includes(recipe.shape)) recipe.texture = any(['solid', 'solid', 'checker', 'checker', 'stripes-h', 'stripes-v']);
     const sig = `field:${DIMS.map(k => recipe[k]).join(':')}`, rows = field(w, h, recipe);
-    if (bins.has(`${sig}:${size}`) || seen.has(rows.join('|')) || faults(rows).length) continue;
+    if (bins.has(`${sig}:${size}`) || seen.has(rows.join('|')) || faults(rows, recipe).length) continue;
     const mirror = flip(rows).join('|') !== rows.join('|') ? 1 : 0;
     out.push([`f-${++n}`, D_MIN, D_MAX, 'gen field', mirror, EFFORT, rows.join('|'), 0, sig]);
     keep(sig, size, rows); miss = 0;

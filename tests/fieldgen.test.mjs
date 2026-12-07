@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PARTS, field, peels } from '../tools/fieldgen.mjs';
+import { PARTS, SILHOUETTES, field, peels, shapeFaults } from '../tools/fieldgen.mjs';
 import { TEMPLATES, parse, check } from '../src/layouts.js';
 import { FIELDS } from '../src/generated-fields.js';
 import { makeAttempt, forceBoard } from '../src/levels.js';
@@ -70,4 +70,27 @@ test('a field with cages: they start locked and a firewall goal counts them when
   }
   forceBoard(null);
   assert.ok(seen > 10, seen);
+});
+
+test('the library spreads over every part and size', () => {
+  const tally = (d) => { const c = {}; for (const e of FIELDS) { const k = e[8].split(':')[d]; c[k] = (c[k] ?? 0) + 1 } return c };
+  const size = {}; for (const e of FIELDS) { const r = e[6].split('|'), k = `${r[0].split(' ').length}x${r.length}`; size[k] = (size[k] ?? 0) + 1 }
+  for (const [opts, d, least] of [[PARTS.lanes, 1, 4], [PARTS.shapes, 2, 6], [PARTS.textures, 3, 10], [PARTS.hardness, 4, 10], [PARTS.kinds, 5, 30]]) {
+    const c = tally(d);
+    for (const o of opts) assert.ok((c[o] ?? 0) >= least, `${o}: ${c[o] ?? 0}`);
+  }
+  assert.ok(Object.keys(size).length >= 10 && Object.values(size).every(v => v >= 5), JSON.stringify(size));
+  for (const e of FIELDS) { const [, , shape, texture] = e[8].split(':'); assert.ok(!(SILHOUETTES.includes(shape) && texture === 'sparse'), e[0]) }
+});
+
+test('shapeFaults: a shape must have room to read as its name', () => {
+  assert.deepEqual(shapeFaults(9, 9, { lanes: 'top', shape: 'circle', texture: 'solid' }), []);
+  assert.ok(shapeFaults(9, 5, { lanes: 'top-3', shape: 'cross', texture: 'solid' }).includes('mask under 4 x 4'));
+  assert.deepEqual(shapeFaults(9, 9, { lanes: 'middle-h', shape: 'diamond', texture: 'stripes-h' }), ['texture keeps under 40 % of the mask']);
+  assert.ok(shapeFaults(9, 9, { lanes: 'top', shape: 'ring', texture: 'stripes-v' }).every(x => x !== 'mask under 4 x 4'));
+  assert.deepEqual(shapeFaults(5, 5, { lanes: 'top-3+bottom-2', shape: 'full', texture: 'solid' }), ['no mask']);   // lanes cover everything
+  for (const [, , , , , , rows, , sig] of FIELDS) {
+    const [, lanes, shape, texture] = sig.split(':'), r = rows.split('|');
+    assert.deepEqual(shapeFaults(r[0].split(' ').length, r.length, { lanes, shape, texture }), [], sig);
+  }
 });

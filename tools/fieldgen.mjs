@@ -63,15 +63,38 @@ const HARDNESS = {
   'hard-edge': d => d === 1 ? 2 : 1,
 };
 
-// Template rows for a w x h field from `recipe` ({ lanes, shape, texture, hardness, kind }).
-export function field(w, h, { lanes, shape, texture, hardness, kind }){
+// The shape's mask (h rows of w booleans) over the cells the lanes leave, and how many cells they leave.
+function maskOf(w, h, lanes, shape){
   const parts = lanes.split('+'), free = (r, c) => parts.some(p => inLane(p, r, c, w, h));
-  const left = [];
+  const left = [], mask = Array.from({ length: h }, () => Array(w).fill(false));
   for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) if (!free(r, c)) left.push([r, c]);
+  if (!left.length) return { mask, left: 0 };   // lanes cover the whole board: no field
   const [r0, r1, c0, c1] = [Math.min(...left.map(x => x[0])), Math.max(...left.map(x => x[0])), Math.min(...left.map(x => x[1])), Math.max(...left.map(x => x[1]))];
   const norm = (x, a, b) => b > a ? 2 * (x - a) / (b - a) - 1 : 0;
-  const mask = Array.from({ length: h }, () => Array(w).fill(false));
   for (const [r, c] of left) mask[r][c] = SHAPES[shape](norm(c, c0, c1), norm(r, r0, r1), r, c);
+  return { mask, left: left.length };
+}
+
+// Shapes whose outline is the point: they need room to read as their name.
+export const SILHOUETTES = ['circle', 'diamond', 'pyramid-up', 'pyramid-down', 'hourglass', 'hourglass-side', 'ring', 'cross', 'frame', 'x'];
+
+// Why a recipe does not read as its shape on a w x h board, empty when it does: the mask covers under 40 % of the
+// cells the lanes leave, a silhouette's mask spans under 4 x 4, or a texture other than sparse keeps under
+// 40 % of the mask (a checker keeps about half).
+export function shapeFaults(w, h, { lanes, shape, texture }){
+  const { mask, left } = maskOf(w, h, lanes, shape), cells = [];
+  mask.forEach((row, r) => row.forEach((x, c) => { if (x) cells.push([r, c]) }));
+  if (!cells.length) return ['no mask'];
+  const out = [], span = k => Math.max(...cells.map(x => x[k])) - Math.min(...cells.map(x => x[k])) + 1;
+  if (cells.length < .4 * left) out.push('mask under 40 % of the field');
+  if (SILHOUETTES.includes(shape) && (span(0) < 4 || span(1) < 4)) out.push('mask under 4 x 4');
+  if (texture !== 'sparse' && cells.filter(([r, c]) => TEXTURES[texture](r, c)).length < .4 * cells.length) out.push('texture keeps under 40 % of the mask');
+  return out;
+}
+
+// Template rows for a w x h field from `recipe` ({ lanes, shape, texture, hardness, kind }).
+export function field(w, h, { lanes, shape, texture, hardness, kind }){
+  const { mask } = maskOf(w, h, lanes, shape);
   // depth: steps to the nearest cell outside the mask (or off the board)
   const depth = Array.from({ length: h }, () => Array(w).fill(0)), q = [];
   for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) if (mask[r][c]
