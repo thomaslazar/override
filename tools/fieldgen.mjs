@@ -14,6 +14,14 @@ export const PARTS = {
   hardness: ['1', '2', '3', 'hard-middle', 'hard-ring', 'rows', 'cols', 'hard-edge'],
   kinds: ['box', 'cage', 'mixed'],
 };
+// The pure checker family (the owner's first drawing): shape full, texture checker, wide lanes; one layer except
+// on boards of 63+ cells (`HARD_FROM`); mostly boxes. A repeated option is drawn more often.
+export const CHECKER = {
+  lanes: ['top+right-3', 'top+right-2', 'bottom+sides-2', 'middle-v-2', 'middle-v-3', 'middle-h', 'middle-h-2', 'top+bottom', 'top+sides-2'],
+  hardness: ['1', '1', '1', '2', 'hard-middle', 'hard-ring'],
+  kinds: ['box', 'box', 'box', 'cage', 'mixed'],
+};
+export const HARD_FROM = 63;
 
 // Whether cell (r, c) of a w x h board is in lane part `p` ('top', 'middle-h-2', ...).
 function inLane(p, r, c, w, h){

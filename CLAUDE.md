@@ -31,8 +31,8 @@ Read before changing behaviour:
   that will not balance (hours for the whole library; progress in `tools/.tune-state.json`, gitignored; to retune a
   name, delete its entry first; always pass `--resume`, a run without it rewrites the state file with only the new
   names). `--fields` tunes the box fields in `src/generated-fields.js` instead.
-- Box field library: `node tools/gen-fields.mjs [--seed N] [--count N]` fills `src/generated-fields.js` up to `count`
-  fields (default 150, the tuner may drop some; append-only) from the parts in `tools/fieldgen.mjs`.
+- Box field library: `node tools/gen-fields.mjs [--seed N] [--count N | --checker N]` fills `src/generated-fields.js` up to `count`
+  fields (default 150, the tuner may drop some; append-only) from the parts in `tools/fieldgen.mjs`; `--checker N` instead appends N pure checker fields.
 - Play log report: `node tools/plays.mjs <file> [file ...]` over logs exported from Settings, by level and by board.
 - Browser checks: headless Chromium with `--virtual-time-budget` stalls the worker; use real time.
   `node tools/shot.mjs <url> <out.png> [--size WxH] [--dpr N] [--won] [--eval JS] [--reduced-motion]`

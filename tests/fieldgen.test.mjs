@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PARTS, SILHOUETTES, field, peels, shapeFaults } from '../tools/fieldgen.mjs';
+import { PARTS, CHECKER, HARD_FROM, SILHOUETTES, field, peels, shapeFaults } from '../tools/fieldgen.mjs';
+import { extend, isChecker } from '../tools/gen-fields.mjs';
 import { TEMPLATES, parse, check } from '../src/layouts.js';
 import { FIELDS } from '../src/generated-fields.js';
 import { makeAttempt, forceBoard } from '../src/levels.js';
@@ -93,4 +94,20 @@ test('shapeFaults: a shape must have room to read as its name', () => {
     const [, lanes, shape, texture] = sig.split(':'), r = rows.split('|');
     assert.deepEqual(shapeFaults(r[0].split(' ').length, r.length, { lanes, shape, texture }), [], sig);
   }
+});
+
+test('the pure checker family: shape full, texture checker, wide lanes, over many sizes', () => {
+  const ck = FIELDS.filter(e => isChecker(e[8]));
+  assert.ok(ck.length >= 25, ck.length);
+  const lanes = new Set(ck.map(e => e[8].split(':')[1])), sizes = new Set(ck.map(e => { const r = e[6].split('|'); return `${r[0].split(' ').length}x${r.length}` }));
+  assert.ok(lanes.size >= 5 && [...lanes].every(x => CHECKER.lanes.includes(x)), [...lanes].join());
+  assert.ok(sizes.size >= 8, [...sizes].join());
+  for (const e of ck) { const r = e[6].split('|'), [w, h] = [r[0].split(' ').length, r.length]; if (w * h < HARD_FROM) assert.equal(e[8].split(':')[4], '1', e[0]) }
+});
+
+test('extend with checker adds that many pure checker fields and leaves the existing ones', () => {
+  const base = FIELDS.slice(0, 20), out = extend(base, { checker: 5, last: 999 });
+  assert.deepEqual(out.slice(0, 20), base);
+  assert.equal(out.length, 25);
+  assert.ok(out.slice(20).every(e => isChecker(e[8]) && +e[0].slice(2) > 999));
 });
