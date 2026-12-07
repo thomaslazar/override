@@ -52,7 +52,7 @@ const PATTERNS = ['ring', 'wall', 'cross', 'diagonal', 'pairs'], SPIKE_TAGS = ['
 // fb 1: a template of a lower band (or the easiest one), fb 2: a square board. `tags`: preferred
 // template tags, by default the tougher ones on every 5th level. Plain slots from SHAPES_FROM take an
 // interior board of their own size about half the time; template slots take a hand-made board 1 in 3.
-// From FIELD_FROM a template slot becomes a box field 1 in 4 (1 in 2 on a spike); the board it replaces
+// From FIELD_FROM a template slot becomes a box field 1 in 3 (1 in 2 on a spike); the board it replaces
 // still counts in the template window, so the other levels keep their boards. A field pick takes a pure checker
 // field 1 in 3 when one is in band.
 // A board is not picked again while it is one of the last WINDOW of its slot kind (template, interior, field or checker field,
@@ -110,8 +110,8 @@ function pickBoard(level, fb, tags){
   const plain = fb === 2 || level < SHAPES_FROM || (level > SHAPES_FROM && level !== TP_FROM && level !== DROP_FROM && roll >= .5 + .3 * (pos - 1) / (CHAPTER - 1));
   const board = plain ? plainBoard() : templateBoard();
   if (own) base[level] = board;
-  // a template slot from FIELD_FROM (own board only; the teleporter and drop debuts come before it): a box field 1 in 4, 1 in 2 on a spike
-  if (!own || plain || level < FIELD_FROM || fdraw >= (pos % 5 ? .25 : .5)) return board;
+  // a template slot from FIELD_FROM (own board only; the teleporter and drop debuts come before it): a box field 1 in 3, 1 in 2 on a spike
+  if (!own || plain || level < FIELD_FROM || fdraw >= (pos % 5 ? 1 / 3 : .5)) return board;
   const inBand = t => d >= t.dMin && d <= t.dMax, ck = CHECKER.filter(inBand), other = OTHER.filter(inBand);
   const fields = ck.length && (cdraw < 1 / 3 || !other.length) ? fresh(ck, prior.checker) : fresh(other, prior.field);
   return fields.length ? use(fields[Math.floor(fpick * fields.length)]) : board;

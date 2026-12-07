@@ -23,7 +23,7 @@ const STATE = new URL('./.tune-state.json', import.meta.url), FILE = new URL(`..
 const state = has('--resume') && existsSync(STATE) ? JSON.parse(readFileSync(STATE, 'utf8')) : {};
 const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
 
-// up to 7 levels (11, or the tag's first level, to 400) in the board's band, spread evenly; an interior board only on its own size
+// up to 15 levels (11, or the tag's first level, to 400) in the board's band, spread evenly; an interior board only on its own size
 function levelsFor(t){
   const { w, h } = parse(t), min = t.tags.includes('field') ? FIELD_FROM : t.tags.includes('drop') ? 21 : t.tags.includes('teleport') ? 16 : 11, ok = [];
   for (let l = min; l <= 400; l++) {
@@ -32,7 +32,7 @@ function levelsFor(t){
     if (t.tags.includes('interior')) { const p = paramsFor(l); if (p.w !== w || p.h !== h) continue }
     ok.push(l);
   }
-  return ok.length <= 7 ? ok : Array.from({ length: 7 }, (_, i) => ok[Math.round(i * (ok.length - 1) / 6)]);
+  return ok.length <= 15 ? ok : Array.from({ length: 15 }, (_, i) => ok[Math.round(i * (ok.length - 1) / 14)]);
 }
 
 // 3 bot games as tools/sim.mjs replays them; how many of them reshuffled
@@ -61,6 +61,17 @@ function measure(t, levels){
   return rows;
 }
 
+// the longest run of samples within 60 to 140 %, in difficulty order; a failing side cuts the band there
+function passingRun(rows){
+  const by = [...rows].sort((a, b) => difficulty(a.l) - difficulty(b.l));
+  let best = [], cur = [];
+  for (const r of by) {
+    if (r.ratio >= 60 && r.ratio <= 140) { cur.push(r); if (cur.length > best.length) best = cur.slice() }
+    else cur = [];
+  }
+  return { run: best, lo: best[0] === by[0], hi: best.at(-1) === by.at(-1) };
+}
+
 function tune(t){
   const before = { effort: t.effort, dMin: t.dMin, dMax: t.dMax };
   if (fields) t.dMin = 0;   // the provisional .3 would keep fields out of chapter openings; the samples decide
@@ -75,13 +86,13 @@ function tune(t){
       t.effort = Math.round(t.effort * 90 / m * 100) / 100;
     }
     const slow = Math.max(...rows.map(r => r.ms)), shuf = reshuffled(rows[rows.length >> 1].S);
-    const inBand = rows.filter(r => r.ratio >= 60 && r.ratio <= 140).map(r => difficulty(r.l));
-    // every sample passed: keep the provisional band, the samples rarely span all of it
-    const keep = inBand.length === rows.length;
+    const { run, lo, hi } = passingRun(rows);
     const drop = m < 70 || m > 130 ? `mean ratio ${m.toFixed(0)}%` : slow > 3000 ? `prepare ${slow} ms` : shuf >= 2 ? `reshuffles in ${shuf} of 3 games`
-      : !inBand.length ? 'no level within 60 to 140%' : null;
+      : !run.length ? 'no level within 60 to 140%' : null;
+    // an end of the band stays provisional when the run reaches the outermost sample, the samples rarely span all of it
     return { before, hand, effort: t.effort, ratio: Math.round(m), levels: levels.length, slow, shuf, drop,
-      dMin: keep ? t.dMin : inBand.length ? Math.floor(Math.min(...inBand) * 100) / 100 : t.dMin, dMax: keep ? t.dMax : inBand.length ? Math.ceil(Math.max(...inBand) * 100) / 100 : t.dMax };
+      dMin: !run.length || lo ? t.dMin : Math.floor(difficulty(run[0].l) * 100) / 100,
+      dMax: !run.length || hi ? t.dMax : Math.ceil(difficulty(run.at(-1).l) * 100) / 100 };
   } finally { forceBoard(null) }
 }
 
