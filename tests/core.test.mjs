@@ -337,3 +337,17 @@ test('every source takes a layer: the match next to a box and the worm it fires 
   const w = r.steps.find(s => s.k === 'wave');
   assert.deepEqual(w.cracked.filter(c => c.i === 5).map(c => c.hp), [1, 0]);
 });
+
+test('a chained rocket still targets a box that has layers left after the wave\'s other hits', () => {
+  const S = mk(['B C D E', 'C #3 E F', 'A Av B C', 'E Fr A D']);
+  const r = move(S, 10, 14);
+  const w = r.steps.find(s => s.k === 'wave');
+  assert.ok(w.rockets.some(f => f.to === 5), 'the rocket aims at the box');
+  assert.deepEqual(w.cracked.filter(c => c.i === 5).map(c => c.hp), [2, 1, 0]);
+});
+
+test('a rocket does not target a box the wave already cracks open', () => {
+  const S = mk(['B C D E', 'C #2 E F', 'A Av B C', 'E Fr A D']);
+  const w = move(S, 10, 14).steps.find(s => s.k === 'wave');
+  assert.ok(!w.rockets.some(f => f.to === 5));
+});

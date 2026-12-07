@@ -214,12 +214,13 @@ function square(S, i, d){
   return out;
 }
 // Up to `count` distinct cells a rocket fired from `from` hits, by tier: firewalled tiles, encrypted cells, tiles a
-// tile goal still needs, the tile under a drop, any other tile. Never a dead cell, a drop, `from` or a cell in `exclude`.
-export function rocketTargets(S, from, count, exclude){
+// tile goal still needs, the tile under a drop, any other tile. Never a dead cell, a drop, `from` or a cell in `exclude`;
+// an encrypted cell instead stays a target while it has more layers than `taken(i)`, the hits it already gets this wave.
+export function rocketTargets(S, from, count, exclude, taken = () => 0){
   const tiers = [[], [], [], [], []];
   for (let i = 0; i < S.n * S.n; i++) {
     const x = S.grid[i];
-    if (i === from || exclude.has(i) || dead(S, i) || isDrop(x) || !(x || S.enc[i])) continue;
+    if (i === from || dead(S, i) || isDrop(x) || !(x || S.enc[i]) || (S.enc[i] ? S.enc[i] <= taken(i) : exclude.has(i))) continue;
     tiers[x?.lock ? 0 : S.enc[i] ? 1 : x.s !== 'z' && S.goals.some(g => g.kind === 'tiles' && g.t === x.t && g.got < g.need) ? 2
       : isDrop(S.grid[i - S.n]) ? 3 : 4].push(i);
   }
@@ -228,13 +229,13 @@ export function rocketTargets(S, from, count, exclude){
     out.push(tier.splice(Math.floor(rngFor(S.seed, 19, S.spawns, from, out.length)() * tier.length), 1)[0]);
   return out;
 }
-// Cells a fired special clears; `cells` is the wave's set so far (rocket targets skip it).
-function area(S, i, x, cells){
+// Cells a fired special clears; `cells` is the wave's set so far (rocket targets skip it), `taken` as in rocketTargets.
+function area(S, i, x, cells, taken){
   const [r, c] = rc(S, i), n = S.n;
   if (x.s === 'h') return range(0, n).map(k => r * n + k);
   if (x.s === 'v') return range(0, n).map(k => k * n + c);
   if (x.s === 'b') return square(S, i, 1);
-  if (x.s === 'r') return rocketTargets(S, i, 3, cells);
+  if (x.s === 'r') return rocketTargets(S, i, 3, cells, taken);
   const t = x.target ?? randomColour(S, x.id);   // zero-day: the swapped tile's colour, else a random one
   return range(0, n * n).filter(j => S.grid[j] && S.grid[j].s !== 'z' && S.grid[j].t === t);
 }
@@ -258,11 +259,12 @@ function wave(S, cells, matched, creates, fired = new Set(), chain = 1){
   // it once, each blast covering it once)
   const hits = new Map(), hitAt = (j, d) => { if (!hits.has(j)) hits.set(j, []); hits.get(j).push(d) };
   for (const i of cells) if (S.enc[i]) hitAt(i, 0);
+  const taken = j => (hits.get(j)?.length ?? 0) + (nbrs(S, j).some(k => near.has(k)) ? 1 : 0);
   while (queue.length) {
     const i = queue.pop(), x = S.grid[i];
     if (!x || !x.s || fired.has(x.id)) continue;
     fired.add(x.id); step.fired.push({ i, s: x.s });
-    const a = area(S, i, x, cells);
+    const a = area(S, i, x, cells, taken);
     if (x.s === 'r') (step.rockets ??= []).push(...a.map(to => ({ from: i, to })));   // flights, for the UI
     if (x.s === 'z') a.forEach(j => near.add(j));   // a zero-day's tiles count as matched
     for (const j of a) {
