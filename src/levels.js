@@ -44,27 +44,31 @@ export function paramsFor(level, fails = 0, drop = 0){
 }
 
 /* ---------- boards ---------- */
-// First levels that may use templates, teleporter templates, drop templates (each first on a breather).
-export const SHAPES_FROM = 11, TP_FROM = 16, DROP_FROM = 21;
+// First levels that may use templates, teleporter templates, drop templates (each first on a breather), box fields.
+export const SHAPES_FROM = 11, TP_FROM = 16, DROP_FROM = 21, FIELD_FROM = 26;
 const PATTERNS = ['ring', 'wall', 'cross', 'diagonal', 'pairs'], SPIKE_TAGS = ['walled', 'split', 'funnel'];
 
 // The level's board, from `level` only (its own stream, so the older streams keep their draws).
 // fb 1: a template of a lower band (or the easiest one), fb 2: a square board. `tags`: preferred
 // template tags, by default the tougher ones on every 5th level. Plain slots from SHAPES_FROM take an
 // interior board of their own size about half the time; template slots take a hand-made board 1 in 3.
-// A board is not picked again while it is one of the last WINDOW of its slot kind (template or interior,
+// From FIELD_FROM a template slot becomes a box field 1 in 4 (1 in 2 on a spike); the board it replaces
+// still counts in the template window, so the other levels keep their boards.
+// A board is not picked again while it is one of the last WINDOW of its slot kind (template, interior or field,
 // when the pool allows), nor a signature one of the last SIGS, and a flippable one flips side on each use.
-const WINDOW = 50, SIGS = 10, picks = [], uses = new Map();   // picks[l]: level l's own board (fb 0, default tags), filled in level order; uses: name -> its levels
+const WINDOW = 50, SIGS = 10, picks = [], base = [], uses = new Map();   // picks[l]: level l's own board (fb 0, default tags), filled in level order; base[l]: the same without fields; uses: name -> its levels
 const byName = new Map(TEMPLATES.map(t => [t.name, t]));
 const INTERIOR = TEMPLATES.filter(t => t.tags.includes('interior')).map(t => ({ t, w: t.rows[0].trim().split(/\s+/).length, h: t.rows.length }));
+const FIELDS = TEMPLATES.filter(t => t.tags.includes('field'));
+const isField = b => b.kind === 'template' && byName.get(b.name).tags.includes('field');
 let forced = null;   // the tuning tool pins one board
 export const forceBoard = b => { forced = b };
 export function boardFor(level, fb = 0, tags){
   if (forced) return TEMPLATES.some(t => t.name === forced.name) ? forced : { kind: 'square', pattern: 'pairs' };
   if (fb === 0 && tags === undefined) {
     for (let l = picks.length || 1; l <= level; l++) {
-      const b = picks[l] = pickBoard(l, 0);
-      if (b.kind === 'template') uses.has(b.name) ? uses.get(b.name).push(l) : uses.set(b.name, [l]);
+      picks[l] = pickBoard(l, 0);
+      for (const b of new Set([base[l], picks[l]])) if (b.kind === 'template') uses.has(b.name) ? uses.get(b.name).push(l) : uses.set(b.name, [l]);
     }
     return picks[level];
   }
@@ -80,23 +84,34 @@ function fresh(pool, prior){
   const sigs = new Set(prior.slice(0, SIGS).map(b => byName.get(b.name)?.sig).filter(Boolean)), unseen = left.filter(t => !sigs.has(t.sig));
   return unseen.length ? unseen : left;
 }
-// Non-interior templates open before TP_FROM, before DROP_FROM and from then on. Box fields are in no pool yet.
+// Non-interior templates open before TP_FROM, before DROP_FROM and from then on. Box fields have their own slot.
 const OPEN = [0, 1, 2].map(g => TEMPLATES.filter(t => !t.tags.includes('interior') && !t.tags.includes('field') && !(t.tags.includes('teleport') && g < 1) && !(t.tags.includes('drop') && g < 2)));
 function pickBoard(level, fb, tags){
   const r = rngFor(level, 31), square = { kind: 'square', pattern: PATTERNS[Math.floor(r() * PATTERNS.length)] };
   const { pos } = chapterOf(level), d = difficulty(level), roll = r(), pick = r(), low = r(), mirror = r() < .5;
-  const inner = r(), hand = r(), ipick = r();
-  // earlier boards of each slot kind, newest first; 400 levels back bound the scan when interior boards are rare
-  const prior = { template: [], interior: [] };
-  for (let l = level - 1; l >= Math.max(SHAPES_FROM, level - 400) && (prior.template.length < WINDOW || prior.interior.length < WINDOW); l--) {
-    const b = picks[l];
+  const inner = r(), hand = r(), ipick = r(), fdraw = r(), fpick = r();
+  // earlier boards of each slot kind, newest first (template and interior from base, so fields shift nothing);
+  // 400 levels back bound the scan when interior boards are rare
+  const prior = { template: [], interior: [], field: [] };
+  for (let l = level - 1; l >= Math.max(SHAPES_FROM, level - 400) && Object.values(prior).some(p => p.length < WINDOW); l--) {
+    if (isField(picks[l]) && prior.field.length < WINDOW) prior.field.push(picks[l]);
+    const b = base[l];
     if (b.kind !== 'template') continue;
     const kind = byName.get(b.name)?.tags.includes('interior') ? 'interior' : 'template';
     if (prior[kind].length < WINDOW) prior[kind].push(b);
   }
-  const use = t => { const prev = uses.get(t.name)?.findLast(l => l < level); return { kind: 'template', name: t.name, mirror: t.mirror && (prev ? !picks[prev].mirror : mirror) } };
+  const use = t => { const prev = uses.get(t.name)?.findLast(l => l < level); return { kind: 'template', name: t.name, mirror: t.mirror && (prev ? !(t.tags.includes('field') ? picks : base)[prev].mirror : mirror) } };
+  const own = fb === 0 && tags === undefined;
   // about 1 in 2 rising to 4 in 5 over a chapter; the first template level always gets one, TP_FROM a teleporter one, DROP_FROM a drop one
-  if (fb === 2 || level < SHAPES_FROM || (level > SHAPES_FROM && level !== TP_FROM && level !== DROP_FROM && roll >= .5 + .3 * (pos - 1) / (CHAPTER - 1))) {
+  const plain = fb === 2 || level < SHAPES_FROM || (level > SHAPES_FROM && level !== TP_FROM && level !== DROP_FROM && roll >= .5 + .3 * (pos - 1) / (CHAPTER - 1));
+  const board = plain ? plainBoard() : templateBoard();
+  if (own) base[level] = board;
+  // a template slot from FIELD_FROM (own board only, not the teleporter or drop debut): a box field 1 in 4, 1 in 2 on a spike
+  if (!own || plain || level < FIELD_FROM || level === TP_FROM || level === DROP_FROM || fdraw >= (pos % 5 ? .25 : .5)) return board;
+  const fields = fresh(FIELDS.filter(t => d >= t.dMin && d <= t.dMax), prior.field);
+  return fields.length ? use(fields[Math.floor(fpick * fields.length)]) : board;
+
+  function plainBoard(){
     // a plain slot: half of them (own board only) an interior board of the level's size in band, else the plain board
     if (fb || level < SHAPES_FROM || inner >= .5) return square;
     const { w, h } = paramsFor(level, 0, 0), sized = INTERIOR.filter(x => x.w === w && x.h === h && d >= x.t.dMin && d <= x.t.dMax).map(x => x.t);
@@ -104,24 +119,26 @@ function pickBoard(level, fb, tags){
     const pool = fresh(sized, prior.interior), t = pool[Math.floor(ipick * pool.length)];
     return prior.interior.slice(0, 2).some(b => b.name === t.name) ? square : use(t);
   }
-  const open = OPEN[level < TP_FROM ? 0 : level < DROP_FROM ? 1 : 2];
-  let pool = open.filter(t => d >= t.dMin && d <= t.dMax);
-  tags ??= level === TP_FROM ? ['teleport'] : level === DROP_FROM ? ['drop'] : pos % 5 === 0 ? SPIKE_TAGS : [];
-  const tagged = pool.filter(t => t.tags.some(x => tags.includes(x)));
-  if (tagged.length) pool = tagged;
-  // forced picks (tags) use hand-made and generated boards together; others take a hand-made one 1 in 3, or the other pool when one is empty
-  else if (!tags.length) { const own = pool.filter(t => t.tags.includes('gen') === hand >= 1 / 3); if (own.length) pool = own }
-  if (!pool.length) return square;
-  const before = prior.template, left = fresh(pool, before);
-  let t = left[Math.floor(pick * left.length)];
-  // a thin pool (low difficulty) would repeat one of the last two template boards: a square board instead
-  if (fb === 0 && pos % 5 && level !== TP_FROM && level !== DROP_FROM && before.slice(0, 2).some(b => b.name === t.name)) return square;
-  if (fb === 1) {
-    // same drop-ness, so a fallback never adds or removes a drop goal
-    const kin = open.filter(x => x.tags.includes('drop') === t.tags.includes('drop')), lower = kin.filter(x => x.dMin < t.dMin);
-    t = lower.length ? lower[Math.floor(low * lower.length)] : kin.reduce((a, b) => b.dMin < a.dMin ? b : a);
+  function templateBoard(){
+    const open = OPEN[level < TP_FROM ? 0 : level < DROP_FROM ? 1 : 2];
+    let pool = open.filter(t => d >= t.dMin && d <= t.dMax);
+    tags ??= level === TP_FROM ? ['teleport'] : level === DROP_FROM ? ['drop'] : pos % 5 === 0 ? SPIKE_TAGS : [];
+    const tagged = pool.filter(t => t.tags.some(x => tags.includes(x)));
+    if (tagged.length) pool = tagged;
+    // forced picks (tags) use hand-made and generated boards together; others take a hand-made one 1 in 3, or the other pool when one is empty
+    else if (!tags.length) { const own = pool.filter(t => t.tags.includes('gen') === hand >= 1 / 3); if (own.length) pool = own }
+    if (!pool.length) return square;
+    const before = prior.template, left = fresh(pool, before);
+    let t = left[Math.floor(pick * left.length)];
+    // a thin pool (low difficulty) would repeat one of the last two template boards: a square board instead
+    if (fb === 0 && pos % 5 && level !== TP_FROM && level !== DROP_FROM && before.slice(0, 2).some(b => b.name === t.name)) return square;
+    if (fb === 1) {
+      // same drop-ness, so a fallback never adds or removes a drop goal
+      const kin = open.filter(x => x.tags.includes('drop') === t.tags.includes('drop')), lower = kin.filter(x => x.dMin < t.dMin);
+      t = lower.length ? lower[Math.floor(low * lower.length)] : kin.reduce((a, b) => b.dMin < a.dMin ? b : a);
+    }
+    return use(t);
   }
-  return use(t);
 }
 
 // Order of a square pattern's cells (rows 2 and below): lower scores fill first.

@@ -149,11 +149,18 @@ and drop goals `{ kind: 'drop', d, need, got }`.
     when one fits its band; otherwise the plain board.
   - A template slot takes a hand-made board with probability 1/3, else a generated one (tag `gen`); the other
     pool when one is empty. Tag-forced picks (`TP_FROM`, `DROP_FROM`, every 5th level) and `fb` 1 fallbacks use both pools; `forceBoard` (the tuner) pins one board and skips picking.
-  - A board is not picked again within `WINDOW` (50) picks of the same slot kind (template or interior),
+  - From `FIELD_FROM` (26) a template slot (fb 0, default tags; not `TP_FROM` or `DROP_FROM`) becomes a box
+    field (tag `field`, the hand-made `checker` included) when a draw appended to the stream is below .25 (.5 on
+    every 5th level), picked in band from its own `fresh` window. Fields are never forced by tags and never an
+    `fb` 1 fallback (that keeps the template the slot would have had). The template a field replaced still counts:
+    `boardFor` caches it in `base` next to `picks`, and the template and interior windows and the flip history
+    read `base`, so every non-field level keeps the board it had before fields (`tests/fixtures/boards-before-fields.json`).
+    About 38 field levels in 1 to 300, 76 in 1 to 500.
+  - A board is not picked again within `WINDOW` (50) picks of the same slot kind (template, interior or field),
     and no shape signature repeats within `SIGS` (10), where the pool allows. A thin pool still falls back to the
     other rule: the pool minus the last picks, at least one board stays.
   - A flippable template flips side on each use. This needs the earlier levels' own boards, so `boardFor` fills a
-    module cache `picks` in level order (fb 0, default tags) and reads it.
+    module cache `picks` (and `base`, the same without fields) in level order (fb 0, default tags) and reads it.
   - A pick that would still repeat one of the last two template boards (a thin pool at low difficulty) gives a
     square board instead (not on spikes, `TP_FROM` or `DROP_FROM`).
   - Measured over levels 1 to 500: 95 plain, 81 interior, 177 hand-made and 147 generated picks (the rest are

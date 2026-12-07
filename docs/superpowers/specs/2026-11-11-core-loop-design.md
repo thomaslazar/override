@@ -47,6 +47,8 @@ look, translations beyond English, an "easier retries" switch.
   (circle, square, triangle, diamond, plus, hexagon, star), so play works without colour vision.
   A level uses the first `colours` types of a seeded order.
 - A cell holds a tile, is an encrypted cell (no tile), or is empty (a pocket, see Gravity).
+- Field boards (from level 26, see `2026-12-07-box-fields-design.md`): about 1 in 4 template slots,
+  1 in 2 on a spike, take a box field, with its boxes and cages placed as drawn.
 
 ### Moves
 

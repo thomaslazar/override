@@ -1,12 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { forceBoard, chapterOf, difficulty, breather, paramsFor, makeAttempt, GOAL, ENC_FROM, FW_FROM, MAX_LEVEL, clampLevel, boardFor, SHAPES_FROM, TP_FROM, DROP_FROM } from '../src/levels.js';
+import { readFileSync } from 'node:fs';
+import { forceBoard, chapterOf, difficulty, breather, paramsFor, makeAttempt, GOAL, ENC_FROM, FW_FROM, MAX_LEVEL, clampLevel, boardFor, SHAPES_FROM, TP_FROM, DROP_FROM, FIELD_FROM } from '../src/levels.js';
 import { findGroups, hasMove, validSave, isSpawner } from '../src/core.js';
 import { parse, TEMPLATES, MIN_SIDE, MAX_W, MAX_H } from '../src/layouts.js';
 
 const byName = new Map(TEMPLATES.map(t => [t.name, t]));
 const tmplOf = b => b.kind === 'template' ? byName.get(b.name) : null;
 const isInterior = b => !!tmplOf(b)?.tags.includes('interior');
+const isField = b => !!tmplOf(b)?.tags.includes('field');
 const LAST = 500;
 
 test('chapters are 30 levels', () => {
@@ -71,7 +73,7 @@ test('layout and goals stay across deals and retries; tiles follow the deal', ()
 test('encrypted cells on square boards are mirrored and never seal a row', () => {
   for (let l = 4; l <= 120; l++) {
     const S = makeAttempt(l), n = S.n;
-    if (S.cell || S.spawn) continue;
+    if (S.cell || S.spawn || isField(boardFor(l))) continue;
     for (let r = 0; r < n; r++) {
       const row = S.enc.slice(r * n, r * n + n);
       assert.ok(row.filter(Boolean).length <= n - 2, `level ${l} row ${r}`);
@@ -175,6 +177,7 @@ test('lower-band fallback picks an easier template', () => {
     const b = boardFor(l);
     if (b.kind !== 'template') continue;
     if (isInterior(b)) { assert.equal(boardFor(l, 1).kind, 'square', `level ${l}`); continue }
+    if (isField(b)) { assert.ok(!isField(boardFor(l, 1)), `level ${l}`); continue }
     const f = boardFor(l, 1), band = name => TEMPLATES.find(t => t.name === name).dMin;
     assert.equal(f.kind, 'template');
     const drop = name => TEMPLATES.find(t => t.name === name).tags.includes('drop');
@@ -188,6 +191,7 @@ test('blockers stay in zones', () => {
   let seen = 0;
   for (let l = SHAPES_FROM; l <= 120; l++) {
     if (boardFor(l).kind !== 'template') continue;
+    if (isField(boardFor(l))) { const S = makeAttempt(l); assert.ok(validSave(S) && hasMove(S), `level ${l}`); continue }
     const S = makeAttempt(l), b = boardFor(l), t = TEMPLATES.find(x => x.name === b.name), zone = parse(t, b.mirror).zone;
     for (let i = 0; i < S.n * S.n; i++) {
       if (!S.enc[i] && !S.grid[i]?.lock) continue;
@@ -203,7 +207,7 @@ test('patterns on squares', () => {
   const seen = new Set();
   for (let l = ENC_FROM; l <= 120; l++) {
     const S = makeAttempt(l);
-    if (S.cell || S.spawn || !S.goals.some(g => g.kind !== 'tiles')) continue;
+    if (S.cell || S.spawn || isField(boardFor(l)) || !S.goals.some(g => g.kind !== 'tiles')) continue;
     assert.match(S.board, /^square:(ring|wall|cross|diagonal|pairs)$/, `level ${l}`);
     seen.add(S.board);
   }
@@ -211,9 +215,11 @@ test('patterns on squares', () => {
 });
 
 test('templates do not repeat within a few template levels; a flippable one flips on each use', () => {
+  // a field level still counts the board it took over (so the other levels keep theirs): read that one from the fixture
+  const before = JSON.parse(readFileSync(new URL('./fixtures/boards-before-fields.json', import.meta.url)));
   let last = [], side = {};
   for (let l = SHAPES_FROM; l <= 300; l++) {
-    const b = boardFor(l);
+    const b = isField(boardFor(l)) ? before[l] : boardFor(l);
     if (b.kind !== 'template') continue;
     if (l % 5 !== 0) assert.ok(!last.slice(0, 2).includes(b.name), `level ${l} ${b.name} after ${last}`);
     if (TEMPLATES.find(t => t.name === b.name).mirror) { if (b.name in side) assert.notEqual(b.mirror, side[b.name], `level ${l}`); side[b.name] = b.mirror }
@@ -455,4 +461,19 @@ test('field goals: crack (and cage) goals, sometimes a tile goal, sometimes only
   }
   forceBoard(null);
   assert.ok(kinds.crack > 90 && kinds.crack < 150 && kinds.mixed > 25 && kinds.mixed < 75 && kinds.tiles > 10 && kinds.tiles < 50, JSON.stringify(kinds));
+});
+
+test('levels keep their board unless they became a field, and fields start at FIELD_FROM', () => {
+  const before = JSON.parse(readFileSync(new URL('./fixtures/boards-before-fields.json', import.meta.url)));
+  let fields = 0;
+  for (let l = 1; l <= 300; l++) {
+    const b = boardFor(l), isField = b.kind === 'template' && TEMPLATES.find(t => t.name === b.name).tags.includes('field');
+    if (isField) { fields++; assert.ok(l >= FIELD_FROM, `level ${l}`) } else assert.deepEqual(b, before[l], `level ${l}`);
+  }
+  assert.ok(fields >= 25 && fields <= 70, `fields ${fields}`);
+});
+
+test('no field repeats within its window', () => {
+  const seen = [];
+  for (let l = FIELD_FROM; l <= 400; l++) { const b = boardFor(l); if (b.kind === 'template' && b.name.startsWith('f-')) { assert.ok(!seen.slice(-20).includes(b.name), `${b.name} at ${l}`); seen.push(b.name) } }
 });
