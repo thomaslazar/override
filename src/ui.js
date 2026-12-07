@@ -280,14 +280,14 @@ async function animate(steps, speed = 1){
         // a cascade: the match pops first, then each special goes off a beat later, and the specials its
         // blast sets off a shorter beat after that (s.depth: cell -> how many specials deep it was hit)
         const dOf = i => s.depth?.[i] ?? 0;
-        const top = Math.max(0, ...s.cleared.map(c => dOf(c.i)), ...s.cracked.map(c => dOf(c.i)), ...s.fired.map(f => dOf(f.i) + 1));
+        const top = Math.max(0, ...s.cleared.map(c => dOf(c.i)), ...s.cracked.map(c => c.d ?? dOf(c.i)), ...s.fired.map(f => dOf(f.i) + 1));
         for (let d = 0; d <= top; d++) {
           if (d) await wait(d === 1 ? CASCADE_MS[0] : CASCADE_MS[1]);
           const by = s.fired.filter(f => dOf(f.i) === d - 1);
           // a rocket combo's flights leave the swap cell, whose specials are not in s.fired: they fly first
           await flights(s.rockets?.filter(f => d ? by.some(b => b.i === f.from) : !s.fired.some(b => b.i === f.from)));
           by.forEach(fire);
-          s.cracked.filter(c => dOf(c.i) === d).forEach(crack);
+          s.cracked.filter(c => (c.d ?? dOf(c.i)) === d).forEach(crack);
           s.unlocked.filter(i => dOf(i) === d).forEach(unlock);
           s.cleared.filter(c => dOf(c.i) === d).forEach(pop);
         }

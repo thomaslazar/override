@@ -329,3 +329,11 @@ test('a zero-day fired by a blast clears one random colour that is on the board'
   }
   assert.ok(seen.size >= 3, 'not always the same colour');
 });
+
+test('every source takes a layer: the match next to a box and the worm it fires hit it twice (issue #5)', () => {
+  const S = mk(['B C D E', 'C #2 E F', 'A Av B C', 'E F A D']);
+  const r = move(S, 10, 14);
+  assert.ok(r.ok);
+  const w = r.steps.find(s => s.k === 'wave');
+  assert.deepEqual(w.cracked.filter(c => c.i === 5).map(c => c.hp), [1, 0]);
+});

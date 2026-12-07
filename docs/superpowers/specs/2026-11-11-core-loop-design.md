@@ -96,9 +96,10 @@ look, translations beyond English, an "easier retries" switch.
 
 ### Blockers
 
-- **Encrypted cell:** occupies a cell, holds no tile, does not fall. Has 1 to 3 hits. Loses one
-  hit per wave when a matched cell or a tile a zero-day clears is next to it (4-neighbourhood) or a blast covers it, at most
-  one hit per wave. At 0 it becomes an empty cell and tiles fall in.
+- **Encrypted cell:** occupies a cell, holds no tile, does not fall. Has 1 to 3 hits. Every source
+  in a wave takes one hit: a matched cell or a tile a zero-day clears next to it (4-neighbourhood) counts once, and
+  each blast that covers it counts once more (changed 2026-12-07, issue #5: before, at most one hit per wave). At 0 it
+  becomes an empty cell and tiles fall in.
 - **Firewall:** a lock on a tile. The tile cannot be swapped and does not fall. A match through
   the tile or a blast covering it removes the lock; the tile stays.
 
@@ -317,7 +318,7 @@ HTML mockup with headless Chromium; not in `SHELL`. Redone after the visual pass
 
 - `node --test`:
   - `core.test.mjs`: group shapes and special choice, placement, worm direction (swipe and
-    cascade), firing on swap, every combo, chains, blocker hits (one per wave), firewall unlock,
+    cascade), firing on swap, every combo, chains, blocker hits (one per source), firewall unlock,
     gravity with diagonal fill and pockets, reshuffle (no match, a valid move), steps match the
     final state, saves round trip.
   - `levels.test.mjs`: determinism, chapters, parameter ranges per difficulty, introduction

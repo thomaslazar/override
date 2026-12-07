@@ -254,6 +254,10 @@ function wave(S, cells, matched, creates, fired = new Set(), chain = 1){
   const queue = [...cells], near = new Set(matched);   // near: cleared like a match, so they crack their neighbours
   const depth = {};   // cell -> blast depth (absent: 0, cleared by the match itself); the UI pops depth by depth
   const dOf = i => depth[i] ?? 0;
+  // encrypted cell -> the depth of each hit: every source takes a layer (a combo's area or the match next to
+  // it once, each blast covering it once)
+  const hits = new Map(), hitAt = (j, d) => { if (!hits.has(j)) hits.set(j, []); hits.get(j).push(d) };
+  for (const i of cells) if (S.enc[i]) hitAt(i, 0);
   while (queue.length) {
     const i = queue.pop(), x = S.grid[i];
     if (!x || !x.s || fired.has(x.id)) continue;
@@ -261,13 +265,18 @@ function wave(S, cells, matched, creates, fired = new Set(), chain = 1){
     const a = area(S, i, x, cells);
     if (x.s === 'r') (step.rockets ??= []).push(...a.map(to => ({ from: i, to })));   // flights, for the UI
     if (x.s === 'z') a.forEach(j => near.add(j));   // a zero-day's tiles count as matched
-    for (const j of a) if (!cells.has(j)) { cells.add(j); queue.push(j); depth[j] = dOf(i) + 1 }
+    for (const j of a) {
+      if (S.enc[j]) hitAt(j, dOf(i) + 1);
+      if (!cells.has(j)) { cells.add(j); queue.push(j); depth[j] = dOf(i) + 1 }
+    }
   }
-  const hit = new Map();   // encrypted cell -> depth of the earliest hit
-  const hitAt = (j, d) => { if (!hit.has(j) || d < hit.get(j)) hit.set(j, d) };
-  for (const i of cells) if (S.enc[i]) hitAt(i, dOf(i));
-  for (const i of near) for (const j of nbrs(S, i)) if (S.enc[j]) hitAt(j, dOf(i));
-  for (const [i, d] of hit) { S.enc[i]--; step.cracked.push({ i, hp: S.enc[i] }); if (d) depth[i] = d; if (!S.enc[i]) bump(S, 'crack') }
+  const beside = new Map();   // encrypted cell next to a match -> depth of the earliest such clear
+  for (const i of near) for (const j of nbrs(S, i)) if (S.enc[j] && !(beside.get(j) <= dOf(i))) beside.set(j, dOf(i));
+  for (const [j, d] of beside) hitAt(j, d);
+  for (const [i, ds] of hits) for (const d of ds.sort((a, b) => a - b)) {
+    if (!S.enc[i]) break;
+    S.enc[i]--; step.cracked.push({ i, hp: S.enc[i], d }); if (!S.enc[i]) bump(S, 'crack');
+  }
   if (Object.keys(depth).length) step.depth = depth;
   for (const i of cells) {
     const x = S.grid[i];
