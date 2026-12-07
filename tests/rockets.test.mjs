@@ -67,7 +67,7 @@ test('a fired rocket hits 3 distinct targets in preference order', () => {
   const S = mk(rows, { goals });
   const w = waves(move(S, 12, 12).steps)[0];
   assert.deepEqual(w.unlocked, [6]);
-  assert.deepEqual(w.cracked, [{ i: 16, hp: 0 }]);
+  assert.deepEqual(w.cracked, [{ i: 16, hp: 0, d: 1 }]);
   assert.ok(w.cleared.some(c => c.i === 18));
 });
 

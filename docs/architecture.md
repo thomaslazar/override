@@ -67,14 +67,15 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   `rngFor(S.seed, 23, S.spawns, target)`) or a 3x3 blast at each target; each of their flights carries `s`
   (`h`, `v` or `b`), what goes off there. Zero-day with a plain tile clears that colour.
   A zero-day fired by a blast clears a random colour still on the board (seeded by its id).
-- **wave**: fires specials in a chain (each id once), cracks encrypted cells (hits from a fired
-  area, plus neighbours of matched cells and of a zero-day's tiles), unlocks firewalled tiles (a firewalled tile hit is unlocked,
+- **wave**: fires specials in a chain (each id once), cracks encrypted cells (one hit per fired
+  area covering it, plus one if it neighbours matched cells or a zero-day's tiles; `cracked` holds one entry per hit
+  with the hp left and its depth `d`), unlocks firewalled tiles (a firewalled tile hit is unlocked,
   not cleared), clears the rest and counts goals, then places the new specials. A special
   created on a cell whose firewalled tile was only unlocked consumes that tile: it appears in
   the wave's `cleared` and counts for the tiles goal. No wave clears a drop (blasts and zero-days pass it
   by; a zero-day's random colour is never a drop's). `depth` (only when a special fired) maps a cell to how many
-  specials deep it was hit: a cell a special at depth d blasts gets d + 1, the match itself is 0 (absent); a crack
-  takes its earliest hit.
+  specials deep it was hit: a cell a special at depth d blasts gets d + 1, the match itself is 0 (absent); each crack
+  pops at its own hit's depth.
 - **rockets**: a fired rocket hits `rocketTargets(S, from, 3, cells)` (exported): distinct cells, never dead,
   a drop, empty and not encrypted, the rocket's own cell or one the wave already clears (`cells`), by tier:
   firewalled tiles, encrypted cells, tiles of a colour a tiles goal still needs, the tile directly under a drop,
