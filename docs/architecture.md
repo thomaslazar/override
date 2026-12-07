@@ -77,7 +77,9 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   specials deep it was hit: a cell a special at depth d blasts gets d + 1, the match itself is 0 (absent); each crack
   pops at its own hit's depth.
 - **rockets**: a fired rocket hits `rocketTargets(S, from, 3, cells)` (exported): distinct cells, never dead,
-  a drop, empty and not encrypted, the rocket's own cell or one the wave already clears (`cells`), by tier:
+  a drop, empty and not encrypted, the rocket's own cell or one the wave already clears (`cells`); an encrypted
+  cell stays a target while it has more layers than the hits it already gets this wave (blasts so far, plus one if it
+  neighbours the match: `taken`), by tier:
   firewalled tiles, encrypted cells, tiles of a colour a tiles goal still needs, the tile directly under a drop,
   any other tile; within a tier seeded by `rngFor(S.seed, 19, S.spawns, from, k)`. Fewer candidates, fewer
   targets. Targets join the wave like a blast's cells (cleared, unlocked or cracked one layer; a special hit
