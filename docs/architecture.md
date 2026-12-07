@@ -150,7 +150,7 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   - A template slot takes a hand-made board with probability 1/3, else a generated one (tag `gen`); the other
     pool when one is empty. Tag-forced picks (`TP_FROM`, `DROP_FROM`, every 5th level) and `fb` 1 fallbacks use both pools; `forceBoard` (the tuner) pins one board and skips picking.
   - From `FIELD_FROM` (26) a template slot (fb 0, default tags) becomes a box
-    field (tags `field` and `gen`; the hand-made `checker` is a test fixture and never picked) when a draw appended to the stream is below .25 (.5 on
+    field (tags `field` and `gen`; the hand-made `checker` is a test fixture and never picked) when a draw appended to the stream is below 1 / 3 (.5 on
     every 5th level), picked in band from its own `fresh` window. Fields are never forced by tags and never an
     `fb` 1 fallback (that keeps the template the slot would have had). The pure checker fields (sig shape `full`,
     texture `checker`) are a pool of their own: a further draw appended to the stream takes them 1 in 3 when any
@@ -228,10 +228,11 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   and 4 motif instances, interior dead share 4 to 20 %, Hamming distance to every other board above a threshold)
   and rewrites the file with provisional bands and efforts.
 - `node tools/tune-boards.mjs [--fields] [--names a,b] [--resume] [--dry]` sets each board's `effort`, `dMin` and `dMax`
-  with the bot: it forces the board onto up to 7 levels of its band (`forceBoard`), scales `effort` by
+  with the bot: it forces the board onto up to 15 levels of its band (`forceBoard`), scales `effort` by
   90 / mean ratio for up to 3 rounds, and drops a board whose mean ratio is outside 70 to 130 %, whose
-  `prepare` takes over 3000 ms, or that reshuffles in 2 of 3 bot games. The band keeps its provisional
-  value when all samples land in 60 to 140 %, else it narrows to the passing samples. Progress lives in
+  `prepare` takes over 3000 ms, or that reshuffles in 2 of 3 bot games. In difficulty order, the longest run of
+  samples within 60 to 140 % sets the band: an end keeps its provisional value when the run reaches the outermost
+  sample, else it is cut at the run's last passing sample, so a failing side moves the band away from it. Progress lives in
   `tools/.tune-state.json` (gitignored); `--resume` continues it and skips names already in it, so remove a
   name from the file to retune it. Always pass `--resume`: a run without it rewrites the state file with only
   the names it tunes. A full run takes hours. `--fields` tunes the box fields instead and writes
