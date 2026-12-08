@@ -508,7 +508,8 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
 
 ## Music (`src/music.js`, `src/audio.js`)
 
-- `songFor(level)` (pure, seeded from the level) returns a Song: `id`, `style`, `parts` (drums, bass, lead, pad, all
+- `trackOf(level)` is the level's track: one per block of `BLOCK` (5) levels, breather to spike (1 to 5 track 1,
+  6 to 10 track 2). `songFor(track)` (pure, seeded from the track number; `song.level` and `id` are that number) returns a Song: `id`, `style`, `parts` (drums, bass, lead, pad, all
   the track's style; blends were dropped, only an industrial or darksynth track brings a guitar), `bpm`, `root`, `scale`, `feel`, `chords`, `prog` (chord roots as scale
   degrees), `pat` (16-step patterns per instrument; `bass2` is the bass's answer bar, same first half), `sections` (`name`, `bars`, `layers`, `cut`, `fill`,
   and `bass`, `lead`, `gtr`, `enter` where they apply), `loop` (always 1), `mix` (musical settings plus per-track instrument
@@ -558,9 +559,9 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
 - Transitions: a new track takes over on the bar line 1.5 to 2.5 bars on; until then the old one's synth filter
   closes and its master fades to silence. The new one starts with its two-bar intro.
 - In `ui.js`: window capture listeners (pointerup, touchend, keydown, pointerdown) call `unlock`. `start()` calls
-  `playLevel()` (`playSong(songFor(S.level))` when music is on), so retries keep the track and a new level switches
-  on its Start. `visibilitychange` calls `setHidden`.
-- Music tab (`musicTab`): level picker (up to `run.best`, any level when `DEV`), play and stop (works with music
+  `playLevel()` (`playSong(songFor(trackOf(S.level)))` when music is on), so retries and the next level in the same
+  block keep the track looping, and the first level of a new block switches on its Start. `visibilitychange` calls `setHidden`.
+- Music tab (`musicTab`): track picker (up to the track of `run.best`, any when `DEV`; shows the levels it plays on), play and stop (works with music
   off), facts, and a pattern grid lit from `position()` on `requestAnimationFrame` (stops when the tab or menu
   closes). `closeMenu` returns to the level's track, or stops it if music is off.
 - Settings: Music off/on and Volume (0 to 100, step 5). Keys: `override-music` (`'0'` off), `override-volume`.

@@ -1,8 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { songFor, styleFor, leadMidi, inKey, thinBass, barPlan, STYLES, STEPS, SCALES, GUITAR } from '../src/music.js';
+import { trackOf, songFor, styleFor, leadMidi, inKey, thinBass, barPlan, STYLES, STEPS, SCALES, GUITAR } from '../src/music.js';
 
 const L = Array.from({ length: 300 }, (_, i) => i + 1);
+test('one track per block of five levels, breather to spike', () => {
+  assert.deepEqual([1, 5, 6, 10, 11, 30, 31].map(trackOf), [1, 1, 2, 2, 3, 6, 7]);
+});
 test('same level, same track', () => { for (const l of [1, 7, 150]) assert.deepEqual(songFor(l), songFor(l)) });
 test('neighbouring levels never share the main style', () => { for (const l of L) assert.notEqual(styleFor(l), styleFor(l + 1)) });
 test('songFor uses styleFor and every style shows up', () => {
