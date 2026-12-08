@@ -59,7 +59,7 @@ Read before changing behaviour:
   exported logs (`tests/plays-report.test.mjs`).
 - `src/worker.js`: Web Worker that runs `prepare(level, fails, pick)` off the main thread.
 - `src/ui.js`: language, worker client, view model, step animation, drawing (canvas), effects, win art, input, sheets, menu, saving.
-- `src/music.js`: generated cyberpunk tracks, one per level (`songFor`, `styleFor`), pure. Tested in `tests/music.test.mjs`.
+- `src/music.js`: generated cyberpunk tracks, one per block of five levels (`trackOf`, `songFor`, `styleFor`), pure. Tested in `tests/music.test.mjs`.
 - `src/audio.js`: Web Audio player for those tracks (synth drums, bass, leads, pads, code guitar); not unit tested.
 - `src/palette.js`: `PALETTES` (standard and colour-blind tile colours) and `paletteFor`, pure. Tested in `tests/palette.test.mjs`.
 - `lang/`: all visible text. `languages.json` maps codes to own-language names (only `en` now);
