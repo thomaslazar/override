@@ -65,7 +65,7 @@ Box fields: 154 tuned fields (150 generated plus 36 pure checker fields, 32 drop
 ## Done
 
 - **Music** (2026-11-19). Spec: `docs/superpowers/specs/2026-11-19-music-design.md`. A generated cyberpunk track
-  per level (darksynth, industrial and noir; the code guitar is switched off, see Later), a Music tab to play any level's track and
+  per block of five levels, looping across the block (darksynth, industrial and noir; the code guitar is switched off, see Later), a Music tab to play any track and
   see its patterns, and Music and Volume in Settings.
 - **Funds, gear and shop, and rockets** (2026-11-18). Spec:
   `docs/superpowers/specs/2026-11-18-cred-gear-rockets-design.md`. Cred from the level score (paid once per best),

@@ -1,5 +1,5 @@
-// Generated music: one cyberpunk track per level, seeded from the level. Pure: no DOM, no audio.
-// songFor(level) returns the notes, the arrangement and the mix; src/audio.js plays them.
+// Generated music: one cyberpunk track per block of five levels (breather to spike), seeded from the track number.
+// Pure: no DOM, no audio. songFor(track) returns the notes, the arrangement and the mix; src/audio.js plays them.
 import { rngFor } from './core.js';
 
 // ponytail: the guitar is on the backburner (owner, 2026-11-22: it drowned everything out). Riffs are still generated
@@ -58,6 +58,9 @@ const FORM = {
 const LAYERS = ['kick', 'snare', 'hat', 'open', 'metal', 'bass', 'lead', 'guitar', 'pad', 'sub'];
 
 // Main style: odd levels draw freely, even levels avoid both neighbours (as goalColours), so no two neighbours share one.
+// the track a level plays: levels 1 to 5 track 1, 6 to 10 track 2, so the song keeps looping across a block
+export const BLOCK = 5, trackOf = level => Math.ceil(level / BLOCK);
+
 export function styleFor(level){
   const draw = l => pick(rngFor(l, 59, 0), STYLES);
   if (level % 2) return draw(level);

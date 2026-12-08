@@ -3,7 +3,7 @@ import { move, tool, finale, won, lost, fromSave, toSave, hash, mulberry32, vali
 import { outline } from './layouts.js';
 import { ITEMS, deckFrom, payout, lootFor, gearFor, buy, take, add } from './deck.js';
 import { paletteFor } from './palette.js';
-import { songFor, STEPS, GUITAR, barPlan } from './music.js';
+import { songFor, trackOf, BLOCK, STEPS, GUITAR, barPlan } from './music.js';
 import * as SND from './audio.js';
 import { PLAYS_MAX, logFrom, attemptOf, startAttempt, resume, logMove, entryOf, close, setOn, trim, fileOf } from './plays.js';
 import { chapterOf, ENC_FROM, FW_FROM, DROP_FROM, MAX_LEVEL, clampLevel } from './levels.js';
@@ -75,7 +75,7 @@ let music = store.get('override-music') !== '0', volume = 100;   // volume: perc
 { const v = parseInt(store.get('override-volume'), 10); if (v >= 0 && v <= 100) volume = v }
 SND.setOn(music); SND.setVolume(volume / 100);
 for (const ev of ['pointerup', 'touchend', 'keydown', 'pointerdown']) addEventListener(ev, SND.unlock, { capture: true, passive: true });
-const playLevel = () => { if (music && S) SND.playSong(songFor(S.level)) };
+const playLevel = () => { if (music && S) SND.playSong(songFor(trackOf(S.level))) };   // one track per block: the next level in it keeps the song
 let plog; try { plog = logFrom(JSON.parse(store.get('override-plays'))) } catch { plog = logFrom(null) }
 let t0 = Date.now(), base = 0;   // seconds played: base from before a reload, plus time since t0 (page visible)
 const secs = () => Math.round(base + (document.hidden ? 0 : (Date.now() - t0) / 1000));
@@ -856,9 +856,9 @@ const MNAME = {
 const mn = k => MNAME[k]();
 const MROWS = ['kick', 'snare', 'hat', 'open', 'metal', 'sub', 'bass', 'pad', 'lead', ...(GUITAR ? ['guitar'] : [])];
 function musicTab(body){
-  const max = DEV ? MAX_LEVEL : run.best, inp = el('input'), facts = el('p'), where = el('p', null, 'where'), grid = el('div', null, 'mgrid');
-  Object.assign(inp, { type: 'number', min: 1, max, value: juked && SND.position().song ? SND.position().song.level : S.level, inputMode: 'numeric' }); inp.setAttribute('aria-label', t('pickLevel'));
-  const lv = () => clampLevel(inp.value, max, S.level), cached = [0, null], song = () => { const n = lv(); return cached[0] === n ? cached[1] : (cached[0] = n, cached[1] = songFor(n)) };
+  const max = trackOf(DEV ? MAX_LEVEL : run.best), here = trackOf(S.level), inp = el('input'), facts = el('p'), where = el('p', null, 'where'), grid = el('div', null, 'mgrid');
+  Object.assign(inp, { type: 'number', min: 1, max, value: juked && SND.position().song ? SND.position().song.level : here, inputMode: 'numeric' }); inp.setAttribute('aria-label', t('pickTrack'));
+  const lv = () => clampLevel(inp.value, max, here), cached = [0, null], song = () => { const n = lv(); return cached[0] === n ? cached[1] : (cached[0] = n, cached[1] = songFor(n)) };
   const live = () => { const p = SND.position(); return p.state === 'play' && p.song.id === song().id ? p : null };
   const play = btn('', () => {
     SND.unlock(); juked = true;
@@ -871,7 +871,8 @@ function musicTab(body){
     quiet = new Set(MROWS.filter(k => !R[k].some(v => sounds(k, v))));
     const notes = t('noteNames').split(','), bold = x => `<b>${x}</b>`;
     facts.innerHTML = bold(mn(g.style))
-      + '<br>' + t('musicMeta', { bpm: bold(g.bpm), key: bold(notes[g.root % 12]), scale: bold(mn(g.scale)) });
+      + '<br>' + t('musicMeta', { bpm: bold(g.bpm), key: bold(notes[g.root % 12]), scale: bold(mn(g.scale)) })
+      + '<br>' + t('musicLevels', { from: bold((g.level - 1) * BLOCK + 1), to: bold(g.level * BLOCK) });
     const cells = [];
     for (const k of MROWS) {
       const l = el('span', k === 'lead' && g.mix.gtrLead ? t('lane_guitar') : mn(k)); l.dataset.k = k; cells.push(l);   // a guitar playing the melody
@@ -880,9 +881,9 @@ function musicTab(body){
     grid.replaceChildren(...cells); last = null;
   };
   const follow = () => { draw(); if (juked && SND.position().state !== 'idle') SND.playSong(song(), true) };   // the picker moves the playing track
-  const step = d => { inp.value = clampLevel(+lv() + d, max, S.level); follow() };
+  const step = d => { inp.value = clampLevel(+lv() + d, max, here); follow() };
   const dn = btn('−', () => step(-1)), up = btn('+', () => step(1));
-  dn.setAttribute('aria-label', t('levelDown')); up.setAttribute('aria-label', t('levelUp'));
+  dn.setAttribute('aria-label', t('trackDown')); up.setAttribute('aria-label', t('trackUp'));
   inp.onchange = follow; inp.onkeydown = e => { if (e.key === 'Enter') inp.blur() };
   const row = el('div', null, 'seg pick'); row.append(dn, inp, up);
   const frame = () => {   // light the step that sounds now; stops with the tab or the menu
@@ -898,7 +899,7 @@ function musicTab(body){
     }
     requestAnimationFrame(frame);
   };
-  body.append(el('label', t('pickLevel')), row, play, facts, where, grid); draw(); requestAnimationFrame(frame);
+  body.append(el('label', t('pickTrack')), row, play, facts, where, grid); draw(); requestAnimationFrame(frame);
 }
 function renderMenu(){
   const m = $('#menu'); m.textContent = '';

@@ -124,9 +124,10 @@ playback in the game, Settings, docs.
 
 ## Later
 
-- One track per run (4 to 6 levels) instead of per level, if a track per level is over too soon: the
-  game asks one place which track is current, so that is a small change. Today the five-level difficulty
-  wave (peak every 5th level, then a breather) would be the unit; real runs are roadmap item 6.
+- Done 2026-12-08 (owner: a level is too short for a song to get off the ground): one track per block of five
+  levels, breather to spike (1 to 5, 6 to 10, ...), the same song looping across the block (`trackOf`). The Music
+  tab picks tracks. When runs come (roadmap item 6) the track can follow the run instead. A song that climbs
+  with the block (intro on the breather, peak on the spike) was offered as a later step.
 - Sound effects, reaction to play, endings.
 - The comms lines in story order per run.
 
