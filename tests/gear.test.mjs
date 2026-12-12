@@ -77,6 +77,12 @@ test('hammer refuses a drop, a hole and an empty cell', () => {
   assert.equal(JSON.stringify(S), snap);
 });
 
+test('cut on a line of only drops and empty cells is refused and changes nothing', () => {
+  const S = mk(['A B C', 'o D0 .', 'C D A']), snap = JSON.stringify(S);
+  assert.equal(tool(S, 'cut', 3, 'h').ok, false);
+  assert.equal(JSON.stringify(S), snap);
+});
+
 test('a hammer that completes the goals wins', () => {
   const S = board(); S.goals = [{ kind: 'tiles', t: 0, need: 1, got: 0 }];
   assert.ok(tool(S, 'hammer', 0).ok);

@@ -36,14 +36,14 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   top-left cell (rocket), else the middle of the longest line. `lineAt` (used by `swapLegal`, `setsUp` and
   damping) also counts a square; `fillBoard` deals no square. `swapLegal(S, a, b, free = true)` needs a match, or a special.
   A swap with a drop is legal when the other tile lands in a line, or is a worm or bomb (it fires); a zero-day
-  needs the line; drop with drop never. With `free` (default) a drop also swaps with any plain tile, costing a move;
-  with no match it just settles (gravity runs, then the cascade). `validMoves(S, free = false)` passes it on (the bot
-  and `move` use free swaps; the hint does not); `hasMove` is strict (`free` false), so a board with only drop swaps
-  left still reshuffles.
+  needs the line; drop with drop never. With `free` (default) a drop swapped with a plain tile is always legal and,
+  without a match, settles (gravity runs, then the cascade) for a move. `validMoves(S, free = false)` passes it on:
+  `move` uses `swapLegal`'s free default, the bot uses `validMoves(S, true)`, the hint and `hasMove` are strict, so a
+  board with only drop swaps left still reshuffles.
 - **move**: `move(S, a, b)` returns `{ ok, steps }`. `a === b` taps a worm, bomb or rocket: it fires in place for one
   move (a `wave` from that cell, gravity, cascade at chain 2); a zero-day, a locked or a plain tile is not ok. Steps are `swap`, `back`, `combo`,
-  `convert`, `wave`, `fall`, `exit`, `shuffle` (contract in the plan). Flow: swap; a legal swap with a drop
-  resolves as the other tile's match (no combo), or fires the worm or bomb like a lone special swap; a lone special (worm, bomb or
+  `convert`, `wave`, `fall`, `exit`, `shuffle` (contract in the plan). Flow: swap; a drop swapped with a plain tile is always legal and, without a match, settles (gravity) for a move; a drop swap
+  with a match resolves as the other tile's match (no combo), or fires the worm or bomb like a lone special swap; a lone special (worm, bomb or
   zero-day; the zero-day takes the other tile's colour) swapped into a match joins that match's first wave (so the
   special it makes survives); any
   other swap with a special is a `combo` then cascade; a plain match spends the move and cascades; no match swaps

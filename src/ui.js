@@ -1,7 +1,7 @@
 // Override UI: language, worker client, rendering, step animation, input, sheets, saving.
 import { move, tool, finale, won, lost, fromSave, toSave, hash, mulberry32, validMoves, dead, isDrop, applyGear, isSpawner } from './core.js';
 import { outline } from './layouts.js';
-import { ITEMS, continuePrice, deckFrom, payout, lootFor, gearFor, buy, take, add } from './deck.js';
+import { ITEMS, CONTINUE_MOVES, continuePrice, deckFrom, payout, lootFor, gearFor, buy, take, add } from './deck.js';
 import { paletteFor } from './palette.js';
 import { songFor, trackOf, BLOCK, STEPS, GUITAR, barPlan } from './music.js';
 import * as SND from './audio.js';
@@ -380,8 +380,8 @@ function win(){
 }
 function lose(){
   const price = continuePrice(S.cont ?? 0);
-  showSheet(t('loseTitle'), t('loseText'), [[t('retry'), () => brief(S.level, S.fails + 1), true], [t('continueMoves'), () => {
-    deck.cred -= price; S.cont = (S.cont ?? 0) + 1; S.moves += 5; S.limit += 5; save(); saveDeck();
+  showSheet(t('loseTitle'), t('loseText'), [[t('retry'), () => brief(S.level, S.fails + 1), true], [t('gearMoves', { n: CONTINUE_MOVES }), () => {
+    deck.cred -= price; S.cont = (S.cont ?? 0) + 1; S.moves += CONTINUE_MOVES; S.limit += CONTINUE_MOVES; save(); saveDeck();
     if (plog.on) { logContinue(plog, S.level); savePlays() }
     hud();
   }]]);
@@ -700,7 +700,7 @@ function frame(ts){
       if (cut) g.restore();
     }
     if (hint && RM) { g.strokeStyle = PAL.sel; g.lineWidth = 2.5; g.setLineDash([5, 4]); for (const i of hint) g.strokeRect(i % n * cs + 2, Math.floor(i / n) * cs + 2, cs - 4, cs - 4); g.setLineDash([]) }
-    if (armed === 'cut' && press) { const r = Math.floor(press.p / n), c = press.p % n; g.save(); g.globalAlpha = .22; g.fillStyle = PAL.sel; for (let k = 0; k < (cutDir === 'h' ? S.w : S.h); k++) { const x = cutDir === 'h' ? k : c, y = cutDir === 'h' ? r : k; if (!dead(S, y * n + x)) g.fillRect(x * cs, y * cs, cs, cs) } g.restore() }
+    if (armed === 'cut' && press && press.p >= 0) { const r = Math.floor(press.p / n), c = press.p % n; g.save(); g.globalAlpha = .22; g.fillStyle = PAL.sel; for (let k = 0; k < (cutDir === 'h' ? S.w : S.h); k++) { const x = cutDir === 'h' ? k : c, y = cutDir === 'h' ? r : k; if (!dead(S, y * n + x)) g.fillRect(x * cs, y * cs, cs, cs) } g.restore() }
     fx = fx.filter(f => {
       const p = (ts - f.at) / (f.k === 'spark' ? f.life : f.k === 'flash' ? (f.kind === 'h' || f.kind === 'v' ? 420 : f.kind === 'b' || f.kind === 'bb' ? 460 : 320) : f.k === 'exit' ? 380 : f.k === 'flight' ? 180 : 240); if (p >= 1 || RM) return false;
       g.globalAlpha = 1 - p;
@@ -994,7 +994,8 @@ const cellAt = e => { const b = cv.getBoundingClientRect(), r = Math.floor((e.cl
 const adjacent = (a, b) => Math.abs(Math.floor(a / S.n) - Math.floor(b / S.n)) + Math.abs(a % S.n - b % S.n) === 1;
 cv.onpointerdown = e => { idle(); if (blocked()) return; const p = cellAt(e); if (p < 0) return; press = { p, x: e.clientX, y: e.clientY, id: e.pointerId }; cv.setPointerCapture(e.pointerId) };
 cv.onpointermove = e => {
-  if (!press || e.pointerId !== press.id || armed === 'hammer' || armed === 'cut') return;
+  if (press && e.pointerId === press.id && armed === 'cut') { press.p = cellAt(e); return }   // the highlight follows the finger; -1 off the board
+  if (!press || e.pointerId !== press.id || armed === 'hammer') return;
   const dx = e.clientX - press.x, dy = e.clientY - press.y;
   if (Math.max(Math.abs(dx), Math.abs(dy)) < cs * .35) return;
   const r = Math.floor(press.p / S.n) + (Math.abs(dx) > Math.abs(dy) ? 0 : Math.sign(dy)), c = press.p % S.n + (Math.abs(dx) > Math.abs(dy) ? Math.sign(dx) : 0);
@@ -1003,6 +1004,7 @@ cv.onpointermove = e => {
 };
 cv.onpointerup = () => {
   if (!press) return; const p = press.p; press = null;
+  if (p < 0) return;   // a cut released off the board is cancelled
   const x = S.grid[p];
   if (armed === 'hammer') { sel = -1; play(p, undefined, 'hammer') }
   else if (armed === 'cut') { sel = -1; play(p, cutDir, 'cut') }
@@ -1033,7 +1035,7 @@ function toolBar(){
     b.disabled = off || n <= 0; b.lastChild.textContent = n;
     b.firstChild.style.transform = id === 'cut' && armed === 'cut' && cutDir === 'v' ? 'rotate(90deg)' : '';
     b.classList.toggle('on', armed === id); b.setAttribute('aria-pressed', armed === id);
-    b.setAttribute('aria-label', t('toolUse', { item: itemName(id), n })) });
+    b.setAttribute('aria-label', t('toolUse', { item: itemName(id), n }) + (id === 'cut' && armed === 'cut' ? ' ' + (cutDir === 'h' ? t('toolCutH') : t('toolCutV')) : '')) });
 }
 
 /* ---------- boot ---------- */

@@ -10,7 +10,8 @@ export const ITEMS = [
 ];
 export const STARTER = { worm: 2, bomb: 1, rocket: 1, hammer: 1, cut: 1 };
 const LOOT = { cut: 1, worm: 3, rocket: 2, bomb: 2, hammer: 2, moves: 2, swap: 1, zero: 1 };
-// Price of the next +5 moves after a loss; n = continues already bought this attempt.
+// Price of the next CONTINUE_MOVES moves after a loss; n = continues already bought this attempt.
+export const CONTINUE_MOVES = 5;
 export const continuePrice = n => 300 * 2 ** n;
 const nat = v => Number.isInteger(v) && v >= 0;
 

@@ -601,6 +601,7 @@ export function tool(S, kind, a, b){
       if (dead(S, i) || (x ? isDrop(x) : !S.enc[i])) continue;
       hit.add(i); if (x?.lock) open.add(x.id);
     }
+    if (!hit.size) return no;
     steps.push(wave(S, hit, new Set(), [], open));
     gravity(S, steps); cascade(S, steps, [], null, [], 2);
   } else if (kind === 'swap') {

@@ -127,7 +127,6 @@ These are the genre’s pay-to-win parts, which Override exists to leave out:
   - Rockets aim at “the tile under a drop” assuming tiles fall down.
   - Reloading the win screen shows `+ ₡ 0`.
   - At 375 px wide the “Prototype, work in progress” note under the board wraps.
-  - Shuffle does nothing in the first 0.4 s of a level (input grace).
   - A selected tool stays selected through the menu.
   - The shop does not hold back cred for paid gear slots switched on.
 - Toast sits over the Share button in the menu.
