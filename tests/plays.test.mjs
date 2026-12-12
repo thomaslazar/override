@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { logFrom, attemptOf, startAttempt, resume, close, logMove, entryOf, setOn, trim, fileOf } from '../src/plays.js';
+import { logFrom, attemptOf, startAttempt, resume, close, logMove, logShop, logWallet, logPayout, entryOf, setOn, trim, fileOf } from '../src/plays.js';
 
 const mkS = (level = 3, fails = 0) => ({ level, fails, n: 7, k: 4, limit: 20, need: 15, salt: 1, drop: 0, moves: 5,
   goals: [{ kind: 'tiles', t: 2, need: 9, got: 4 }, { kind: 'crack', need: 3, got: 1 }] });
@@ -108,4 +108,21 @@ test('attempt logs the bot limit and the moves gear added', () => {
   assert.equal(attemptOf({ ...mkS(), limit: 24, base: 20 }, 'T').extra, 4);
   assert.equal(attemptOf({ ...mkS(), base: 20 }, 'T').extra, undefined);
   assert.equal(attemptOf(mkS(), 'T').limit, 20);
+});
+
+test('money: shop buys wait for the next attempt, which gets the wallet; a win records its payout once', () => {
+  const l = logFrom({ on: true, id: 'abcdefgh' });
+  logShop(l, 'swap'); logShop(l, 'hammer');
+  assert.deepEqual(logFrom(JSON.parse(JSON.stringify(l))).shop, ['swap', 'hammer']);
+  startAttempt(l, mk());
+  logWallet(l, { cred: 120, items: { worm: 2, bomb: 0, swap: 1 } }, ['bomb']);
+  const a = l.attempts.at(-1);
+  assert.deepEqual(a.wallet, { cred: 120, items: { worm: 2, swap: 1 } });
+  assert.deepEqual(a.bought, ['bomb']); assert.deepEqual(a.shop, ['swap', 'hammer']); assert.deepEqual(l.shop, []);
+  logPayout(l, 3, 40, 'worm', 160);
+  assert.equal(a.got, undefined);   // not won yet
+  close(l, 'won', mkS(), 30);
+  logPayout(l, 3, 40, 'worm', 160); logPayout(l, 3, 0, null, 160);
+  assert.equal(a.got, 40); assert.equal(a.loot, 'worm'); assert.equal(a.cred, 160);
+  const off = logFrom(null); logShop(off, 'swap'); assert.deepEqual(off.shop, []);
 });

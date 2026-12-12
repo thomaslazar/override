@@ -468,7 +468,9 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   a local build, via `clampLevel` in `src/levels.js`; best level; Restart level; Start over, a full reset that removes `override-v1`, `override-run`, `override-best` and `override-deck` and reloads; settings and the play log stay), Settings
   (language, colours standard/colour-blind, Play log: on/off, attempts count, Download log, Clear log;
   `override-plays`, opt-in, `src/plays.js`; an attempt records the board name and its goals, with `t` for a tile
-  goal and `d` for a drop goal, `gear` (applied ids), `limit` (the bot's, `S.base`) and `extra` (moves gear added);
+  goal and `d` for a drop goal, `gear` (applied ids), `limit` (the bot's, `S.base`) and `extra` (moves gear added),
+  money: `wallet` (`{cred, items}` after gear is paid, nonzero stock), `bought` (gear paid with cred), `shop` (shop buys since
+  the last attempt, held in the log's `shop` until then), and on a win `got` (payout), `loot` and `cred` (after the payout);
   a tool use is a move entry with `tool`, which `tools/plays.mjs` leaves out of used moves and per-move stats and
   counts in its `tools` column) and Info (how to play, Share, GitHub, licence, font).
 - Look: dark only, a hacker terminal. The strip (a thin band, `clamp(60px,10dvh,84px)`) shows the obstacle plate (locked; `unlockScene`
