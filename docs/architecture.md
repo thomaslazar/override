@@ -34,13 +34,16 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   horizontal and a vertical run) a bomb, a run of 4 a worm along the swipe (or its own direction); else a group
   with a square makes a rocket. `spotOf` puts it on a swapped cell, else the crossing (bomb), else the square's
   top-left cell (rocket), else the middle of the longest line. `lineAt` (used by `swapLegal`, `setsUp` and
-  damping) also counts a square; `fillBoard` deals no square. `swapLegal` needs a match, or a special.
+  damping) also counts a square; `fillBoard` deals no square. `swapLegal(S, a, b, free = true)` needs a match, or a special.
   A swap with a drop is legal when the other tile lands in a line, or is a worm or bomb (it fires); a zero-day
-  needs the line; drop with drop never.
+  needs the line; drop with drop never. With `free` (default) a drop swapped with a plain tile is always legal and,
+  without a match, settles (gravity runs, then the cascade) for a move. `validMoves(S, free = false)` passes it on:
+  `move` uses `swapLegal`'s free default, the bot uses `validMoves(S, true)`, the hint and `hasMove` are strict, so a
+  board with only drop swaps left still reshuffles.
 - **move**: `move(S, a, b)` returns `{ ok, steps }`. `a === b` taps a worm, bomb or rocket: it fires in place for one
   move (a `wave` from that cell, gravity, cascade at chain 2); a zero-day, a locked or a plain tile is not ok. Steps are `swap`, `back`, `combo`,
-  `convert`, `wave`, `fall`, `exit`, `shuffle` (contract in the plan). Flow: swap; a legal swap with a drop
-  resolves as the other tile's match (no combo), or fires the worm or bomb like a lone special swap; a lone special (worm, bomb or
+  `convert`, `wave`, `fall`, `exit`, `shuffle` (contract in the plan). Flow: swap; a drop swapped with a plain tile is always legal and, without a match, settles (gravity) for a move; a drop swap
+  with a match resolves as the other tile's match (no combo), or fires the worm or bomb like a lone special swap; a lone special (worm, bomb or
   zero-day; the zero-day takes the other tile's colour) swapped into a match joins that match's first wave (so the
   special it makes survives); any
   other swap with a special is a `combo` then cascade; a plain match spends the move and cascades; no match swaps
@@ -79,10 +82,12 @@ and drop goals `{ kind: 'drop', d, need, got }`.
 - **rockets**: a fired rocket hits `rocketTargets(S, from, 3, cells)` (exported): distinct cells, never dead,
   a drop, empty and not encrypted, the rocket's own cell or one the wave already clears (`cells`); an encrypted
   cell stays a target while it has more layers than the hits it already gets this wave (blasts so far, plus one if it
-  neighbours the match: `taken`), by tier:
-  firewalled tiles, encrypted cells, tiles of a colour a tiles goal still needs, the tile directly under a drop,
-  any other tile; within a tier seeded by `rngFor(S.seed, 19, S.spawns, from, k)`. Fewer candidates, fewer
-  targets. Targets join the wave like a blast's cells (cleared, unlocked or cracked one layer; a special hit
+  neighbours the match: `taken`). Each rocket draws on its own, pick by pick: a group by weight, then a cell in it
+  (`rngFor(S.seed, 19, S.spawns, from, k)` for pick k). Groups: boxes while a crack goal is open (4), cages while a
+  firewall goal is open (4), tiles of the colour of an open tile goal (4, one group per goal), the cell under a drop
+  while a drop goal is open (4), other boxes and cages (1), plain tiles (0.25; `ROCKET_W`). A tile goal counts what
+  the wave already clears (`cells`, earlier picks) and stops attracting once that covers it; a goal-colour tile under
+  a drop sits in the tile-goal group. Fewer candidates, fewer targets. Targets join the wave like a blast's cells (cleared, unlocked or cracked one layer; a special hit
   fires). Rockets ignore board adjacency (they fly over holes, blocks and teleporters). A wave step with
   rockets carries `rockets: [{ from, to }]` (combo flights first), for the UI.
 - **gravity** (exported): passes until stable, bottom row first: an empty live cell takes the tile from
@@ -195,7 +200,7 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   (a packed pocket stalls). The counts from `paramsFor` are scaled from its `w * h` board to the
   template's live cells and by the template's `effort`, which also scales the tile goals: boards with
   few cascades (wall, pocket, split) or few cells (notch) get less to do, tuned with the sim to the
-  effort target `8 + 14 d`. A template level whose blockers number under `n` always gets a tile goal. The tile goal is decided before the fill; a level without one (rockets aim at blockers first, so it would end early) gets one layer more on every encrypted cell (up to 3) and, without drop goals, twice the firewalls.
+  effort target `8 + 14 d`. A template level whose blockers number under `n` always gets a tile goal. The tile goal is decided before the fill; a level without one (rockets favour open goals, so it would end early) gets one layer more on every encrypted cell (up to 3) and, without drop goals, twice the firewalls.
   In a small zone (under `2n` cells, a walled pocket) encrypted cells take one
   hit: few matches reach such a zone, and the bot only values a crack once it breaks. Goals use the
   fails-0 colour count for their size, and goal colours never include the colour that easing
@@ -367,7 +372,7 @@ and drop goals `{ kind: 'drop', d, need, got }`.
 
 Pure; the UI owns storage (`override-deck`). `deckFrom` repairs a stored `{ cred, items }` field by field (a bad cred or
 item count becomes 0, unknown ids are dropped, every id present); a missing or non-object value gives cred 0 and the
-starter stock. `payout(score, best)` is the cred for a win: score / 100 on a first
+starter stock. Prices (`ITEMS`): worm 200, bomb 250, rocket 200, zero 500, moves 300, hammer 300, swap 400, cut 400 (five times the first set). `continuePrice(n)` = `300 * 2 ** n`, the cost of +5 moves after a loss, `n` continues already bought this attempt. `payout(score, best)` is the cred for a win: score / 100 on a first
 win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is the one reward item: always on every
 5th level and the chapter's last, 35 % in the chapter's ten hardest, else 10 %, weighted by item. `gearFor(level)`
 (channel 53) offers three of worm, bomb, rocket, zero, moves; `moves` carries 3 to 5. `buy`, `take`, `add` change a deck in place.
@@ -402,7 +407,7 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   Buy with the price, disabled when short). Buying calls `buy`, `saveDeck()` and updates the rows in place.
 - Deck: module state `deck` in `ui.js`, loaded once with `deckFrom(JSON.parse(override-deck))` (junk gives the
   starter set), saved with `saveDeck()` after every change. `itemIcon(id, s)` returns an `s` px canvas: gear is the
-  special as on the board (fixed colours), tools are line icons (hammer, swap arrows, shuffle arrows); `paint(s, draw)`
+  special as on the board (fixed colours), tools are line icons (hammer, swap arrows, line cut: a horizontal bar with end ticks, turned 90 degrees when armed for a column); `paint(s, draw)`
   runs any board drawing function on a small canvas (goal icons use it too).
 - View model: `sprites` (by tile id, with target `tx`, `ty`), `vEnc`, `fx`. `sync()` rebuilds
   the view from `S`; it runs at level start and after every move's animation, so the view
@@ -420,7 +425,7 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   the ingress's bottom edge (clipped there), then drops in above the egress, clipped to below its top edge), exit (played
   inside the fall run: the drop's target becomes the row below its drop point, so it keeps falling with no landing
   hop, clipped at the drop point's bottom edge; when it is through, the sprite goes, a light bar flares on the edge
-  with sparks and the HUD takes its `points` and `got`), shuffle with a toast, none when it is the first step, which is the shuffle tool). `animate(steps, speed)`: `speed` divides every
+  with sparks and the HUD takes its `points` and `got`), shuffle with a toast (always the dead-board reshuffle). `animate(steps, speed)`: `speed` divides every
   wait and speeds tile motion (`pace`). `play(a, b)` calls `move`, logs the move (before the finale), runs
   `finale(S)` at once if the move won, saves (closing mid-cascade or mid-finale loses nothing), animates the
   move, then `playFinale`, syncs, then shows the win or loss sheet. `play(a, b, kind)` with a tool kind calls
@@ -454,8 +459,11 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
 - Tool bar: `#tools` in `#soft` next to Menu, one button per tool (`itemIcon` 18 px and the count, `aria-label`
   "{item}, {n} left", `aria-pressed`), drawn by `toolBar()` from `hud()`; disabled at 0 in stock, at 0 moves, while
   `busy`, after a win or loss. A tap arms hammer or swap (`armed`, highlighted, a toast says what to do; tap again
-  disarms) and runs shuffle at once. Armed, board input goes to the tool: hammer takes the next tapped cell (drags
-  are ignored); swap takes a drag or a tap on two neighbours (a second tap on a special does not fire it). `play`
+  disarms). Cut (`cutDir`) cycles on each tap: row (`'h'`), column (`'v'`), off; the icon turns for a column. There is no
+  selection outline (the tapped tile is not marked). Armed, board input goes to the tool: hammer takes the next tapped cell (drags
+  are ignored); cut shades the row or column under the pressed cell and, on release, runs `play(p, cutDir, 'cut')`
+  (`tool(S, 'cut', cell, 'h' | 'v')` clears every live cell of that line except drops and empty plain cells, and only
+  unlocks firewalled tiles; drags are ignored); swap takes a drag or a tap on two neighbours (a second tap on a special does not fire it). `play`
   and `start` disarm.
 - Hint: after `HINT_MS` (10 s) without input, if the board has at most `HINT_MAX` (2) legal swaps, the first
   (`validMoves`) wriggles, the two tiles nudging toward each other; reduced motion outlines them instead. Input,
@@ -463,15 +471,16 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
 - Patrol warnings: the move count turns amber at 25 % of the limit and red (pulsing) at 3 or fewer; crossing
   either line during a move flashes `#alert` once, centred ("Patrol closing in", "Patrol at the door"),
   never on the winning move and never on load.
-- Sheets: one sheet for win ("Door’s open" with a note at a new chapter), loss (Try again) and
+- Sheets: one sheet for win ("Door’s open" with a note at a new chapter), loss (Try again, and +5 moves for `continuePrice(S.cont ?? 0)` cred, disabled when short: it adds 5 to `S.moves` and `S.limit`,
+  bumps `S.cont` (saved, `validSave` checks 0 to 99), charges the deck, reopens the log attempt) and
   the confirmations. The menu has tabs Run (level picker up to the best level, or `MAX_LEVEL` 9999 on
   a local build, via `clampLevel` in `src/levels.js`; best level; Restart level; Start over, a full reset that removes `override-v1`, `override-run`, `override-best` and `override-deck` and reloads; settings and the play log stay), Settings
   (language, colours standard/colour-blind, Play log: on/off, attempts count, Download log, Clear log;
   `override-plays`, opt-in, `src/plays.js`; an attempt records the board name and its goals, with `t` for a tile
-  goal and `d` for a drop goal, `gear` (applied ids), `limit` (the bot's, `S.base`) and `extra` (moves gear added),
+  goal and `d` for a drop goal, `gear` (applied ids), `limit` (the bot's, `S.base`) and `extra` (moves gear added), `cont` (continues bought; the attempt reopens, `left` null, until it ends again),
   money: `wallet` (`{cred, items}` after gear is paid, nonzero stock), `bought` (gear paid with cred), `shop` (shop buys since
   the last attempt, held in the log's `shop` until then), and on a win `got` (payout), `loot` and `cred` (after the payout);
-  a tool use is a move entry with `tool`, which `tools/plays.mjs` leaves out of used moves and per-move stats and
+  `left` is the moves used (`S.limit - (S.spare ?? S.moves)`; on a loss all of them); a tool use is a move entry with `tool`, which `tools/plays.mjs` leaves out of used moves and per-move stats and
   counts in its `tools` column) and Info (how to play, Share, GitHub, licence, font).
 - Look: dark only, a hacker terminal. The strip (a thin band, `clamp(60px,10dvh,84px)`) shows the obstacle plate (locked; `unlockScene`
   toggles `#strip.open` for the open plate on a win). The canvas draws tiles as glowing

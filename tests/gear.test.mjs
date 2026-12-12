@@ -77,6 +77,12 @@ test('hammer refuses a drop, a hole and an empty cell', () => {
   assert.equal(JSON.stringify(S), snap);
 });
 
+test('cut on a line of only drops and empty cells is refused and changes nothing', () => {
+  const S = mk(['A B C', 'o D0 .', 'C D A']), snap = JSON.stringify(S);
+  assert.equal(tool(S, 'cut', 3, 'h').ok, false);
+  assert.equal(JSON.stringify(S), snap);
+});
+
 test('a hammer that completes the goals wins', () => {
   const S = board(); S.goals = [{ kind: 'tiles', t: 0, need: 1, got: 0 }];
   assert.ok(tool(S, 'hammer', 0).ok);
@@ -107,19 +113,39 @@ test('swap refuses a firewalled tile and non-neighbours', () => {
   assert.equal(JSON.stringify(S), snap);
 });
 
-test('shuffle keeps drops and spends no move', () => {
-  const S = board(), id = S.grid[11].id;
-  const r = tool(S, 'shuffle');
-  assert.ok(r.ok && r.steps.some(s => s.k === 'shuffle'));
-  assert.equal(S.grid[11].id, id);
+test('line cut clears a row: tiles gone, cage freed not cleared, drop kept, no move spent', () => {
+  const S = board(); S.goals = [{ kind: 'firewall', need: 1, got: 0 }];
+  const cage = S.grid[23].id;
+  assert.ok(tool(S, 'cut', 20, 'h').ok);   // bottom row: E A B C! D
+  assert.equal(S.grid[23].id, cage); assert.equal(S.grid[23].lock, false);
+  assert.equal(S.goals[0].got, 1);
   assert.equal(S.moves, 30);
+  const T = board(), drop = T.grid[11].id;
+  assert.ok(tool(T, 'cut', 10, 'h').ok);   // row 2 holds the drop
+  assert.ok(T.grid.some(x => x && x.id === drop));
+});
+
+test('line cut clears a column: a box cracks one layer, a cage is freed, a drop is skipped', () => {
+  const S = board(); S.goals = [{ kind: 'crack', need: 1, got: 0 }];
+  assert.ok(tool(S, 'cut', 3, 'v').ok);   // column 3: #2 at 18, C! at 23
+  assert.equal(S.enc[18], 1);
+  assert.equal(S.moves, 30);
+  const T = board(), drop = T.grid[11].id;
+  assert.ok(tool(T, 'cut', 1, 'v').ok);   // column 1 holds the drop at 11
+  assert.ok(T.grid.some(x => x && x.id === drop));
+});
+
+test('line cut refuses a bad cell or direction', () => {
+  const S = mk(['A B o D E', 'B C D E A', 'C D E A B', 'D E A B C', 'E A B C D']), snap = JSON.stringify(S);
+  for (const [a, d] of [[2, 'h'], [-1, 'h'], [99, 'v'], [0, 'x'], [0, undefined]]) assert.equal(tool(S, 'cut', a, d).ok, false);
+  assert.equal(JSON.stringify(S), snap);
 });
 
 test('every tool refuses at 0 moves and after a win', () => {
   for (const set of [S => { S.moves = 0 }, S => { S.goals[0].got = S.goals[0].need }]) {
     const S = board(); set(S);
     const snap = JSON.stringify(S);
-    for (const [k, a, b] of [['hammer', 0], ['swap', 0, 1], ['shuffle']]) assert.equal(tool(S, k, a, b).ok, false);
+    for (const [k, a, b] of [['hammer', 0], ['swap', 0, 1], ['cut', 0, 'h']]) assert.equal(tool(S, k, a, b).ok, false);
     assert.equal(JSON.stringify(S), snap);
   }
 });
@@ -145,4 +171,10 @@ test('swap tool moving a drop onto a drop point lets it leave', () => {
   assert.ok(r.ok);
   assert.ok(r.steps.some(s => s.k === 'exit'));
   assert.equal(S.goals[0].got, 1);
+});
+
+test('validSave accepts cont, rejects a bad one', () => {
+  const o = toSave(board());
+  assert.ok(validSave({ ...o, cont: 0 }) && validSave({ ...o, cont: 99 }));
+  for (const c of [-1, 100, 1.5, '1']) assert.ok(!validSave({ ...o, cont: c }));
 });

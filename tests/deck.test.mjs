@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ITEMS, STARTER, deckFrom, payout, lootFor, gearFor, buy, take, add } from '../src/deck.js';
+import { ITEMS, STARTER, deckFrom, payout, lootFor, continuePrice, gearFor, buy, take, add } from '../src/deck.js';
 
 test('payout', () => {
   assert.equal(payout(3870, null), 38);
@@ -45,10 +45,10 @@ test('gearFor', () => {
 });
 
 test('buy and take', () => {
-  const d = { cred: 100, items: { worm: 0 } };
+  const d = { cred: 500, items: { worm: 0 } };
   const price = ITEMS.find(i => i.id === 'worm').price;
   assert.equal(buy(d, 'worm'), true);
-  assert.equal(d.cred, 100 - price);
+  assert.equal(d.cred, 500 - price);
   assert.equal(d.items.worm, 1);
   d.cred = price - 1;
   assert.equal(buy(d, 'worm'), false);
@@ -74,4 +74,18 @@ test('buy refuses an unknown id', () => {
   const d = { cred: 1000, items: {} };
   assert.equal(buy(d, 'laser'), false);
   assert.equal(d.cred, 1000);
+});
+
+test('prices are five times the old ones; cut replaces shuffle', () => {
+  const price = Object.fromEntries(ITEMS.map(i => [i.id, i.price]));
+  assert.deepEqual(price, { worm: 200, bomb: 250, rocket: 200, zero: 500, moves: 300, hammer: 300, swap: 400, cut: 400 });
+  assert.equal(STARTER.cut, 1); assert.ok(!('shuffle' in STARTER));
+});
+
+test('deckFrom drops stocked shuffles', () => {
+  assert.ok(!('shuffle' in deckFrom({ cred: 0, items: { shuffle: 3, cut: 2 } }).items));
+});
+
+test('continuePrice doubles: 300, 600, 1200', () => {
+  assert.deepEqual([0, 1, 2].map(continuePrice), [300, 600, 1200]);
 });

@@ -4,7 +4,8 @@ import { pathToFileURL } from 'node:url';
 
 const med = a => a.length ? [...a].sort((x, y) => x - y)[a.length >> 1] : null;
 const moves = a => a.moves.filter(m => !m.tool);   // tools spend no move
-const used = a => a.left == null ? moves(a).length : a.limit + (a.extra ?? 0) - a.left;
+// `left` holds the moves used (src/plays.js close()); S.limit already includes gear and continue moves
+const used = a => a.left == null ? moves(a).length : a.left;
 
 // One row per level (sorted), then a total row with level 'all'. by 'board': one row per board instead
 // (logs from before boards count as 'square'), the key still in `level`.

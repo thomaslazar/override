@@ -27,6 +27,9 @@ export const logWallet = (log, deck, bought) => { const a = open(log); if (!a) r
 // on the attempt just won, once: what the win paid
 export const logPayout = (log, level, got, loot, cred) => { const a = log.attempts.at(-1);
   if (a && a.end === 'won' && a.level === level && a.got === undefined) { a.got = got; if (loot) a.loot = loot; a.cred = cred; } };
+// on the attempt just lost, once per continue: reopen it
+export const logContinue = (log, level) => { const a = log.attempts.at(-1);
+  if (a && a.end === 'lost' && a.level === level) { a.end = null; a.left = null; a.cont = (a.cont ?? 0) + 1; } };
 export const entryOf = (S, steps, n, tool) => {
   const sum = (k, f) => steps.reduce((x, s) => x + (s.k === k ? f(s) : 0), 0);
   return { n, w: sum('wave', () => 1), c: sum('wave', s => s.cleared.length), sm: sum('wave', s => s.created.length),

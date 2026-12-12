@@ -3,13 +3,16 @@ import { rngFor, GEAR_IDS } from './core.js';
 import { chapterOf, difficulty, CHAPTER } from './levels.js';
 
 export const ITEMS = [
-  { id: 'worm', kind: 'gear', price: 40 }, { id: 'bomb', kind: 'gear', price: 50 },
-  { id: 'rocket', kind: 'gear', price: 40 }, { id: 'zero', kind: 'gear', price: 100 },
-  { id: 'moves', kind: 'gear', price: 60 }, { id: 'hammer', kind: 'tool', price: 60 },
-  { id: 'swap', kind: 'tool', price: 80 }, { id: 'shuffle', kind: 'tool', price: 30 },
+  { id: 'worm', kind: 'gear', price: 200 }, { id: 'bomb', kind: 'gear', price: 250 },
+  { id: 'rocket', kind: 'gear', price: 200 }, { id: 'zero', kind: 'gear', price: 500 },
+  { id: 'moves', kind: 'gear', price: 300 }, { id: 'hammer', kind: 'tool', price: 300 },
+  { id: 'swap', kind: 'tool', price: 400 }, { id: 'cut', kind: 'tool', price: 400 },
 ];
-export const STARTER = { worm: 2, bomb: 1, rocket: 1, hammer: 1, shuffle: 1 };
-const LOOT = { shuffle: 3, worm: 3, rocket: 2, bomb: 2, hammer: 2, moves: 2, swap: 1, zero: 1 };
+export const STARTER = { worm: 2, bomb: 1, rocket: 1, hammer: 1, cut: 1 };
+const LOOT = { cut: 1, worm: 3, rocket: 2, bomb: 2, hammer: 2, moves: 2, swap: 1, zero: 1 };
+// Price of the next CONTINUE_MOVES moves after a loss; n = continues already bought this attempt.
+export const CONTINUE_MOVES = 5;
+export const continuePrice = n => 300 * 2 ** n;
 const nat = v => Number.isInteger(v) && v >= 0;
 
 // A stored deck, repaired field by field: a bad cred or item count becomes 0, unknown ids are dropped;
@@ -33,7 +36,7 @@ export function lootFor(level){
   if (r() >= p) return null;
   let x = r() * Object.values(LOOT).reduce((a, b) => a + b, 0);
   for (const [id, w] of Object.entries(LOOT)) if ((x -= w) < 0) return id;
-  return 'shuffle';
+  return 'cut';
 }
 
 export function gearFor(level){

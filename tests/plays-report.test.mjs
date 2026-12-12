@@ -8,7 +8,7 @@ test('report on the sample log', () => {
   assert.deepEqual(rows.map(r => r.level), [1, 2, 'all']);
   const [a, b, t] = rows;
   assert.deepEqual([a.attempts, a.won, a.lost, a.left], [3, 1, 1, 1]);
-  assert.equal(a.used, 12);            // finished: used 6 and 12; upper median of two
+  assert.equal(a.used, 12);            // finished: used 4 and 12; upper median of two
   assert.equal(a.need, 8); assert.equal(a.limit, 12);
   assert.equal(a.wpm, 2);  // 16 waves over 8 moves
   assert.equal(a.big, 25);
@@ -23,8 +23,8 @@ test('report by board: old logs count as square', () => {
   assert.deepEqual(rows.map(r => [r.level, r.attempts]), [['pocket', 1], ['square', 3], ['all', 4]]);
 });
 
-test('tool entries are not moves; gear moves count towards used', () => {
-  const a = { level: 1, limit: 10, extra: 3, need: 8, end: 'won', left: 4, moves: [{ w: 2 }, { w: 2, tool: 'hammer' }, { w: 2 }] };
+test('tool entries are not moves; used is left', () => {
+  const a = { level: 1, limit: 10, extra: 3, need: 8, end: 'won', left: 9, moves: [{ w: 2 }, { w: 2, tool: 'hammer' }, { w: 2 }] };
   const b = { level: 1, limit: 10, need: 8, end: 'left', left: null, moves: [{ w: 2, tool: 'swap' }, { w: 4 }] };
   const [r] = report([{ attempts: [a] }]);
   assert.equal(r.used, 9);

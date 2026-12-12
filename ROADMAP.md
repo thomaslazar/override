@@ -64,6 +64,10 @@ Box fields: 154 tuned fields (150 generated plus 36 pure checker fields, 32 drop
 
 ## Done
 
+- **Economy, tools and rocket targeting** (2026-12-12). Spec: `docs/superpowers/specs/2026-12-12-economy-and-tools-design.md`.
+  Prices five times higher, line cut (row or column, tap to turn) replaces shuffle, drop items swap with any plain
+  neighbour for a move, rockets pick weighted targets that favour open goals, and a lost level can continue for
+  +5 moves at 300 cred, doubling each time.
 - **Music** (2026-11-19). Spec: `docs/superpowers/specs/2026-11-19-music-design.md`. A generated cyberpunk track
   per block of five levels, looping across the block (darksynth, industrial and noir; the code guitar is switched off, see Later), a Music tab to play any track and
   see its patterns, and Music and Volume in Settings.
@@ -123,7 +127,6 @@ These are the genre’s pay-to-win parts, which Override exists to leave out:
   - Rockets aim at “the tile under a drop” assuming tiles fall down.
   - Reloading the win screen shows `+ ₡ 0`.
   - At 375 px wide the “Prototype, work in progress” note under the board wraps.
-  - Shuffle does nothing in the first 0.4 s of a level (input grace).
   - A selected tool stays selected through the menu.
   - The shop does not hold back cred for paid gear slots switched on.
 - Toast sits over the Share button in the menu.

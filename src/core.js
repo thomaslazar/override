@@ -115,31 +115,32 @@ export function lineAt(S, i){
   for (let k = r + 1; colourAt(S, k, c) === t; k++) v++;
   return h >= 3 || v >= 3 || [[0, 0], [0, 1], [1, 0], [1, 1]].some(([a, b]) => squareAt(S, r - a, c - b, t));
 }
-export function swapLegal(S, a, b){
+export function swapLegal(S, a, b, free = true){
   if (!movable(S, a) || !movable(S, b)) return false;
   const A = S.grid[a], B = S.grid[b], dA = isDrop(A), dB = isDrop(B);
   if (dA && dB) return false;
   // a worm or bomb swapped with a drop fires; a zero-day has no colour to take from a drop
   if (dA || dB) { if ((dA ? B : A).s && (dA ? B : A).s !== 'z') return true }
   else if (A.s || B.s) return true;
+  if (free && (dA || dB) && !(dA ? B : A).s) return true;   // a drop swaps with any plain tile
   S.grid[a] = B; S.grid[b] = A;
   // with a drop only the other tile counts (a special too: it must land in a match)
   const ok = dA ? lineAt(S, a) : dB ? lineAt(S, b) : lineAt(S, a) || lineAt(S, b);
   S.grid[a] = A; S.grid[b] = B;
   return ok;
 }
-export function validMoves(S){
+export function validMoves(S, free = false){
   const out = [];
   for (let i = 0; i < S.n * S.n; i++) {
     const [r, c] = rc(S, i);
-    for (const j of [at(S, r, c + 1), at(S, r + 1, c)]) if (j >= 0 && swapLegal(S, i, j)) out.push([i, j]);
+    for (const j of [at(S, r, c + 1), at(S, r + 1, c)]) if (j >= 0 && swapLegal(S, i, j, free)) out.push([i, j]);
   }
   return out;
 }
 export function hasMove(S){
   for (let i = 0; i < S.n * S.n; i++) {
     const [r, c] = rc(S, i);
-    for (const j of [at(S, r, c + 1), at(S, r + 1, c)]) if (j >= 0 && swapLegal(S, i, j)) return true;
+    for (const j of [at(S, r, c + 1), at(S, r + 1, c)]) if (j >= 0 && swapLegal(S, i, j, false)) return true;
   }
   return false;
 }
@@ -213,20 +214,35 @@ function square(S, i, d){
   for (let a = r - d; a <= r + d; a++) for (let b = c - d; b <= c + d; b++) { const j = at(S, a, b); if (j >= 0) out.push(j) }
   return out;
 }
-// Up to `count` distinct cells a rocket fired from `from` hits, by tier: firewalled tiles, encrypted cells, tiles a
-// tile goal still needs, the tile under a drop, any other tile. Never a dead cell, a drop, `from` or a cell in `exclude`;
-// an encrypted cell instead stays a target while it has more layers than `taken(i)`, the hits it already gets this wave.
+// Rocket group weights: a group an open goal needs, other boxes and cages, plain tiles.
+const ROCKET_W = { goal: 4, other: 1, plain: 0.25 };
+// Up to `count` distinct cells a rocket fired from `from` hits. Each pick draws a group by weight, then a cell in it:
+// boxes (crack goal open), cages (firewall goal open), tiles of a colour an open tile goal still needs (one group per
+// goal), cells under a drop (drop goal open), other boxes and cages, plain tiles. A goal counts what the wave already
+// clears (`exclude`, earlier picks). Never a dead cell, a drop, `from` or a cell in `exclude`; an encrypted cell instead
+// stays a target while it has more layers than `taken(i)`, the hits it already gets this wave.
 export function rocketTargets(S, from, count, exclude, taken = () => 0){
-  const tiers = [[], [], [], [], []];
-  for (let i = 0; i < S.n * S.n; i++) {
-    const x = S.grid[i];
-    if (i === from || dead(S, i) || isDrop(x) || !(x || S.enc[i]) || (S.enc[i] ? S.enc[i] <= taken(i) : exclude.has(i))) continue;
-    tiers[x?.lock ? 0 : S.enc[i] ? 1 : x.s !== 'z' && S.goals.some(g => g.kind === 'tiles' && g.t === x.t && g.got < g.need) ? 2
-      : isDrop(S.grid[i - S.n]) ? 3 : 4].push(i);
+  const out = [], open = k => S.goals.some(g => g.kind === k && g.got < g.need);
+  const counts = (i, x, g) => x && !x.lock && x.s !== 'z' && !isDrop(x) && x.t === g.t && (exclude.has(i) || out.includes(i));
+  for (let p = 0; p < count; p++) {
+    const tg = S.goals.filter(g => g.kind === 'tiles').map(g => ({ g, w: 0, c: [] }));
+    for (const t of tg) t.open = t.g.need - t.g.got - S.grid.reduce((n, x, i) => n + (counts(i, x, t.g) ? 1 : 0), 0) > 0;
+    const grp = { crack: [], fire: [], drop: [], other: [], plain: [] };
+    for (let i = 0; i < S.n * S.n; i++) {
+      const x = S.grid[i];
+      if (i === from || out.includes(i) || dead(S, i) || isDrop(x) || !(x || S.enc[i]) || (S.enc[i] ? S.enc[i] <= taken(i) : exclude.has(i))) continue;
+      const t = !x?.lock && !S.enc[i] && x.s !== 'z' && tg.find(t => t.open && t.g.t === x.t);
+      (x?.lock ? open('firewall') ? grp.fire : grp.other : S.enc[i] ? open('crack') ? grp.crack : grp.other : t ? t.c
+        : open('drop') && isDrop(S.grid[i - S.n]) ? grp.drop : grp.plain).push(i);
+    }
+    const gs = [...tg.map(t => [ROCKET_W.goal, t.c]), ...['crack', 'fire', 'drop'].map(k => [ROCKET_W.goal, grp[k]]),
+      [ROCKET_W.other, grp.other], [ROCKET_W.plain, grp.plain]].filter(([, c]) => c.length);
+    if (!gs.length) break;
+    const rng = rngFor(S.seed, 19, S.spawns, from, out.length);
+    let r = rng() * gs.reduce((n, [w]) => n + w, 0), k = 0;
+    while (k < gs.length - 1 && r >= gs[k][0]) r -= gs[k++][0];
+    out.push(gs[k][1][Math.floor(rng() * gs[k][1].length)]);
   }
-  const out = [];
-  for (const tier of tiers) while (tier.length && out.length < count)
-    out.push(tier.splice(Math.floor(rngFor(S.seed, 19, S.spawns, from, out.length)() * tier.length), 1)[0]);
   return out;
 }
 // Cells a fired special clears; `cells` is the wave's set so far (rocket targets skip it), `taken` as in rocketTargets.
@@ -521,7 +537,7 @@ export function move(S, a, b){
   }
   if (S.moves <= 0 || won(S) || !nextTo(S, a, b) || !movable(S, a) || !movable(S, b)) return { ok: false, steps };
   const A = S.grid[a], B = S.grid[b], drop = isDrop(A) || isDrop(B);
-  // a swap with a drop goes only when the other tile lands in a match (then it resolves as that match, no combo)
+  // a drop swaps with any plain tile (it resolves as a match if one forms, else it just settles); with a zero-day only into a match
   if (drop && !swapLegal(S, a, b)) { steps.push({ k: 'swap', a, b }, { k: 'back', a, b }); return { ok: false, steps } }
   S.grid[a] = B; S.grid[b] = A;
   steps.push({ k: 'swap', a, b });
@@ -537,7 +553,7 @@ function resolve(S, A, a, B, b, steps, pay){
   // A lone special swapped into a match resolves as that match (it fires in the wave, and the special the match
   // makes is placed after the clear, so it survives); a zero-day clears the other tile's colour. Otherwise a
   // special swap is a combo.
-  if (drop && !A.s && !B.s) { go(); cascade(S, steps, [b, a], swipe) }
+  if (drop && !A.s && !B.s) { go(); if (!findGroups(S).length) gravity(S, steps); cascade(S, steps, [b, a], swipe) }
   else if (lone && findGroups(S).length) { go(); if (z) z.target = (z === A ? B : A).t; cascade(S, steps, [b, a], swipe, [A.s ? b : a]) }
   else if ((A.s || B.s) && !(drop && (A.s === 'z' || B.s === 'z'))) { go(); combo(S, A, b, B, a, steps); cascade(S, steps, [], null, [], 2) }   // a zero-day has no colour to take from a drop
   else if (findGroups(S).length) { go(); cascade(S, steps, [b, a], swipe) }
@@ -576,6 +592,18 @@ export function tool(S, kind, a, b){
     // a one-cell wave: a firewall is only unlocked (its special does not fire), a special fires
     steps.push(wave(S, new Set([a]), new Set(), [], new Set(x?.lock ? [x.id] : [])));
     gravity(S, steps); cascade(S, steps, [], null, [], 2);
+  } else if (kind === 'cut') {
+    const n = S.n, r = Math.floor(a / n);
+    if (!(a >= 0 && a < n * n) || dead(S, a) || (b !== 'h' && b !== 'v')) return no;
+    const hit = new Set(), open = new Set();
+    for (let k = 0; k < n; k++) {
+      const i = b === 'h' ? r * n + k : k * n + a % n, x = S.grid[i];
+      if (dead(S, i) || (x ? isDrop(x) : !S.enc[i])) continue;
+      hit.add(i); if (x?.lock) open.add(x.id);
+    }
+    if (!hit.size) return no;
+    steps.push(wave(S, hit, new Set(), [], open));
+    gravity(S, steps); cascade(S, steps, [], null, [], 2);
   } else if (kind === 'swap') {
     if (!nextTo(S, a, b) || !movable(S, a) || !movable(S, b)) return no;
     const A = S.grid[a], B = S.grid[b];
@@ -583,8 +611,7 @@ export function tool(S, kind, a, b){
     steps.push({ k: 'swap', a, b });
     resolve(S, A, a, B, b, steps, false);   // nothing to resolve: it stays swapped
     gravity(S, steps); cascade(S, steps, [], null, [], 2);   // a drop swapped onto a drop point leaves
-  } else if (kind === 'shuffle') reshuffle(S, steps);
-  else return no;
+  } else return no;
   if (!won(S) && !hasMove(S)) reshuffle(S, steps);
   return { ok: true, steps };
 }
@@ -616,6 +643,7 @@ export function validSave(o){
   if (o.spare !== undefined && !int(o.spare, 0, 999)) return false;
   if (o.gear !== undefined && !(Array.isArray(o.gear) && o.gear.every(x => GEAR_IDS.includes(x)))) return false;
   if (o.base !== undefined && !int(o.base, 0, 999)) return false;
+  if (o.cont !== undefined && !int(o.cont, 0, 99)) return false;
   if (!Array.isArray(o.types) || o.types.length < o.k || !o.types.every(x => int(x, 0, TYPES - 1))) return false;
   const w = o.w ?? o.n, h = o.h ?? o.n;   // sides: MIN_SIDE..MAX in layouts.js; missing means square
   if (!int(w, 5, o.n) || !int(h, 5, o.n) || Math.max(w, h) !== o.n) return false;

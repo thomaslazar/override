@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { logFrom, attemptOf, startAttempt, resume, close, logMove, logShop, logWallet, logPayout, entryOf, setOn, trim, fileOf } from '../src/plays.js';
+import { logFrom, attemptOf, startAttempt, resume, close, logMove, logShop, logWallet, logPayout, logContinue, entryOf, setOn, trim, fileOf } from '../src/plays.js';
 
 const mkS = (level = 3, fails = 0) => ({ level, fails, n: 7, k: 4, limit: 20, need: 15, salt: 1, drop: 0, moves: 5,
   goals: [{ kind: 'tiles', t: 2, need: 9, got: 4 }, { kind: 'crack', need: 3, got: 1 }] });
@@ -125,4 +125,13 @@ test('money: shop buys wait for the next attempt, which gets the wallet; a win r
   logPayout(l, 3, 40, 'worm', 160); logPayout(l, 3, 0, null, 160);
   assert.equal(a.got, 40); assert.equal(a.loot, 'worm'); assert.equal(a.cred, 160);
   const off = logFrom(null); logShop(off, 'swap'); assert.deepEqual(off.shop, []);
+});
+
+test('logContinue reopens the lost attempt and counts', () => {
+  const l = logFrom({ on: true }); startAttempt(l, mk());
+  logContinue(l, 3); assert.equal(l.attempts[0].cont, undefined);   // still open
+  close(l, 'lost', mkS(), 30); logContinue(l, 4); assert.equal(l.attempts[0].end, 'lost');   // other level
+  logContinue(l, 3);
+  assert.equal(l.attempts[0].end, null); assert.equal(l.attempts[0].left, null); assert.equal(l.attempts[0].cont, 1);
+  close(l, 'lost', mkS(), 40); logContinue(l, 3); assert.equal(l.attempts[0].cont, 2);
 });

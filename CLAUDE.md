@@ -35,7 +35,7 @@ Read before changing behaviour:
   fields (default 150, the tuner may drop some; append-only) from the parts in `tools/fieldgen.mjs`; `--checker N` instead appends N pure checker fields.
 - Play log report: `node tools/plays.mjs <file> [file ...]` over logs exported from Settings, by level and by board.
 - Browser checks: headless Chromium with `--virtual-time-budget` stalls the worker; use real time.
-  `node tools/shot.mjs <url> <out.png> [--size WxH] [--dpr N] [--won] [--eval JS] [--reduced-motion]`
+  `node tools/shot.mjs <url> <out.png> [--size WxH] [--dpr N] [--won] [--lost] [--eval JS] [--reduced-motion]`
   screenshots a page (its Chromium profile lives under `$HOME/override-shots`, because snap
   Chromium cannot use `/tmp`). Check 402 x 706, 375 x 548 and 412 x 820 and look at enlarged crops.
 - Link preview card: start the server, run `node tools/shot.mjs http://localhost:8081/tools/og.html icons/og.png --size 1200x630 --dpr 1`,
