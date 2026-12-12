@@ -5,7 +5,7 @@ import { ITEMS, deckFrom, payout, lootFor, gearFor, buy, take, add } from './dec
 import { paletteFor } from './palette.js';
 import { songFor, trackOf, BLOCK, STEPS, GUITAR, barPlan } from './music.js';
 import * as SND from './audio.js';
-import { PLAYS_MAX, logFrom, attemptOf, startAttempt, resume, logMove, entryOf, close, setOn, trim, fileOf } from './plays.js';
+import { PLAYS_MAX, logFrom, attemptOf, startAttempt, resume, logMove, logShop, logWallet, logPayout, entryOf, close, setOn, trim, fileOf } from './plays.js';
 import { chapterOf, ENC_FROM, FW_FROM, DROP_FROM, MAX_LEVEL, clampLevel } from './levels.js';
 
 const $ = s => document.querySelector(s);
@@ -123,9 +123,10 @@ async function brief(level, fails, saved){
       if (cred < priceOf(x.id)) return false;
       cred -= priceOf(x.id); return true;
     });
-    for (const id of applyGear(S, chosen)) if (!take(deck, id)) deck.cred -= priceOf(id);
+    const bought = [];
+    for (const id of applyGear(S, chosen)) if (!take(deck, id)) { deck.cred -= priceOf(id); bought.push(id) }
     saveDeck();
-    logStart(true); run.best = Math.max(run.best, level); run.fails = fails; saveRun(); save(); start();
+    logStart(true); if (plog.on) { logWallet(plog, deck, bought); savePlays() } run.best = Math.max(run.best, level); run.fails = fails; saveRun(); save(); start();
   };
   const show = () => {
     const c = commsLine({ level }), info = el('div', null, 'brief'), say = el('p', null, 'comms');
@@ -177,7 +178,7 @@ function shop(back){
   $('#sheet').classList.add('brief');
   const have = el('p', null, 'credline'), list = el('div', null, 'shop');
   const rows = ITEMS.map(({ id, price }) => {
-    const text = el('div', null, 'about'), n = el('span', null, 'have'), buyB = btn('', () => { if (buy(deck, id)) { saveDeck(); refresh() } }, 'btn buy');
+    const text = el('div', null, 'about'), n = el('span', null, 'have'), buyB = btn('', () => { if (buy(deck, id)) { saveDeck(); logShop(plog, id); savePlays(); refresh() } }, 'btn buy');
     text.append(el('b', itemName(id)), el('span', itemText(id)));
     buyB.append(t('buy') + ' ', cred(price));
     const right = el('div', null, 'deal'); right.append(n, buyB);
@@ -357,6 +358,7 @@ function win(){
   const prev = bestOf(S.level), end = S.score, got = payout(end, prev), loot = prev === null ? lootFor(S.level) : null;
   bests[S.level] = Math.max(prev ?? 0, end); deck.cred += got; if (loot) add(deck, loot);
   store.set('override-best', JSON.stringify(bests)); saveDeck(); hud();
+  if (plog.on) { logPayout(plog, S.level, got, loot, deck.cred); savePlays() }
   const text = t('winText', { n: S.spare ?? S.moves }) + (chapterOf(S.level + 1).pos === 1 ? ' ' + t('winChapter', { n: chapterOf(S.level + 1).n }) : '');
   showSheet(t('winTitle'), text, [[t('next'), () => { run.fails = 0; brief(S.level + 1, 0) }, true]], false, true);
   const rows = el('div', null, 'scores'), row = (label, n, cls) => { const r = el('div', null, cls); r.append(el('span', label), el('i'), el('b', fmt(n))); rows.append(r); return r.lastChild };
