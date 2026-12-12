@@ -60,15 +60,45 @@ test('a double tap fires a rocket in place for one move', () => {
   assert.equal(w.cleared.length, 4);
 });
 
-test('a fired rocket hits 3 distinct targets in preference order', () => {
+test('a fired rocket hits 3 distinct targets, favouring the cage, box and goal tile', () => {
   const rows = ['D E F D E', 'E B! D E F', 'F D Ar F D', 'D #1 E C E', 'E F D E F'];
-  const goals = [{ kind: 'tiles', t: 2, need: 5, got: 0 }];
-  assert.deepEqual(rocketTargets(mk(rows, { goals }), 12, 3, new Set([12])), [6, 16, 18]);
-  const S = mk(rows, { goals });
-  const w = waves(move(S, 12, 12).steps)[0];
-  assert.deepEqual(w.unlocked, [6]);
-  assert.deepEqual(w.cracked, [{ i: 16, hp: 0, d: 1 }]);
-  assert.ok(w.cleared.some(c => c.i === 18));
+  const goals = [{ kind: 'tiles', t: 2, need: 5, got: 0 }, { kind: 'crack', need: 1, got: 0 }, { kind: 'firewall', need: 1, got: 0 }];
+  let hit = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    const t = rocketTargets(mk(rows, { goals, seed }), 12, 3, new Set([12]));
+    assert.equal(new Set(t).size, 3);
+    hit += sorted(t).join() === '6,16,18';
+  }
+  assert.ok(hit >= 30, `${hit}/40`);
+  const w = waves(move(mk(rows, { goals }), 12, 12).steps)[0];
+  assert.equal(w.fired.length, 1);
+});
+
+const BOXES = ['Ar B C D', '#2 #2 #2 B', 'D C B C', 'C D B D'];
+const tally = (goals, pick, seeds = 200) => {
+  const n = { box: 0, tile: 0 };
+  for (let spawns = 0; spawns < seeds; spawns++) for (const i of rocketTargets(mk(BOXES, { goals, seed: spawns + 1 }), 0, 1, new Set([0]))) pick(i, n);
+  return n;
+};
+const kind = (i, n) => { if (i >= 4 && i < 7) n.box++; else n.tile++ };
+
+test('rockets skip non-goal boxes most of the time when only a tile goal is open', () => {
+  const n = tally([{ kind: 'tiles', t: 1, need: 5, got: 0 }], kind);
+  assert.ok(n.box >= 1, 'boxes are still hit');
+  assert.ok(n.tile >= 2 * n.box, JSON.stringify(n));
+});
+
+test('a box goal and a tile goal both attract rockets', () => {
+  const n = tally([{ kind: 'tiles', t: 1, need: 5, got: 0 }, { kind: 'crack', need: 3, got: 0 }], kind);
+  assert.ok(n.box > 40 && n.tile > 40, JSON.stringify(n));
+});
+
+test('a tile goal completed in this wave stops attracting rockets', () => {
+  const rows = ['Ar B B C', 'D C D C', 'D C #2 D', 'C B C D'];
+  for (let seed = 1; seed <= 40; seed++) {
+    const S = mk(rows, { goals: [{ kind: 'tiles', t: 1, need: 2, got: 0 }, { kind: 'crack', need: 1, got: 0 }], seed });
+    for (const i of rocketTargets(S, 0, 3, new Set([0, 1, 2]))) assert.notEqual(S.grid[i]?.t, 1, `cell ${i}`);
+  }
 });
 
 test('rocket targets are never drops, holes, blocks or cells the wave already clears; fewer cells, fewer targets', () => {
@@ -77,11 +107,13 @@ test('rocket targets are never drops, holes, blocks or cells the wave already cl
   assert.deepEqual(sorted(rocketTargets(S, 0, 3, new Set([0]))), [1, 5]);
 });
 
-test('the tile under a drop is preferred over a random tile', () => {
-  for (let seed = 1; seed <= 20; seed++) {
-    const S = mk(['D0 B C', 'C D E', 'E F Dr'], { seed, goals: [{ kind: 'crack', need: 1, got: 0 }] });
-    assert.deepEqual(rocketTargets(S, 8, 1, new Set([8])), [3]);
+test('the tile under a drop is favoured over a random tile while a drop goal is open', () => {
+  let hit = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    const S = mk(['D0 B C', 'C D E', 'E F Dr'], { seed, goals: [{ kind: 'drop', need: 1, got: 0 }] });
+    hit += rocketTargets(S, 8, 1, new Set([8]))[0] === 3;
   }
+  assert.ok(hit >= 34, `${hit}/40`);
 });
 
 test('fillBoard and the refill damping leave no 2x2 square', () => {

@@ -213,20 +213,35 @@ function square(S, i, d){
   for (let a = r - d; a <= r + d; a++) for (let b = c - d; b <= c + d; b++) { const j = at(S, a, b); if (j >= 0) out.push(j) }
   return out;
 }
-// Up to `count` distinct cells a rocket fired from `from` hits, by tier: firewalled tiles, encrypted cells, tiles a
-// tile goal still needs, the tile under a drop, any other tile. Never a dead cell, a drop, `from` or a cell in `exclude`;
-// an encrypted cell instead stays a target while it has more layers than `taken(i)`, the hits it already gets this wave.
+// Rocket group weights: a group an open goal needs, other boxes and cages, plain tiles.
+const ROCKET_W = { goal: 4, other: 1, plain: 0.25 };
+// Up to `count` distinct cells a rocket fired from `from` hits. Each pick draws a group by weight, then a cell in it:
+// boxes (crack goal open), cages (firewall goal open), tiles of a colour an open tile goal still needs (one group per
+// goal), cells under a drop (drop goal open), other boxes and cages, plain tiles. A goal counts what the wave already
+// clears (`exclude`, earlier picks). Never a dead cell, a drop, `from` or a cell in `exclude`; an encrypted cell instead
+// stays a target while it has more layers than `taken(i)`, the hits it already gets this wave.
 export function rocketTargets(S, from, count, exclude, taken = () => 0){
-  const tiers = [[], [], [], [], []];
-  for (let i = 0; i < S.n * S.n; i++) {
-    const x = S.grid[i];
-    if (i === from || dead(S, i) || isDrop(x) || !(x || S.enc[i]) || (S.enc[i] ? S.enc[i] <= taken(i) : exclude.has(i))) continue;
-    tiers[x?.lock ? 0 : S.enc[i] ? 1 : x.s !== 'z' && S.goals.some(g => g.kind === 'tiles' && g.t === x.t && g.got < g.need) ? 2
-      : isDrop(S.grid[i - S.n]) ? 3 : 4].push(i);
+  const out = [], open = k => S.goals.some(g => g.kind === k && g.got < g.need);
+  const counts = (i, x, g) => x && !x.lock && x.s !== 'z' && !isDrop(x) && x.t === g.t && (exclude.has(i) || out.includes(i));
+  for (let p = 0; p < count; p++) {
+    const tg = S.goals.filter(g => g.kind === 'tiles').map(g => ({ g, w: 0, c: [] }));
+    for (const t of tg) t.open = t.g.need - t.g.got - S.grid.reduce((n, x, i) => n + (counts(i, x, t.g) ? 1 : 0), 0) > 0;
+    const grp = { crack: [], fire: [], drop: [], other: [], plain: [] };
+    for (let i = 0; i < S.n * S.n; i++) {
+      const x = S.grid[i];
+      if (i === from || out.includes(i) || dead(S, i) || isDrop(x) || !(x || S.enc[i]) || (S.enc[i] ? S.enc[i] <= taken(i) : exclude.has(i))) continue;
+      const t = !x?.lock && !S.enc[i] && x.s !== 'z' && tg.find(t => t.open && t.g.t === x.t);
+      (x?.lock ? open('firewall') ? grp.fire : grp.other : S.enc[i] ? open('crack') ? grp.crack : grp.other : t ? t.c
+        : open('drop') && isDrop(S.grid[i - S.n]) ? grp.drop : grp.plain).push(i);
+    }
+    const gs = [...tg.map(t => [ROCKET_W.goal, t.c]), ...['crack', 'fire', 'drop'].map(k => [ROCKET_W.goal, grp[k]]),
+      [ROCKET_W.other, grp.other], [ROCKET_W.plain, grp.plain]].filter(([, c]) => c.length);
+    if (!gs.length) break;
+    const rng = rngFor(S.seed, 19, S.spawns, from, out.length);
+    let r = rng() * gs.reduce((n, [w]) => n + w, 0), k = 0;
+    while (k < gs.length - 1 && r >= gs[k][0]) r -= gs[k++][0];
+    out.push(gs[k][1][Math.floor(rng() * gs[k][1].length)]);
   }
-  const out = [];
-  for (const tier of tiers) while (tier.length && out.length < count)
-    out.push(tier.splice(Math.floor(rngFor(S.seed, 19, S.spawns, from, out.length)() * tier.length), 1)[0]);
   return out;
 }
 // Cells a fired special clears; `cells` is the wave's set so far (rocket targets skip it), `taken` as in rocketTargets.
