@@ -108,6 +108,8 @@
   "toolUse": "{item}, {n} left",
   "toolHammer": "Tap a cell to break it.",
   "toolSwap": "Tap or drag two neighbours.",
+  "toolCutH": "Tap a row to clear it.",
+  "toolCutV": "Tap a column to clear it.",
   "toolNo": "Can’t use that there.",
   "tabMusic": "Music",
   "music": "Music",

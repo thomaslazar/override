@@ -298,7 +298,7 @@ async function animate(steps, speed = 1){
       hud(); await wait(inFinale ? 120 : 190);
     }
     if (s.k === 'shuffle') {
-      if (j) { toast(t('noMoves')); await wait(600) }   // a shuffle as the first step is the shuffle tool
+      toast(t('noMoves')); await wait(600)   // a shuffle step is always the dead-board reshuffle
       for (const x of s.tiles) { const p = sprites.get(x.id); p.t = x.t; delete p.top; place(p, x.i); idAt.set(x.i, x.id) }
       await settle();
     }
@@ -692,7 +692,7 @@ function frame(ts){
       if (cut) g.restore();
     }
     if (hint && RM) { g.strokeStyle = PAL.sel; g.lineWidth = 2.5; g.setLineDash([5, 4]); for (const i of hint) g.strokeRect(i % n * cs + 2, Math.floor(i / n) * cs + 2, cs - 4, cs - 4); g.setLineDash([]) }
-    if (sel >= 0) { g.strokeStyle = PAL.sel; g.lineWidth = 2.5; g.strokeRect(sel % n * cs + 2, Math.floor(sel / n) * cs + 2, cs - 4, cs - 4) }
+    if (armed === 'cut' && press) { const r = Math.floor(press.p / n), c = press.p % n; g.save(); g.globalAlpha = .22; g.fillStyle = PAL.sel; for (let k = 0; k < (cutDir === 'h' ? S.w : S.h); k++) { const x = cutDir === 'h' ? k : c, y = cutDir === 'h' ? r : k; if (!dead(S, y * n + x)) g.fillRect(x * cs, y * cs, cs, cs) } g.restore() }
     fx = fx.filter(f => {
       const p = (ts - f.at) / (f.k === 'spark' ? f.life : f.k === 'flash' ? (f.kind === 'h' || f.kind === 'v' ? 420 : f.kind === 'b' || f.kind === 'bb' ? 460 : 320) : f.k === 'exit' ? 380 : f.k === 'flight' ? 180 : 240); if (p >= 1 || RM) return false;
       g.globalAlpha = 1 - p;
@@ -754,7 +754,7 @@ export const itemIcon = (id, s = 22) => paint(s, sz => {
   if (id === 'moves') { g.moveTo(-28 * u, 0); g.lineTo(28 * u, 0); g.moveTo(0, -28 * u); g.lineTo(0, 28 * u) }
   else if (id === 'hammer') { g.rotate(-Math.PI / 4); g.moveTo(0, -12 * u); g.lineTo(0, 38 * u); g.stroke(); g.beginPath(); g.rect(-24 * u, -32 * u, 48 * u, 20 * u) }
   else if (id === 'swap') { arrow(-30 * u, -12 * u, 30 * u, -12 * u); arrow(30 * u, 12 * u, -30 * u, 12 * u) }
-  else if (id === 'shuffle') { arrow(-32 * u, 22 * u, 32 * u, -22 * u); arrow(-32 * u, -22 * u, 32 * u, 22 * u) }
+  else if (id === 'cut') { g.moveTo(-40 * u, 0); g.lineTo(40 * u, 0); g.moveTo(-40 * u, -14 * u); g.lineTo(-40 * u, 14 * u); g.moveTo(40 * u, -14 * u); g.lineTo(40 * u, 14 * u) }
   g.stroke(); g.restore();
 });
 // Cred: a C with two vertical strokes (the fonts have no U+20A1), amber, followed by the amount.
@@ -986,7 +986,7 @@ const cellAt = e => { const b = cv.getBoundingClientRect(), r = Math.floor((e.cl
 const adjacent = (a, b) => Math.abs(Math.floor(a / S.n) - Math.floor(b / S.n)) + Math.abs(a % S.n - b % S.n) === 1;
 cv.onpointerdown = e => { idle(); if (blocked()) return; const p = cellAt(e); if (p < 0) return; press = { p, x: e.clientX, y: e.clientY, id: e.pointerId }; cv.setPointerCapture(e.pointerId) };
 cv.onpointermove = e => {
-  if (!press || e.pointerId !== press.id || armed === 'hammer') return;
+  if (!press || e.pointerId !== press.id || armed === 'hammer' || armed === 'cut') return;
   const dx = e.clientX - press.x, dy = e.clientY - press.y;
   if (Math.max(Math.abs(dx), Math.abs(dy)) < cs * .35) return;
   const r = Math.floor(press.p / S.n) + (Math.abs(dx) > Math.abs(dy) ? 0 : Math.sign(dy)), c = press.p % S.n + (Math.abs(dx) > Math.abs(dy) ? Math.sign(dx) : 0);
@@ -997,22 +997,24 @@ cv.onpointerup = () => {
   if (!press) return; const p = press.p; press = null;
   const x = S.grid[p];
   if (armed === 'hammer') { sel = -1; play(p, undefined, 'hammer') }
+  else if (armed === 'cut') { sel = -1; play(p, cutDir, 'cut') }
   else if (sel >= 0 && adjacent(sel, p)) { const s = sel; sel = -1; play(s, p, armed) }
   else if (armed) sel = sel === p ? -1 : p;
   else if (sel === p && x?.s && x.s !== 'z' && !x.lock) { sel = -1; play(p, p) }   // a second tap fires a worm or bomb
   else sel = sel === p ? -1 : p;
 };
 cv.onpointercancel = () => press = null;
-// Tool bar: tap arms a tool (tap again disarms); armed, board input goes to it. Shuffle runs at once.
-const TOOLS = ['hammer', 'swap', 'shuffle'];
-let armed = null;
+// Tool bar: tap arms a tool (tap again disarms); armed, board input goes to it. Cut cycles off, row, column.
+const TOOLS = ['hammer', 'swap', 'cut'];
+let armed = null, cutDir = null;
 const toolBtns = TOOLS.map(id => {
   const b = document.createElement('button'); b.className = 'tool'; b.append(itemIcon(id, 18), el('span'));
   b.onclick = () => {
     if (blocked()) return; idle(); sel = -1;
-    if (id === 'shuffle') return play(undefined, undefined, 'shuffle');
-    armed = armed === id ? null : id; toolBar();
-    if (armed) toast(armed === 'hammer' ? t('toolHammer') : t('toolSwap'));
+    if (id === 'cut') { cutDir = armed !== 'cut' ? 'h' : cutDir === 'h' ? 'v' : null; armed = cutDir && 'cut' }
+    else { cutDir = null; armed = armed === id ? null : id }
+    toolBar();
+    if (armed) toast(armed === 'hammer' ? t('toolHammer') : armed === 'swap' ? t('toolSwap') : cutDir === 'h' ? t('toolCutH') : t('toolCutV'));
   };
   return b;
 });
@@ -1021,6 +1023,7 @@ function toolBar(){
   const off = busy || S.moves <= 0 || won(S) || lost(S);
   toolBtns.forEach((b, k) => { const id = TOOLS[k], n = deck.items[id];
     b.disabled = off || n <= 0; b.lastChild.textContent = n;
+    b.firstChild.style.transform = id === 'cut' && cutDir === 'v' ? 'rotate(90deg)' : '';
     b.classList.toggle('on', armed === id); b.setAttribute('aria-pressed', armed === id);
     b.setAttribute('aria-label', t('toolUse', { item: itemName(id), n })) });
 }
