@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 
 const med = a => a.length ? [...a].sort((x, y) => x - y)[a.length >> 1] : null;
 const moves = a => a.moves.filter(m => !m.tool);   // tools spend no move
-const used = a => a.left == null ? moves(a).length : a.limit + (a.extra ?? 0) - a.left;
+const used = a => a.left == null ? moves(a).length : a.limit + (a.extra ?? 0) + 5 * (a.cont ?? 0) - a.left;
 
 // One row per level (sorted), then a total row with level 'all'. by 'board': one row per board instead
 // (logs from before boards count as 'square'), the key still in `level`.

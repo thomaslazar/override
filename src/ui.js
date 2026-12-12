@@ -1,11 +1,11 @@
 // Override UI: language, worker client, rendering, step animation, input, sheets, saving.
 import { move, tool, finale, won, lost, fromSave, toSave, hash, mulberry32, validMoves, dead, isDrop, applyGear, isSpawner } from './core.js';
 import { outline } from './layouts.js';
-import { ITEMS, deckFrom, payout, lootFor, gearFor, buy, take, add } from './deck.js';
+import { ITEMS, continuePrice, deckFrom, payout, lootFor, gearFor, buy, take, add } from './deck.js';
 import { paletteFor } from './palette.js';
 import { songFor, trackOf, BLOCK, STEPS, GUITAR, barPlan } from './music.js';
 import * as SND from './audio.js';
-import { PLAYS_MAX, logFrom, attemptOf, startAttempt, resume, logMove, logShop, logWallet, logPayout, entryOf, close, setOn, trim, fileOf } from './plays.js';
+import { PLAYS_MAX, logFrom, attemptOf, startAttempt, resume, logMove, logShop, logWallet, logPayout, logContinue, entryOf, close, setOn, trim, fileOf } from './plays.js';
 import { chapterOf, ENC_FROM, FW_FROM, DROP_FROM, MAX_LEVEL, clampLevel } from './levels.js';
 
 const $ = s => document.querySelector(s);
@@ -378,7 +378,15 @@ function win(){
   };
   requestAnimationFrame(tick);
 }
-function lose(){ showSheet(t('loseTitle'), t('loseText'), [[t('retry'), () => brief(S.level, S.fails + 1), true]]) }
+function lose(){
+  const price = continuePrice(S.cont ?? 0);
+  showSheet(t('loseTitle'), t('loseText'), [[t('retry'), () => brief(S.level, S.fails + 1), true], [t('continueMoves'), () => {
+    deck.cred -= price; S.cont = (S.cont ?? 0) + 1; S.moves += 5; S.limit += 5; save(); saveDeck();
+    if (plog.on) { logContinue(plog, S.level); savePlays() }
+    hud();
+  }]]);
+  const b = $('#card').lastElementChild; b.append(' ', cred(price)); b.disabled = deck.cred < price;
+}
 
 /* ---------- drawing ---------- */
 const cv = $('#board'); let g = cv.getContext('2d');

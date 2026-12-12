@@ -18,6 +18,7 @@
   "winChapter": "Chapter {n} begins.",
   "next": "Next level",
   "loseTitle": "Patrol’s back",
+  "continueMoves": "+5 moves",
   "loseText": "Pull out and try another way in.",
   "retry": "Try again",
   "noMoves": "No moves left. Reshuffling.",
