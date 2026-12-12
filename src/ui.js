@@ -1035,7 +1035,7 @@ function toolBar(){
     b.disabled = off || n <= 0; b.lastChild.textContent = n;
     b.firstChild.style.transform = id === 'cut' && armed === 'cut' && cutDir === 'v' ? 'rotate(90deg)' : '';
     b.classList.toggle('on', armed === id); b.setAttribute('aria-pressed', armed === id);
-    b.setAttribute('aria-label', t('toolUse', { item: itemName(id), n }) + (id === 'cut' && armed === 'cut' ? ' ' + (cutDir === 'h' ? t('toolCutH') : t('toolCutV')) : '')) });
+    b.setAttribute('aria-label', t('toolUse', { item: itemName(id), n }) + (id === 'cut' && armed === 'cut' ? '. ' + (cutDir === 'h' ? t('toolCutH') : t('toolCutV')) : '')) });
 }
 
 /* ---------- boot ---------- */
