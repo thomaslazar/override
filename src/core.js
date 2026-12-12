@@ -592,6 +592,17 @@ export function tool(S, kind, a, b){
     // a one-cell wave: a firewall is only unlocked (its special does not fire), a special fires
     steps.push(wave(S, new Set([a]), new Set(), [], new Set(x?.lock ? [x.id] : [])));
     gravity(S, steps); cascade(S, steps, [], null, [], 2);
+  } else if (kind === 'cut') {
+    const n = S.n, r = Math.floor(a / n);
+    if (!(a >= 0 && a < n * n) || dead(S, a) || (b !== 'h' && b !== 'v')) return no;
+    const hit = new Set(), open = new Set();
+    for (let k = 0; k < n; k++) {
+      const i = b === 'h' ? r * n + k : k * n + a % n, x = S.grid[i];
+      if (dead(S, i) || (x ? isDrop(x) : !S.enc[i])) continue;
+      hit.add(i); if (x?.lock) open.add(x.id);
+    }
+    steps.push(wave(S, hit, new Set(), [], open));
+    gravity(S, steps); cascade(S, steps, [], null, [], 2);
   } else if (kind === 'swap') {
     if (!nextTo(S, a, b) || !movable(S, a) || !movable(S, b)) return no;
     const A = S.grid[a], B = S.grid[b];
@@ -599,8 +610,7 @@ export function tool(S, kind, a, b){
     steps.push({ k: 'swap', a, b });
     resolve(S, A, a, B, b, steps, false);   // nothing to resolve: it stays swapped
     gravity(S, steps); cascade(S, steps, [], null, [], 2);   // a drop swapped onto a drop point leaves
-  } else if (kind === 'shuffle') reshuffle(S, steps);
-  else return no;
+  } else return no;
   if (!won(S) && !hasMove(S)) reshuffle(S, steps);
   return { ok: true, steps };
 }
@@ -632,6 +642,7 @@ export function validSave(o){
   if (o.spare !== undefined && !int(o.spare, 0, 999)) return false;
   if (o.gear !== undefined && !(Array.isArray(o.gear) && o.gear.every(x => GEAR_IDS.includes(x)))) return false;
   if (o.base !== undefined && !int(o.base, 0, 999)) return false;
+  if (o.cont !== undefined && !int(o.cont, 0, 99)) return false;
   if (!Array.isArray(o.types) || o.types.length < o.k || !o.types.every(x => int(x, 0, TYPES - 1))) return false;
   const w = o.w ?? o.n, h = o.h ?? o.n;   // sides: MIN_SIDE..MAX in layouts.js; missing means square
   if (!int(w, 5, o.n) || !int(h, 5, o.n) || Math.max(w, h) !== o.n) return false;

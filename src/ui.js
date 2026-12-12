@@ -318,7 +318,7 @@ async function playFinale(steps){
 }
 
 /* ---------- moves ---------- */
-// kind: a tool ('hammer', 'swap', 'shuffle') instead of a move; it costs no move, takes one from stock and cannot lose.
+// kind: a tool ('hammer', 'swap', 'cut') instead of a move; it costs no move, takes one from stock and cannot lose.
 async function play(a, b, kind){
   if (busy || performance.now() < grace || !S || won(S) || lost(S)) return;
   if (kind && !(deck.items[kind] > 0)) return;
@@ -768,9 +768,9 @@ function cred(n){
   e.setAttribute('aria-label', t('credAmount', { n })); e.append(m, el('span', fmt(n))); return e;
 }
 const itemName = id => ({ worm: t('itemWorm'), bomb: t('itemBomb'), rocket: t('itemRocket'), zero: t('itemZero'), moves: t('itemMoves'),
-  hammer: t('itemHammer'), swap: t('itemSwap'), shuffle: t('itemShuffle') })[id];
+  hammer: t('itemHammer'), swap: t('itemSwap'), cut: t('itemCut') })[id];
 const itemText = id => ({ worm: t('aboutWorm'), bomb: t('aboutBomb'), rocket: t('aboutRocket'), zero: t('aboutZero'), moves: t('aboutMoves'),
-  hammer: t('aboutHammer'), swap: t('aboutSwap'), shuffle: t('aboutShuffle') })[id];
+  hammer: t('aboutHammer'), swap: t('aboutSwap'), cut: t('aboutCut') })[id];
 function hud(){
   $('#deckName').textContent = t('deck'); $('#patrolLabel').textContent = t('patrol'); $('#menuBtn').textContent = t('menu'); $('#wip').textContent = t('wip'); $('#log3').textContent = t('logInject');
   $('#turnText').textContent = t('turnPhone');
