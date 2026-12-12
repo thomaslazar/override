@@ -115,31 +115,32 @@ export function lineAt(S, i){
   for (let k = r + 1; colourAt(S, k, c) === t; k++) v++;
   return h >= 3 || v >= 3 || [[0, 0], [0, 1], [1, 0], [1, 1]].some(([a, b]) => squareAt(S, r - a, c - b, t));
 }
-export function swapLegal(S, a, b){
+export function swapLegal(S, a, b, free = true){
   if (!movable(S, a) || !movable(S, b)) return false;
   const A = S.grid[a], B = S.grid[b], dA = isDrop(A), dB = isDrop(B);
   if (dA && dB) return false;
   // a worm or bomb swapped with a drop fires; a zero-day has no colour to take from a drop
   if (dA || dB) { if ((dA ? B : A).s && (dA ? B : A).s !== 'z') return true }
   else if (A.s || B.s) return true;
+  if (free && (dA || dB) && !(dA ? B : A).s) return true;   // a drop swaps with any plain tile
   S.grid[a] = B; S.grid[b] = A;
   // with a drop only the other tile counts (a special too: it must land in a match)
   const ok = dA ? lineAt(S, a) : dB ? lineAt(S, b) : lineAt(S, a) || lineAt(S, b);
   S.grid[a] = A; S.grid[b] = B;
   return ok;
 }
-export function validMoves(S){
+export function validMoves(S, free = false){
   const out = [];
   for (let i = 0; i < S.n * S.n; i++) {
     const [r, c] = rc(S, i);
-    for (const j of [at(S, r, c + 1), at(S, r + 1, c)]) if (j >= 0 && swapLegal(S, i, j)) out.push([i, j]);
+    for (const j of [at(S, r, c + 1), at(S, r + 1, c)]) if (j >= 0 && swapLegal(S, i, j, free)) out.push([i, j]);
   }
   return out;
 }
 export function hasMove(S){
   for (let i = 0; i < S.n * S.n; i++) {
     const [r, c] = rc(S, i);
-    for (const j of [at(S, r, c + 1), at(S, r + 1, c)]) if (j >= 0 && swapLegal(S, i, j)) return true;
+    for (const j of [at(S, r, c + 1), at(S, r + 1, c)]) if (j >= 0 && swapLegal(S, i, j, false)) return true;
   }
   return false;
 }
@@ -536,7 +537,7 @@ export function move(S, a, b){
   }
   if (S.moves <= 0 || won(S) || !nextTo(S, a, b) || !movable(S, a) || !movable(S, b)) return { ok: false, steps };
   const A = S.grid[a], B = S.grid[b], drop = isDrop(A) || isDrop(B);
-  // a swap with a drop goes only when the other tile lands in a match (then it resolves as that match, no combo)
+  // a drop swaps with any plain tile (it resolves as a match if one forms, else it just settles); with a zero-day only into a match
   if (drop && !swapLegal(S, a, b)) { steps.push({ k: 'swap', a, b }, { k: 'back', a, b }); return { ok: false, steps } }
   S.grid[a] = B; S.grid[b] = A;
   steps.push({ k: 'swap', a, b });
@@ -552,7 +553,7 @@ function resolve(S, A, a, B, b, steps, pay){
   // A lone special swapped into a match resolves as that match (it fires in the wave, and the special the match
   // makes is placed after the clear, so it survives); a zero-day clears the other tile's colour. Otherwise a
   // special swap is a combo.
-  if (drop && !A.s && !B.s) { go(); cascade(S, steps, [b, a], swipe) }
+  if (drop && !A.s && !B.s) { go(); if (!findGroups(S).length) gravity(S, steps); cascade(S, steps, [b, a], swipe) }
   else if (lone && findGroups(S).length) { go(); if (z) z.target = (z === A ? B : A).t; cascade(S, steps, [b, a], swipe, [A.s ? b : a]) }
   else if ((A.s || B.s) && !(drop && (A.s === 'z' || B.s === 'z'))) { go(); combo(S, A, b, B, a, steps); cascade(S, steps, [], null, [], 2) }   // a zero-day has no colour to take from a drop
   else if (findGroups(S).length) { go(); cascade(S, steps, [b, a], swipe) }

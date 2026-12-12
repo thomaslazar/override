@@ -30,7 +30,7 @@ function value(S){
 // One greedy step. Candidates run on a copy with a scrambled refill seed (independent of S.seed),
 // so the bot never sees the refills that will really fall.
 export function pick(S, rnd){
-  const ms = validMoves(S);
+  const ms = validMoves(S, true);
   if (!ms.length) return null;
   let best = ms[0], bv = -Infinity;
   for (const [a, b] of ms) for (const [x, y] of [[a, b], [b, a]]) {

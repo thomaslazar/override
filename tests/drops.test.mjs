@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findGroups, move, swapLegal, gravity, reshuffle, finale, validMoves, validSave, toSave, tile, SCORE, DROP_KINDS } from '../src/core.js';
+import { findGroups, move, swapLegal, gravity, reshuffle, finale, validMoves, hasMove, validSave, toSave, tile, SCORE, DROP_KINDS } from '../src/core.js';
 import { mk } from './helpers.mjs';
 
 // Rows of a match-free n x n board (colours A..E), with tokens replaced: edits = { 'r,c': token }.
@@ -28,7 +28,7 @@ test('drop tiles never match', () => {
 // Row 2: F F drop C D; an F above the drop at (1,2).
 const swapBoard = (edits = {}) => mk(board(5, { '2,0': 'F', '2,1': 'F', '1,2': 'F', '2,2': 'D0', ...edits }));
 
-test('swap rule: a drop swaps only when the other tile makes a line', () => {
+test('swap rule: a drop swapped into a line resolves as that match', () => {
   for (const [a, b] of [[7, 12], [12, 7]]) {
     const S = swapBoard(), id = S.grid[12].id;
     assert.ok(swapLegal(S, a, b));
@@ -38,13 +38,36 @@ test('swap rule: a drop swaps only when the other tile makes a line', () => {
     assert.ok(steps.some(s => s.k === 'fall' && s.moves.some(m => m.id === id && m.from === 7)), 'the drop moved up, then fell');
     assert.equal(dropsOn(S).length, 1);
   }
-  const S = swapBoard();
-  assert.equal(swapLegal(S, 12, 13), false);   // C into (2,2) makes no line
-  const before = S.grid.slice();
+});
+
+test('a drop swaps with a plain neighbour without a match and spends a move', () => {
+  const S = swapBoard(), id = S.grid[12].id;
+  assert.ok(swapLegal(S, 12, 13));
+  assert.ok(!swapLegal(S, 12, 13, false));
   const r = move(S, 12, 13);
-  assert.equal(r.ok, false);
-  assert.deepEqual(S.grid, before);
-  assert.equal(S.moves, 30);
+  assert.ok(r.ok);
+  assert.equal(S.moves, 29);
+  assert.equal(S.grid[13].id, id);
+});
+
+test('a drop swapped onto its exit without a match leaves', () => {
+  const T = mk(['A B A', 'B D0 C', 'C BX A'], { goals: [dropGoal(0, 1)] });
+  assert.ok(move(T, 4, 7).ok);
+  assert.equal(T.goals[0].got, 1);
+  assert.equal(T.moves, 29);
+});
+
+test('a drop with a zero-day or with another drop stays illegal', () => {
+  const T = swapBoard({ '3,2': 'Z' });
+  assert.equal(swapLegal(T, 17, 12), false);
+  assert.equal(move(swapBoard({ '2,3': 'D1' }), 12, 13).ok, false);
+});
+
+test('hasMove ignores free drop swaps', () => {
+  const S = mk(board(5, { '2,2': 'D0' }));
+  assert.equal(hasMove(S), false);
+  assert.ok(!validMoves(S).some(([a, b]) => a === 12 || b === 12));
+  assert.ok(validMoves(S, true).some(([a, b]) => a === 12 || b === 12));
 });
 
 test('swap rule: drop with drop never swaps', () => {
