@@ -1023,7 +1023,7 @@ function toolBar(){
   const off = busy || S.moves <= 0 || won(S) || lost(S);
   toolBtns.forEach((b, k) => { const id = TOOLS[k], n = deck.items[id];
     b.disabled = off || n <= 0; b.lastChild.textContent = n;
-    b.firstChild.style.transform = id === 'cut' && cutDir === 'v' ? 'rotate(90deg)' : '';
+    b.firstChild.style.transform = id === 'cut' && armed === 'cut' && cutDir === 'v' ? 'rotate(90deg)' : '';
     b.classList.toggle('on', armed === id); b.setAttribute('aria-pressed', armed === id);
     b.setAttribute('aria-label', t('toolUse', { item: itemName(id), n })) });
 }
