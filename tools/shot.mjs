@@ -1,4 +1,4 @@
-// Browser check: node tools/shot.mjs <url> <out.png> [--size WxH] [--won] [--lost] [--eval JS] [--reduced-motion]
+// Browser check: node tools/shot.mjs <url> <out.png> [--size WxH] [--won] [--lost] [--moves N] [--eval JS] [--reduced-motion]
 // Real-time headless Chromium over CDP (never --virtual-time-budget: it stalls the worker).
 import { spawn } from 'node:child_process';
 import { writeFileSync, mkdirSync, rmSync } from 'node:fs';
@@ -7,7 +7,7 @@ import { createServer } from 'node:net';
 
 const a = process.argv.slice(2), flag = n => a.includes(n), opt = n => a[a.indexOf(n) + 1];
 const [url, out] = a;
-if (!url || !out) { console.error('usage: node tools/shot.mjs <url> <out.png> [--size WxH] [--won] [--lost] [--eval JS] [--reduced-motion]'); process.exit(1) }
+if (!url || !out) { console.error('usage: node tools/shot.mjs <url> <out.png> [--size WxH] [--won] [--lost] [--moves N] [--eval JS] [--reduced-motion]'); process.exit(1) }
 const [W, H] = (flag('--size') ? opt('--size') : '402x706').split('x').map(Number);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const port = await new Promise(r => { const s = createServer().listen(0, () => { const p = s.address().port; s.close(() => r(p)) }) });
@@ -58,6 +58,11 @@ try {
     await ev(`document.querySelector('#sheet.brief .btn.main')?.click()`); await sleep(500);
     await ev(`(() => { const s = JSON.parse(localStorage['override-v1']); s.moves = 0; localStorage['override-v1'] = JSON.stringify(s);
       let d; try { d = JSON.parse(localStorage['override-deck']) } catch {} d = d && typeof d === 'object' ? d : {}; d.cred = 1000; localStorage['override-deck'] = JSON.stringify(d) })()`);
+    await send('Page.navigate', { url: url.split('?')[0] }); await sleep(7000);
+  }
+  if (flag('--moves')) {   // N moves left: the low-moves warning shows on load
+    await ev(`document.querySelector('#sheet.brief .btn.main')?.click()`); await sleep(500);
+    await ev(`(() => { const s = JSON.parse(localStorage['override-v1']); s.moves = ${+opt('--moves')}; localStorage['override-v1'] = JSON.stringify(s) })()`);
     await send('Page.navigate', { url: url.split('?')[0] }); await sleep(7000);
   }
   if (flag('--eval')) { await ev(opt('--eval')); await sleep(1500) }

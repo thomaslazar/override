@@ -47,6 +47,11 @@ body{
 #patrol b{font:400 24px var(--mono);color:var(--acc);text-shadow:0 0 8px var(--acc)}
 #patrol.warn b{color:#ff9a3c;text-shadow:0 0 8px #ff9a3c}
 #patrol.low b{color:#ff4f4f;text-shadow:0 0 8px #ff4f4f;animation:pulse 1s ease-in-out infinite}
+#patrol.warn b{font-size:32px}
+/* low moves: the board glows orange, then red and pulsing; reduced motion keeps the glow steady */
+#board.warn{box-shadow:0 0 0 2px #ff9a3c,0 0 22px #ff9a3c}
+#board.low{box-shadow:0 0 0 3px #ff4f4f,0 0 30px #ff4f4f;animation:glow 1s ease-in-out infinite}
+@keyframes glow{50%{box-shadow:0 0 0 2px #ff4f4f,0 0 8px #ff4f4f}}
 @keyframes pulse{50%{opacity:.45}}
 /* patrol warning: flashes once, centred, never blocks taps */
 #alert{position:fixed;left:0;right:0;top:40%;z-index:20;pointer-events:none;text-align:center;padding:14px 0;

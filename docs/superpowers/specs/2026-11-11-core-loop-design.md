@@ -176,7 +176,8 @@ Exact mappings are my call, tuned with the sim and by playtest:
 
 - Layout and goals depend on the level only and stay the same on retry; the starting tiles are
   reseeded from the fail count.
-- From the 4th fail, each retry adds 10% of the original limit, capped at +40%.
+- From the 3rd fail, each retry adds 10% of the original limit, capped at +40% (changed 2026-12-15, see
+  `2026-12-15-harder-levels-design.md`).
 - From the 6th fail, the level uses one colour fewer, down to 4.
 - Restarting a level from the menu is not a fail.
 
