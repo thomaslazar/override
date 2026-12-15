@@ -17,6 +17,14 @@ test('helpful refill never weighs a colour below 1', () => {
   assert.ok(w[2] >= 1.5, 'goal colour gets B');
 });
 
+test('a goal colour missing from the board spawns far more often', () => {
+  const none = mk(['. B A D', 'A E F B', 'A B D E', 'B D E F'], { nice: true, goals: [{ kind: 'tiles', t: 2, need: 10, got: 0 }] });
+  assert.equal(refillWeights(none, 0)[2], 1 + 0.5 + 2, 'no C on the board: B plus the whole scarcity boost');
+  const enough = mk(rows, { nice: true, goals: [{ kind: 'tiles', t: 2, need: 1, got: 0 }] });
+  assert.equal(refillWeights(enough, 0)[2], 1 + 1.5 + 0.5, 'two C on the board for one more needed: near pair and B, no boost');
+  assert.deepEqual(refillWeights(mk(rows, { nice: false, goals: [{ kind: 'tiles', t: 2, need: 10, got: 0 }] }), 0), [1, 1, 1, 1, 1, 1], 'the bot (nice off) gets no help');
+});
+
 test('direct matches get no bias, near pairs do', () => {
   const S = mk(rows, { nice: true });
   assert.equal(setsUp(S, 0, 0), false, 'A at 0 completes A A A down: direct match, no bias');

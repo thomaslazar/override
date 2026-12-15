@@ -109,11 +109,12 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   each tile spawned in a gravity call that ends up in a line keeps its colour with chance `DAMP` (0.2),
   else is recoloured (seeded) to a colour that makes no line (kept if none exists), and their spawn records are patched. Player and
   bot share it, so the bot-set limits cover it.
-- **refill** (here, not in `levels.js`, to avoid an import cycle): `REFILL = { A: 1.5, B: 0.5, M: 2 }`.
+- **refill** (here, not in `levels.js`, to avoid an import cycle): `REFILL = { A: 1.5, B: 0.5, M: 2, S: 2 }`.
   `pressure(S)` is 0 when goal progress keeps pace with moves used, up to 1 when far behind (0
   without a limit). `setsUp(S, i, t)` is true when colour t at i makes a near pair without a
   direct match (no free cascades). `refillWeights` start at 1; with `nice`, +`A` + `M * pressure`
-  for a colour that sets up a pair, +`B` for a colour a tiles goal still needs. Weights only
+  for a colour that sets up a pair, +`B` for a colour a tiles goal still needs, plus up to +`S` as that colour's tiles on the board fall short
+  of `min(still needed, tiles / k)` (none left: +`S` in full), so a goal colour cleared off the board comes back. Weights only
   ever add; the only thing against the player is the shared settle-time damping (see gravity). `spawnColour` draws from `rngFor(S.seed, 7, S.spawns++)`.
 - **reshuffle**: seeded shuffle of movable tiles (drops stay put) until there is no match and a move exists;
   after 200 tries it also redraws plain colours (400 max).
