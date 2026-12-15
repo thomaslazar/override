@@ -6,12 +6,15 @@ import { validSave, rngFor } from '../src/core.js';
 import { TEMPLATES } from '../src/layouts.js';
 
 test('limit eases from the 4th fail, capped at +40%', () => {
-  assert.equal(limitFor(20, 0), Math.ceil(20 * 1.3 + 2));
-  assert.equal(limitFor(20, 3), limitFor(20, 0));
-  assert.equal(limitFor(20, 4), Math.ceil((20 * 1.3 + 2) * 1.1));
-  assert.equal(limitFor(20, 20), Math.ceil((20 * 1.3 + 2) * 1.4));
+  assert.equal(limitFor(20, 0), Math.ceil(20 * 1.3 + 1));           // difficulty 0: 1.3 x need
+  assert.equal(limitFor(20, 0, 1), Math.ceil(20 * 1.1 + 1));        // difficulty 1: 1.1 x need
+  assert.equal(limitFor(20, 0, .5), Math.ceil(20 * 1.2 + 1));
+  assert.ok(limitFor(40, 0, 1) > 40);                                // always above the bot's need
+  assert.equal(limitFor(20, 2), limitFor(20, 0));
+  assert.equal(limitFor(20, 3), Math.ceil((20 * 1.3 + 1) * 1.1));   // easing from the 3rd fail
+  assert.equal(limitFor(20, 20), Math.ceil((20 * 1.3 + 1) * 1.4));
   assert.equal(limitFor(2, 0), 10);
-  assert.equal(limitFor(2, 4), 11);
+  assert.equal(limitFor(2, 3), 11);
 });
 
 test('solve is deterministic and does not touch its input', () => {

@@ -335,8 +335,8 @@ async function play(a, b, kind){
     if (cur) { logMove(plog, entry); cur.t = secs(); savePlays() }
   }
   if (r.ok && !won(S)) {   // the patrol warnings flash once each, as the count crosses the line (never on the winning move)
-    const quarter = Math.ceil(S.limit * .25);
-    if (before > 3 && S.moves <= 3) alert('crit'); else if (before > quarter && S.moves <= quarter) alert('warn');
+    const quarter = Math.ceil(S.limit * .25);   // from 3 left: a countdown on every move
+    if (S.moves <= 3 && S.moves > 0) alert('crit'); else if (before > quarter && S.moves <= quarter) alert('warn');
   }
   try { await animate(r.steps); if (end) await playFinale(end.steps) } finally { shown = null; sync(); busy = false; hud() }
   if (!r.ok) return;
@@ -344,7 +344,7 @@ async function play(a, b, kind){
 }
 let alertT;
 function alert(kind){
-  const el = $('#alert'); el.textContent = kind === 'crit' ? t('alertCrit') : t('alertWarn'); el.dataset.kind = kind;
+  const el = $('#alert'); el.textContent = kind === 'warn' ? t('alertWarn') : S.moves === 1 ? t('alertLast') : t('alertLeft', { n: S.moves }); el.dataset.kind = kind;
   el.hidden = true; void el.offsetWidth; el.hidden = false;   // restart the animation
   clearTimeout(alertT); alertT = setTimeout(() => { el.hidden = true }, 2800);
 }
@@ -792,8 +792,8 @@ function hud(){
   $('#moves').textContent = shown ? shown.moves : S.moves;
   const best = bestOf(S.level);
   $('#score').textContent = best === null ? t('hudScore', { s: fmt(shown ? shown.score : S.score) }) : t('hudScoreBest', { s: fmt(shown ? shown.score : S.score), b: fmt(best) });
-  $('#patrol').classList.toggle('warn', !won(S) && S.moves <= Math.ceil(S.limit * .25));
-  $('#patrol').classList.toggle('low', !won(S) && S.moves <= 3);
+  const warn = !won(S) && S.moves <= Math.ceil(S.limit * .25), low = !won(S) && S.moves <= 3;
+  for (const el of [$('#patrol'), $('#board')]) { el.classList.toggle('warn', warn); el.classList.toggle('low', low) }
   toolBar();
 }
 export function commsLine(S){

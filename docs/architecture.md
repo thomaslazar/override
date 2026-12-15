@@ -343,7 +343,7 @@ and drop goals `{ kind: 'drop', d, need, got }`.
 
 ## Bot (`src/bot.js`)
 
-- Constants: `CAP` 80 (moves before giving up), `K` 1.3, `C` 2 (the human factor), `RUNS` 3,
+- Constants: `CAP` 80 (moves before giving up), `K` 1.3, `K_HARD` 0.2, `C` 1 (the human factor), `RUNS` 3,
   `SALTS` 10 (per drop on a square), `TEMPLATE_SALTS` 3 (per drop on a template), `MIN_LIMIT` 10. The salt search stops a salt at its first capped run (same results).
 - `pick(S, rnd)` (exported): one-move lookahead. Every legal move in both directions is played
   on a copy whose seed is `hash(991, S.level, S.spawns, S.moves)`, independent of the real
@@ -355,8 +355,9 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   plain clear, a drop that leaves is worth a whole one, and a new drop never lowers the value.
 - `solve(S, seed, nice)` plays a copy to a win with no limit (`Infinity` at `CAP`). Copies share the static
   board arrays (`cell`, `spawn`, `tp`, `exit`) and copy `drops`.
-- `limitFor(need, fails)` = `max(MIN_LIMIT, ceil(need * K + C))`, then +10% per fail from the
-  4th, capped at +40%.
+- `limitFor(need, fails, d)` = `max(MIN_LIMIT, ceil(need * (K - K_HARD * d) + C))` with `d` the level's
+  `difficulty` (1.3 x need on chapter starts and breathers, 1.1 x need on spikes), then +10% per fail from the
+  3rd, capped at +40%.
 - `search(level, run)` (exported, `run` defaults to `solve`): on the level's own board (`fb` 0) tries salts on deal 0,
   then lowers difficulty by `drop` steps of 0.1 (to 0.5 on a template, 1 on a square), until all `RUNS` bot runs
   finish (layout and goals). A template that never does falls back to a lower-band template (`fb` 1), then a square
@@ -364,7 +365,7 @@ and drop goals `{ kind: 'drop', d, need, got }`.
 - `prepare(level, fails, pick)`: the first call for a level runs `search`. Then the bot plays `DEALS` (12) seeded tile boards
   (deals) of that layout once each; the easiest and the hardest are dropped, the median sets `need` for every attempt
   of the level, and up to `KEEP` (10) deals are kept. `{salt, drop, fb, need, deals}` is memoised (last 8 levels). An
-  attempt plays `deals[pick % deals.length]` on board `fb` with `limitFor(need, fails)`, so the move count only changes by the fail
+  attempt plays `deals[pick % deals.length]` on board `fb` with `limitFor(need, fails, difficulty(level))`, so the move count only changes by the fail
   easing. The bot plays with `nice` off.
 
 
@@ -468,9 +469,10 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
 - Hint: after `HINT_MS` (10 s) without input, if the board has at most `HINT_MAX` (2) legal swaps, the first
   (`validMoves`) wriggles, the two tiles nudging toward each other; reduced motion outlines them instead. Input,
   moves, sheets and the menu reset the wait.
-- Patrol warnings: the move count turns amber at 25 % of the limit and red (pulsing) at 3 or fewer; crossing
-  either line during a move flashes `#alert` once, centred ("Patrol closing in", "Patrol at the door"),
-  never on the winning move and never on load.
+- Patrol warnings: at 25 % of the limit or fewer the move count turns amber and larger and the board canvas
+  glows amber (`#board.warn`); at 3 or fewer both turn red and pulse (`.low`; reduced motion: steady). Crossing
+  the 25 % line during a move flashes `#alert` once, centred ("Patrol closing in"); from 3 left every move
+  flashes a countdown ("3 moves left", "2 moves left", "Last move"). Never on the winning move, never on load.
 - Sheets: one sheet for win ("Door’s open" with a note at a new chapter), loss (Try again, and +5 moves for `continuePrice(S.cont ?? 0)` cred, disabled when short: it adds 5 to `S.moves` and `S.limit`,
   bumps `S.cont` (saved, `validSave` checks 0 to 99), charges the deck, reopens the log attempt) and
   the confirmations. The menu has tabs Run (level picker up to the best level, or `MAX_LEVEL` 9999 on

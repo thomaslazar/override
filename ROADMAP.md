@@ -64,6 +64,9 @@ Box fields: 154 tuned fields (150 generated plus 36 pure checker fields, 32 drop
 
 ## Done
 
+- **Harder levels and a louder low-moves warning** (2026-12-15, issue #9). Spec: `docs/superpowers/specs/2026-12-15-harder-levels-design.md`.
+  The move limit falls from 1.3 x need on chapter starts and breathers to 1.1 x need on spikes, fail easing starts
+  from the 3rd fail, and low moves make the board glow and flash a countdown from 3 left.
 - **Economy, tools and rocket targeting** (2026-12-12). Spec: `docs/superpowers/specs/2026-12-12-economy-and-tools-design.md`.
   Prices five times higher, line cut (row or column, tap to turn) replaces shuffle, drop items swap with any plain
   neighbour for a move, rockets pick weighted targets that favour open goals, and a lost level can continue for
