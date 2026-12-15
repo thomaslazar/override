@@ -64,6 +64,9 @@ Box fields: 154 tuned fields (150 generated plus 36 pure checker fields, 32 drop
 
 ## Done
 
+- **Goal colour comes back** (2026-12-15). The helpful refill boosts a tile goal’s colour by up to +2 when it
+  runs short on the board, so a goal colour cleared off the board no longer starves the goal. Player only; the bot
+  and the move limits are unchanged.
 - **Harder levels and a louder low-moves warning** (2026-12-15, issue #9). Spec: `docs/superpowers/specs/2026-12-15-harder-levels-design.md`.
   The move limit falls from 1.3 x need on chapter starts and breathers to 1.1 x need on spikes, fail easing starts
   from the 3rd fail, and low moves make the board glow and flash a countdown from 3 left.

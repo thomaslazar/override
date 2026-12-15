@@ -147,7 +147,7 @@ export function hasMove(S){
 
 /* ---------- refill ---------- */
 // Helpful refill (spec, Fairness): weights only ever add to 1, never against the player.
-export const REFILL = { A: 1.5, B: 0.5, M: 2 };
+export const REFILL = { A: 1.5, B: 0.5, M: 2, S: 2 };   // S: scarcity boost for a goal colour missing from the board
 // Chance that a free match made by refilled tiles survives (the rest are recoloured once the board settles).
 export const DAMP = 0.2;
 // 0 while goal progress keeps pace with moves used, up to 1 when far behind. 0 without a limit (bot).
@@ -173,10 +173,14 @@ export function setsUp(S, i, t){
 export function refillWeights(S, i){
   const w = Array(S.k).fill(1);
   if (!S.nice) return w;
-  const p = pressure(S);
+  const p = pressure(S), tiles = S.grid.filter(x => x && !isDrop(x));
   for (let t = 0; t < S.k; t++) {
     if (setsUp(S, i, t)) w[t] += REFILL.A + REFILL.M * p;
-    if (S.goals.some(g => g.kind === 'tiles' && g.t === t && g.got < g.need)) w[t] += REFILL.B;
+    const g = S.goals.find(g => g.kind === 'tiles' && g.t === t && g.got < g.need);
+    if (!g) continue;
+    // scarcity: up to S more as the colour's tiles on the board fall short of min(what the goal still needs, a fair share)
+    const want = Math.min(g.need - g.got, tiles.length / S.k), have = tiles.filter(x => x.t === t).length;
+    w[t] += REFILL.B + REFILL.S * Math.max(0, 1 - have / want);
   }
   return w;
 }
