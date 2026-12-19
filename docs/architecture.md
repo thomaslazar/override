@@ -481,7 +481,7 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   other swap, a special's double tap included. After each successful move `tutMoved()` replaces win and loss: a
   guided step moves on, `b` and `free` move on after `TUT_FREE` moves, `b`, `free` and `d` load the next step's
   board (`tutLoad`: the canvas fades out 200 ms, `#board.fade`; reduced motion instant), `e` opens the lock and
-  shows "That’s the basics. Jack in." with a Jack in button on a win, and restarts on a loss. No first-time cards,
+  shows "That’s the basics. Jack in." with a Jack in button on a win, and restarts on a loss. No first-time cards (Done or Skip marks the `tiles` card seen, as step e taught it; the score line is hidden),
   payout, best score or play log. Jack in or Skip (`tutEnd`) stores `override-tutorial` = `'1'` and calls `back()`.
 - First-time cards (`src/seen.js`, `override-seen`: JSON list of card ids, filtered to strings on load). `cardsFor(S, items, offers)`
   returns the `CARD_IDS` that apply to a level start: goal kinds (`tiles`, `crack`, `firewall`, `drop`), `exit`, `teleport`, visible

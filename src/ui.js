@@ -800,7 +800,7 @@ function hud(){
   $('#turnText').textContent = t('turnPhone');
   $('#levelLabel').textContent = tut ? '' : t('level', { c: chapterOf(S.level).n, n: S.level });
   // the tutorial hides the tools and the menu, and the goals and patrol until step e
-  for (const [q, off] of [['#tools', tut], ['#menuBtn', tut], ['#goals', tut && tut.step !== 'e'], ['#patrol', tut && tut.step !== 'e']]) $(q).style.visibility = off ? 'hidden' : '';
+  for (const [q, off] of [['#tools', tut], ['#menuBtn', tut], ['#score', tut], ['#goals', tut && tut.step !== 'e'], ['#patrol', tut && tut.step !== 'e']]) $(q).style.visibility = off ? 'hidden' : '';
   const el = $('#goals'); el.textContent = '';
   S.goals.forEach((goal, k) => {
     const got = shown?.got?.[k] ?? goal.got;
@@ -1014,7 +1014,6 @@ function tutorial(back){
 async function tutLoad(step){
   busy = true;
   if (!RM && S) { cv.classList.add('fade'); await sleep(200) }
-  if (!tut) return;   // skipped during the fade
   Object.assign(tut, { step, count: 0 }); S = tutorialBoard(step);
   busy = false; grace = performance.now() + 400; sel = -1; armed = null;
   unlockScene(false); sync(); fit(); hud(); coach(); cv.classList.remove('fade');
@@ -1032,6 +1031,7 @@ function tutMoved(){
 function tutEnd(){
   if (busy) return;   // not mid-move: the move's end would run on the game it hands back to
   store.set('override-tutorial', '1');
+  seen = markSeen(seen, ['tiles']); saveSeen(); unlockScene(false);
   const { back } = tut; tut = null; coach(); cv.classList.remove('fade'); back();
 }
 const TUT_TEXT = { a: () => t('tutA'), b: () => t('tutB'), c: () => t('tutC'), free: () => t('tutFree'), d: () => t('tutD'), e: () => t('tutE') };
