@@ -100,6 +100,12 @@ Box fields: 154 tuned fields (150 generated plus 36 pure checker fields, 32 drop
 
 ## Later
 
+- **Brainstorm items and loot (open question):** cred and items rarely matter. A fresh run to level 225
+  (play log of 2026-12-19) earned 10,417 cred and spent 2,200, and never bought from the shop. Gear picked on
+  the start screen is not a real choice: it is picked before the level shows whether it is hard, so it is
+  skipped or taken in full after a loss. Ideas so far, none decided: gear used from the tool bar during a
+  level, buying straight from the tool bar, cred as a safety net only. Harder levels or less pay were judged
+  unlikely to help. Gather ideas from other players before designing.
 - **Music guitar:** the code guitar (Karplus-Strong into an amp model) is built but switched off (`GUITAR` in
   `src/music.js`): every way of placing it drowned out the rest. Revisit with recorded samples or a new mix idea.
 - **Casing levels:** lighter scouting levels before a run, whose results change the run.
