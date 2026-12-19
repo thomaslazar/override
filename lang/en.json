@@ -187,5 +187,19 @@
   "card_continue": "Out of moves",
   "card_continue_text": "Out of moves? Pay cred for 5 more and play on.",
   "card_cred": "Cred",
-  "card_cred_text": "Wins pay cred. Spend it in the shop on the start screen."
+  "card_cred_text": "Wins pay cred. Spend it in the shop on the start screen.",
+  "tutA": "Swap two tiles to make a line of three.",
+  "tutB": "Now make a few on your own.",
+  "tutC": "Line up more for a special. Try this one.",
+  "tutFree": "A few more matches. Leave the worm for now.",
+  "tutD": "Swap two specials together for a bigger blast.",
+  "tutE": "Collect these to open the lock. Finish before the patrol comes back.",
+  "tutDone": "That’s the basics. Jack in.",
+  "tutSkip": "Skip",
+  "tutGo": "Jack in",
+  "tutReplay": "Replay tutorial",
+  "tutPat4": "4 in a line: {item}",
+  "tutPatL": "L or T: {item}",
+  "tutPatSq": "Square of four: {item}",
+  "tutPat5": "5 in a line: {item}"
 }
