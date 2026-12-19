@@ -483,6 +483,15 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   board (`tutLoad`: the canvas fades out 200 ms, `#board.fade`; reduced motion instant), `e` opens the lock and
   shows "That’s the basics. Jack in." with a Jack in button on a win, and restarts on a loss. No first-time cards,
   payout, best score or play log. Jack in or Skip (`tutEnd`) stores `override-tutorial` = `'1'` and calls `back()`.
+- First-time cards (`src/seen.js`, `override-seen`: JSON list of card ids, filtered to strings on load). `cardsFor(S, items, offers)`
+  returns the `CARD_IDS` that apply to a level start: goal kinds (`tiles`, `crack`, `firewall`, `drop`), `exit`, `teleport`, visible
+  holes only (inside `w` x `h`), `wall`, `spawn`, `field` (board `f-*`), tools in stock (`hammer`, `swap`, `cut`) and the gear offered
+  (`worm`, `bomb`, `rocket`, `zero`, `moves`). `unseen(ids, seen, max = 3)` drops seen ids and caps at 3; `markSeen` adds ids.
+  `brief()` shows them after the attempt is ready (`want` answered), before the start screen's Start enables: `showCards` is a
+  chain of sheets with Got it, each id marked seen and saved when shown. Two more fire in play: `continue` before the loss sheet
+  on the first loss, `cred` before the win sheet on the first paid win (payout above 0). Copy is `card_<id>` and `card_<id>_text` in `lang/`.
+  Start over clears `override-seen` with `override-tutorial`.
+  The NPE files `src/tutorial.js` and `src/seen.js` are in `SHELL`; `CACHE` is `override-12`.
 - Patrol warnings: at 25 % of the limit or fewer the move count turns amber and larger and the board canvas
   glows amber (`#board.warn`); at 3 or fewer both turn red and pulse (`.low`; reduced motion: steady). Crossing
   the 25 % line during a move flashes `#alert` once, centred ("Patrol closing in"); from 3 left every move
@@ -523,8 +532,8 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   with a chip and a cut corner), 1 a drive (an upright stick, plug pointing down, a blinking light), 2 a disk (a
   square cartridge with a cut corner, a metal shutter and a label). `drawTile` checks `isDrop` first (a drop has
   `t` -1 like a zero-day). HUD goals: one icon and count per goal (`icon(goal)`: a drop goal shows its piece, so
-  there is one counter per drop kind). The comms line (`commsLine(S)` in `ui.js`, shown on the level start screen, not the play screen) explains encrypted cells at `ENC_FROM`, firewalls at
-  `FW_FROM` and drops at `DROP_FROM`. Effects: worm streak, bomb shockwave, area flash, crack.
+  there is one counter per drop kind). The comms line (`commsLine(S)` in `ui.js`, shown on the level start screen, not the play screen) is flavour only: DECKER’s seeded pick of 12 lines. The
+  old teaching tips (encrypted cells, firewalls, drops) are gone; first-time cards teach those. Effects: worm streak, bomb shockwave, area flash, crack.
   Sheets (the level start screen too), menu and toast are terminal windows; the win sheet has the `PADLOCK`
   and `PWNED` art (`animateArt`, decoration, not translated). `prefers-reduced-motion` skips idle
   animation, effects and cycling (win art static). Tile colours come from `paletteFor`.
