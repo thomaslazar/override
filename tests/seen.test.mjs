@@ -19,6 +19,10 @@ test('holes, walls, spawns and fields are found', () => {
   S.spawn = [{ i: 0, d: -1 }]; S.board = 'f-3';
   assert.deepEqual(cardsFor(S, {}, []), ['tiles', 'hole', 'wall', 'spawn', 'field']);
 });
+test('padding outside w x h is not a hole', () => {
+  assert.deepEqual(cardsFor(mk(['A A A', 'A A A']), {}, []), ['tiles']);
+  assert.deepEqual(cardsFor(mk(['A o A', 'A A A']), {}, []), ['tiles', 'hole']);
+});
 test('unseen skips seen ids and caps at 3', () => {
   assert.deepEqual(unseen(['a', 'b', 'c', 'd', 'e'], ['a']), ['b', 'c', 'd']);
   assert.deepEqual(unseen(['a', 'b'], ['a', 'b']), []);

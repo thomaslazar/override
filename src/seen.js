@@ -7,7 +7,8 @@ export function cardsFor(S, items, offers){
   const on = new Set(S.goals.map(g => g.kind));
   if (S.exit?.length) on.add('exit');
   if (S.tp?.length) on.add('teleport');
-  if (S.cell?.includes(1)) on.add('hole');
+  // holes in the padding outside w x h are not visible
+  if (S.cell?.some((v, i) => v === 1 && i % S.n < (S.w ?? S.n) && Math.floor(i / S.n) < (S.h ?? S.n))) on.add('hole');
   if (S.cell?.includes(2)) on.add('wall');
   if (S.spawn?.length) on.add('spawn');
   if (S.board?.startsWith('f-')) on.add('field');
