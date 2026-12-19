@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { CARD_IDS } from '../src/seen.js';
 
 const read = f => JSON.parse(readFileSync(new URL(`../lang/${f}`, import.meta.url), 'utf8'));
 const langs = read('languages.json'), en = read('en.json');
@@ -24,5 +25,6 @@ for (const code of Object.keys(langs)) test(`${code}.json matches en.json`, () =
 test('the UI uses exactly the keys in en.json', { skip: !existsSync(new URL('../src/ui.js', import.meta.url)) }, () => {
   const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
   const used = new Set([...ui.matchAll(/\bt\('(\w+)'/g)].map(m => m[1]));
+  for (const id of CARD_IDS) used.add(`card_${id}`).add(`card_${id}_text`);   // looked up as t('card_' + id), so not literal in ui.js
   assert.deepEqual([...used].sort(), Object.keys(en).sort());
 });

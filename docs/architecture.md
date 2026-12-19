@@ -470,6 +470,28 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
 - Hint: after `HINT_MS` (10 s) without input, if the board has at most `HINT_MAX` (2) legal swaps, the first
   (`validMoves`) wriggles, the two tiles nudging toward each other; reduced motion outlines them instead. Input,
   moves, sheets and the menu reset the wait.
+- Tutorial (`tutorial(back)`, boards and swaps from `src/tutorial.js`): a mode flag `tut` (`{ step, count, back }`).
+  Boot runs it with `back = () => brief(1, 0)` when `override-tutorial` and `override-run` are both missing (not with
+  a local `?level=N`); Menu, Run tab, Replay tutorial runs it with `back = enter` (reloads the saved game: its board,
+  or its start screen). While `tut` is set `save()` is a no-op and `play` logs nothing, so its level 0 states are never
+  stored; the HUD hides the tools and the menu button, and the goals and patrol until step `e` (`visibility`, so
+  nothing moves). `#coach` (between the HUD and the board, taking its own room, so it never covers a tile) shows the
+  step's line and Skip; step `c` adds the pattern list (`itemIcon` and "4 in a line: Worm" etc., the worm row lit).
+  Guided steps (`TUT_SWAP` a, c, d): their swap wriggles at once (the hint with no idle wait) and `play` rejects any
+  other swap, a special's double tap included. After each successful move `tutMoved()` replaces win and loss: a
+  guided step moves on, `b` and `free` move on after `TUT_FREE` moves, `b`, `free` and `d` load the next step's
+  board (`tutLoad`: the canvas fades out 200 ms, `#board.fade`; reduced motion instant), `e` opens the lock and
+  shows "That’s the basics. Jack in." with a Jack in button on a win, and restarts on a loss. No first-time cards (Done or Skip marks the `tiles` card seen, as step e taught it; the score line is hidden),
+  payout, best score or play log. Jack in or Skip (`tutEnd`) stores `override-tutorial` = `'1'` and calls `back()`.
+- First-time cards (`src/seen.js`, `override-seen`: JSON list of card ids, filtered to strings on load). `cardsFor(S, items, offers)`
+  returns the `CARD_IDS` that apply to a level start: goal kinds (`tiles`, `crack`, `firewall`, `drop`), `exit`, `teleport`, visible
+  holes only (inside `w` x `h`), `wall`, `spawn`, `field` (board `f-*`), tools in stock (`hammer`, `swap`, `cut`) and the gear offered
+  (`worm`, `bomb`, `rocket`, `zero`, `moves`). `unseen(ids, seen, max = 3)` drops seen ids and caps at 3; `markSeen` adds ids.
+  `brief()` shows them after the attempt is ready (`want` answered), before the start screen's Start enables: `showCards` is a
+  chain of sheets with Got it, each id marked seen and saved when shown. Two more fire in play: `continue` before the loss sheet
+  on the first loss, `cred` before the win sheet on the first paid win (payout above 0). Copy is `card_<id>` and `card_<id>_text` in `lang/`.
+  Start over clears `override-seen` with `override-tutorial`.
+  The NPE files `src/tutorial.js` and `src/seen.js` are in `SHELL`; `CACHE` is `override-12`.
 - Patrol warnings: at 25 % of the limit or fewer the move count turns amber and larger and the board canvas
   glows amber (`#board.warn`); at 3 or fewer both turn red and pulse (`.low`; reduced motion: steady). Crossing
   the 25 % line during a move flashes `#alert` once, centred ("Patrol closing in"); from 3 left every move
@@ -477,7 +499,7 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
 - Sheets: one sheet for win ("Door’s open" with a note at a new chapter), loss (Try again, and +5 moves for `continuePrice(S.cont ?? 0)` cred, disabled when short: it adds 5 to `S.moves` and `S.limit`,
   bumps `S.cont` (saved, `validSave` checks 0 to 99), charges the deck, reopens the log attempt) and
   the confirmations. The menu has tabs Run (level picker up to the best level, or `MAX_LEVEL` 9999 on
-  a local build, via `clampLevel` in `src/levels.js`; best level; Restart level; Start over, a full reset that removes `override-v1`, `override-run`, `override-best` and `override-deck` and reloads; settings and the play log stay), Settings
+  a local build, via `clampLevel` in `src/levels.js`; best level; Restart level; Replay tutorial; Start over, a full reset that removes `override-v1`, `override-run`, `override-best`, `override-deck`, `override-seen` and `override-tutorial` and reloads, so the tutorial runs next; settings and the play log stay), Settings
   (language, colours standard/colour-blind, Play log: on/off, attempts count, Download log, Clear log;
   `override-plays`, opt-in, `src/plays.js`; an attempt records the board name and its goals, with `t` for a tile
   goal and `d` for a drop goal, `gear` (applied ids), `limit` (the bot's, `S.base`) and `extra` (moves gear added), `cont` (continues bought; the attempt reopens, `left` null, until it ends again),
@@ -510,8 +532,8 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   with a chip and a cut corner), 1 a drive (an upright stick, plug pointing down, a blinking light), 2 a disk (a
   square cartridge with a cut corner, a metal shutter and a label). `drawTile` checks `isDrop` first (a drop has
   `t` -1 like a zero-day). HUD goals: one icon and count per goal (`icon(goal)`: a drop goal shows its piece, so
-  there is one counter per drop kind). The comms line (`commsLine(S)` in `ui.js`, shown on the level start screen, not the play screen) explains encrypted cells at `ENC_FROM`, firewalls at
-  `FW_FROM` and drops at `DROP_FROM`. Effects: worm streak, bomb shockwave, area flash, crack.
+  there is one counter per drop kind). The comms line (`commsLine(S)` in `ui.js`, shown on the level start screen, not the play screen) is flavour only: DECKER’s seeded pick of 12 lines. The
+  old teaching tips (encrypted cells, firewalls, drops) are gone; first-time cards teach those. Effects: worm streak, bomb shockwave, area flash, crack.
   Sheets (the level start screen too), menu and toast are terminal windows; the win sheet has the `PADLOCK`
   and `PWNED` art (`animateArt`, decoration, not translated). `prefers-reduced-motion` skips idle
   animation, effects and cycling (win art static). Tile colours come from `paletteFor`.

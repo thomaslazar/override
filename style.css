@@ -62,7 +62,18 @@ body{
 #alert[hidden]{display:none}
 @keyframes alertflash{0%{opacity:0;transform:scale(1.25)}6%{opacity:1;transform:scale(1)}11%{opacity:.35}16%{opacity:1}85%{opacity:1}100%{opacity:0}}
 #wrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
-#board{display:block;touch-action:none}
+#board{display:block;touch-action:none;transition:opacity .2s}
+#board.fade{opacity:0}
+/* tutorial coach: the step's line above the board, in its own room so it never covers a tile */
+#coach{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 10px;font:13px var(--mono);color:var(--term);text-shadow:0 0 5px var(--termGlow);border:1px solid rgba(125,255,176,.45);background:rgba(2,8,4,.9);padding:6px 8px}
+#coach[hidden]{display:none}
+#coach p{flex:1 1 60%}
+#coach .pats{order:1;flex:1 1 100%;display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;font-size:11px;color:var(--dim);text-shadow:none}
+#coach .pats div{display:flex;align-items:center;gap:5px;padding:1px 3px}
+#coach .pats .on{color:var(--acc);outline:1px solid var(--acc);animation:pulse 1.2s ease-in-out infinite}
+#coach .btn{font:13px var(--mono);color:var(--term);text-shadow:0 0 5px var(--termGlow);background:transparent;border:1px solid rgba(125,255,176,.45);border-radius:0;padding:3px 10px;cursor:pointer;white-space:nowrap}
+#coach .btn::before{content:"[ "}#coach .btn::after{content:" ]"}
+#coach .btn.main{background:rgba(125,255,176,.15)}
 #soft{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:auto}
 .soft,#card .btn,#menu .btn,#menu .tabs button,#menu .seg button{font:13px var(--mono);color:var(--term);text-shadow:0 0 5px var(--termGlow);background:transparent;border:1px solid rgba(125,255,176,.45);border-radius:0;padding:6px 12px;cursor:pointer}
 .soft{padding:3px 10px;white-space:nowrap}

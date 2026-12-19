@@ -64,6 +64,10 @@ Box fields: 154 tuned fields (150 generated plus 36 pure checker fields, 32 drop
 
 ## Done
 
+- **New player experience** (2026-12-19). Spec: `docs/superpowers/specs/2026-12-19-npe-design.md`. A short skippable
+  tutorial on a first start (match, make a worm, combine specials, goals and moves), replayable from Menu, Run, and first-time cards that
+  explain a goal, board feature, tool, gear item, the continue and cred the first time each matters. The comms tips are
+  gone; `CACHE` is `override-12`.
 - **Goal colour comes back** (2026-12-15). The helpful refill boosts a tile goal’s colour by up to +2 when it
   runs short on the board, so a goal colour cleared off the board no longer starves the goal. Player only; the bot
   and the move limits are unchanged.

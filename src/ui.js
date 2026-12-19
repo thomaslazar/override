@@ -6,7 +6,9 @@ import { paletteFor } from './palette.js';
 import { songFor, trackOf, BLOCK, STEPS, GUITAR, barPlan } from './music.js';
 import * as SND from './audio.js';
 import { PLAYS_MAX, logFrom, attemptOf, startAttempt, resume, logMove, logShop, logWallet, logPayout, logContinue, entryOf, close, setOn, trim, fileOf } from './plays.js';
-import { chapterOf, ENC_FROM, FW_FROM, DROP_FROM, MAX_LEVEL, clampLevel } from './levels.js';
+import { cardsFor, unseen, markSeen } from './seen.js';
+import { chapterOf, MAX_LEVEL, clampLevel } from './levels.js';
+import { TUT_FREE, TUT_SWAP, tutorialBoard } from './tutorial.js';
 
 const $ = s => document.querySelector(s);
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -59,15 +61,18 @@ const prefetch = (level, fails, pick) => {
 
 /* ---------- state ---------- */
 let S = null, run = { best: 1, fails: 0 }, busy = false, grace = 0;
+let tut = null;   // the tutorial while it runs: { step, count, back }; its boards (level 0) are never saved
 try { const o = JSON.parse(store.get('override-run')); if (Number.isInteger(o?.best) && o.best >= 1 && Number.isInteger(o.fails) && o.fails >= 0) run = o } catch {}
 const saveRun = () => store.set('override-run', JSON.stringify(run));
-const save = () => store.set('override-v1', JSON.stringify(toSave(S)));
+const save = () => { if (!tut) store.set('override-v1', JSON.stringify(toSave(S))) };
 // Best score per level: { "<level>": score }, read once; junk becomes {}.
 let bests = {}; try { const o = JSON.parse(store.get('override-best')); if (o && typeof o === 'object' && !Array.isArray(o)) bests = o } catch {}
 const bestOf = level => Number.isInteger(bests[level]) && bests[level] >= 0 ? bests[level] : null;
 const fmt = n => String(n);
 // Cred and stock: { cred, items }, validated by deckFrom (junk gives the starter set). Saved on every change.
 let deck; try { deck = deckFrom(JSON.parse(store.get('override-deck'))) } catch { deck = deckFrom(null) }
+let seen = []; try { const o = JSON.parse(store.get('override-seen')); if (Array.isArray(o)) seen = o.filter(x => typeof x === 'string') } catch {}
+const saveSeen = () => store.set('override-seen', JSON.stringify(seen));
 export const saveDeck = () => store.set('override-deck', JSON.stringify(deck));
 const priceOf = id => ITEMS.find(x => x.id === id).price;
 /* ---------- play log ---------- */
@@ -145,7 +150,8 @@ async function brief(level, fails, saved){
   show();
   stuck = setTimeout(failed, 20000);   // never hang on the start screen: offer a reload instead
   s = await want(level, fails, pick); clearTimeout(stuck);
-  show();
+  const ids = unseen(cardsFor(s, deck.items, gear), seen);
+  ids.length ? showCards(ids, show) : show();
 }
 // The three gear slots: tap to switch on or off. A slot not in stock shows its price and switches on only while
 // the cred covers every switched-on slot that must be paid.
@@ -322,13 +328,15 @@ async function playFinale(steps){
 async function play(a, b, kind){
   if (busy || performance.now() < grace || !S || won(S) || lost(S)) return;
   if (kind && !(deck.items[kind] > 0)) return;
+  const guide = tut && TUT_SWAP[tut.step];   // a guided step takes only its swap
+  if (guide && !(a === guide[0] && b === guide[1] || a === guide[1] && b === guide[0])) return;
   busy = true; armed = null;
   const before = S.moves, from = S.score, got = S.goals.map(g => g.got), r = kind ? tool(S, kind, a, b) : move(S, a, b);
   if (kind && !r.ok) { busy = false; hud(); toast(t('toolNo')); return }   // the item stays
   if (kind) { take(deck, kind); saveDeck() }
   shown = { score: from, moves: S.moves, got };   // the HUD ticks from here while the steps play, not from the final state
   hud();
-  const cur = r.ok && plog.on ? openAttempt() : null, entry = cur && entryOf(S, r.steps, cur.moves.length + 1, kind);   // before the finale
+  const cur = r.ok && plog.on && !tut ? openAttempt() : null, entry = cur && entryOf(S, r.steps, cur.moves.length + 1, kind);   // before the finale
   const end = r.ok && won(S) ? finale(S) : null;   // the finale runs now: the save holds the end state
   if (r.ok) {                 // saved before animating: closing mid-cascade loses nothing
     save();
@@ -340,7 +348,8 @@ async function play(a, b, kind){
   }
   try { await animate(r.steps); if (end) await playFinale(end.steps) } finally { shown = null; sync(); busy = false; hud() }
   if (!r.ok) return;
-  if (won(S)) { logEnd('won'); win() } else if (lost(S)) { logEnd('lost'); lose() }
+  if (tut) tutMoved();
+  else if (won(S)) { logEnd('won'); win() } else if (lost(S)) { logEnd('lost'); lose() }
 }
 let alertT;
 function alert(kind){
@@ -359,6 +368,9 @@ function win(){
   bests[S.level] = Math.max(prev ?? 0, end); deck.cred += got; if (loot) add(deck, loot);
   store.set('override-best', JSON.stringify(bests)); saveDeck(); hud();
   if (plog.on) { logPayout(plog, S.level, got, loot, deck.cred); savePlays() }
+  showCards(unseen(got > 0 ? ['cred'] : [], seen), () => winSheet(got, loot, prev, end));
+}
+function winSheet(got, loot, prev, end){
   const text = t('winText', { n: S.spare ?? S.moves }) + (chapterOf(S.level + 1).pos === 1 ? ' ' + t('winChapter', { n: chapterOf(S.level + 1).n }) : '');
   showSheet(t('winTitle'), text, [[t('next'), () => { run.fails = 0; brief(S.level + 1, 0) }, true]], false, true);
   const rows = el('div', null, 'scores'), row = (label, n, cls) => { const r = el('div', null, cls); r.append(el('span', label), el('i'), el('b', fmt(n))); rows.append(r); return r.lastChild };
@@ -379,6 +391,9 @@ function win(){
   requestAnimationFrame(tick);
 }
 function lose(){
+  showCards(unseen(['continue'], seen), loseSheet);
+}
+function loseSheet(){
   const price = continuePrice(S.cont ?? 0);
   showSheet(t('loseTitle'), t('loseText'), [[t('retry'), () => brief(S.level, S.fails + 1), true], [t('gearMoves', { n: CONTINUE_MOVES }), () => {
     deck.cred -= price; S.cont = (S.cont ?? 0) + 1; S.moves += CONTINUE_MOVES; S.limit += CONTINUE_MOVES; save(); saveDeck();
@@ -679,6 +694,7 @@ function frame(ts){
     S.tp?.forEach(([a, b], k) => { tpMark(a, k, false); tpMark(b, k, true) });
     S.exit?.forEach(exitMark);
     if (blocked() || won(S) || lost(S)) idle();
+    else if (tut && TUT_SWAP[tut.step]) hint = TUT_SWAP[tut.step];   // a guided step's swap wriggles at once
     else if (hint === undefined && ts - idleAt > HINT_MS) { const v = validMoves(S); hint = v.length && v.length <= HINT_MAX ? v[0] : null }
     const wig = hint ? wiggle(ts) : null;
     for (const p of sprites.values()) {
@@ -782,7 +798,9 @@ const itemText = id => ({ worm: t('aboutWorm'), bomb: t('aboutBomb'), rocket: t(
 function hud(){
   $('#deckName').textContent = t('deck'); $('#patrolLabel').textContent = t('patrol'); $('#menuBtn').textContent = t('menu'); $('#wip').textContent = t('wip'); $('#log3').textContent = t('logInject');
   $('#turnText').textContent = t('turnPhone');
-  $('#levelLabel').textContent = t('level', { c: chapterOf(S.level).n, n: S.level });
+  $('#levelLabel').textContent = tut ? '' : t('level', { c: chapterOf(S.level).n, n: S.level });
+  // the tutorial hides the tools and the menu, and the goals and patrol until step e
+  for (const [q, off] of [['#tools', tut], ['#menuBtn', tut], ['#score', tut], ['#goals', tut && tut.step !== 'e'], ['#patrol', tut && tut.step !== 'e']]) $(q).style.visibility = off ? 'hidden' : '';
   const el = $('#goals'); el.textContent = '';
   S.goals.forEach((goal, k) => {
     const got = shown?.got?.[k] ?? goal.got;
@@ -798,7 +816,7 @@ function hud(){
 }
 export function commsLine(S){
   const lines = [t('comms1'), t('comms2'), t('comms3'), t('comms4'), t('comms5'), t('comms6'), t('comms7'), t('comms8'), t('comms9'), t('comms10'), t('comms11'), t('comms12')];
-  return { who: t('decker'), line: S.level === ENC_FROM ? t('hintCrack') : S.level === FW_FROM ? t('hintFirewall') : S.level === DROP_FROM ? t('hintDrop') : lines[hash(S.level, 23) % lines.length] };
+  return { who: t('decker'), line: lines[hash(S.level, 23) % lines.length] };
 }
 let toastTimer; function toast(s){ const el = $('#toast'); el.textContent = s; el.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 1600) }
 let dismissable = false;
@@ -817,6 +835,13 @@ function showSheet(title, text, buttons, dismiss, art){
     b.onclick = () => { closeSheet(); fn() }; card.append(b);
   }
   $('#sheet').classList.add('on');
+}
+// First-time cards: one sheet each, marked seen as shown (a reload never repeats one), then `then()`.
+function showCards(ids, then){
+  if (!ids.length) return then();
+  const [id, ...rest] = ids;
+  seen = markSeen(seen, [id]); saveSeen();
+  showSheet(t(`card_${id}`), t(`card_${id}_text`), [[t('gotIt'), () => showCards(rest, then), true]]);
 }
 // win art: an ASCII padlock that clicks open and colour-cycling block letters (art, not text: no translation)
 const PWNED = [' ██████  ██     ██ ███    ██ ███████ ██████  ', ' ██   ██ ██     ██ ████   ██ ██      ██   ██ ', ' ██████  ██  █  ██ ██ ██  ██ █████   ██   ██ ', ' ██      ██ ███ ██ ██  ██ ██ ██      ██   ██ ', ' ██       ███ ███  ██   ████ ███████ ██████  '];
@@ -932,7 +957,8 @@ function renderMenu(){
   if (tab === 0) body.append(
     el('p', t('bestLevel', { n: run.best })),
     btn(t('restart'), () => confirmSheet(t('restartAsk'), () => brief(S.level, S.fails))),
-    btn(t('startOver'), () => confirmSheet(t('startOverAsk'), () => { for (const k of ['override-v1', 'override-run', 'override-best', 'override-deck']) try { localStorage.removeItem(k) } catch {} location.reload() })));
+    btn(t('tutReplay'), () => { closeMenu(); tutorial(enter) }),
+    btn(t('startOver'), () => confirmSheet(t('startOverAsk'), () => { for (const k of ['override-v1', 'override-run', 'override-best', 'override-deck', 'override-seen', 'override-tutorial']) try { localStorage.removeItem(k) } catch {} location.reload() })));
   if (tab === 1) musicTab(body);
   if (tab === 2) {
     const sel = el('select'); for (const [c, n] of Object.entries(LANGS)) { const o = el('option', n); o.value = c; o.selected = c === document.documentElement.lang; sel.append(o) }
@@ -965,7 +991,7 @@ function renderMenu(){
   }
   m.append(tabs, body, btn(t('keepPlaying'), closeMenu, 'btn main'));
 }
-$('#menuBtn').onclick = () => { if (busy || !S) return; renderMenu(); $('#menu').hidden = false };
+$('#menuBtn').onclick = () => { if (busy || !S || tut) return; renderMenu(); $('#menu').hidden = false };
 async function downloadLog(){
   const ua = navigator.userAgent, first = l => l.find(n => ua.includes(n)), device = [first(['Android', 'iPhone', 'iPad', 'Windows', 'Mac OS', 'Linux']), first(['Firefox', 'Edg', 'Chrome', 'Safari'])].filter(Boolean).join(' ');
   const f = fileOf(plog, device, new Date()), file = new File([f.text], f.name, { type: 'application/json' });
@@ -979,11 +1005,55 @@ async function share(){
   catch { showSheet(t('share'), url, [[t('cancel'), () => {}]], true) }
 }
 
+/* ---------- tutorial ---------- */
+// Steps a, c, d take one guided swap; b and free take TUT_FREE moves on the board left behind; e is a small level.
+// Nothing is saved, logged or paid. Done or Skip marks it done and calls back().
+function tutorial(back){
+  closeSheets(); tut = { step: 'a', count: 0, back }; tutLoad('a');
+}
+async function tutLoad(step){
+  busy = true;
+  if (!RM && S) { cv.classList.add('fade'); await sleep(200) }
+  Object.assign(tut, { step, count: 0 }); S = tutorialBoard(step);
+  busy = false; grace = performance.now() + 400; sel = -1; armed = null;
+  unlockScene(false); sync(); fit(); hud(); coach(); cv.classList.remove('fade');
+}
+function tutMoved(){
+  const { step } = tut, free = step === 'b' || step === 'free';
+  if (free && ++tut.count < TUT_FREE) return;
+  if (step === 'a' || step === 'c') { tut.step = step === 'a' ? 'b' : 'free'; tut.count = 0; hud(); coach() }
+  else if (step === 'b') tutLoad('c');
+  else if (step === 'free') tutLoad('d');
+  else if (step === 'd') tutLoad('e');
+  else if (won(S)) { unlockScene(true); coach() }
+  else if (lost(S)) tutLoad('e');
+}
+function tutEnd(){
+  if (busy) return;   // not mid-move: the move's end would run on the game it hands back to
+  store.set('override-tutorial', '1');
+  seen = markSeen(seen, ['tiles']); saveSeen(); unlockScene(false);
+  const { back } = tut; tut = null; coach(); cv.classList.remove('fade'); back();
+}
+const TUT_TEXT = { a: () => t('tutA'), b: () => t('tutB'), c: () => t('tutC'), free: () => t('tutFree'), d: () => t('tutD'), e: () => t('tutE') };
+const TUT_PATS = [['worm', o => t('tutPat4', o)], ['bomb', o => t('tutPatL', o)], ['rocket', o => t('tutPatSq', o)], ['zero', o => t('tutPat5', o)]];
+// the step's line above the board (it takes its own room, so it never covers the tiles), Skip or, at the end, Jack in
+function coach(){
+  const c = $('#coach'); c.hidden = !tut; if (!tut) return c.replaceChildren();
+  const done = tut.step === 'e' && won(S);
+  c.replaceChildren(el('p', done ? t('tutDone') : TUT_TEXT[tut.step]()));
+  if (tut.step === 'c') {
+    const list = el('div', null, 'pats');
+    for (const [id, line] of TUT_PATS) { const r = el('div', null, id === 'worm' ? 'on' : null); r.append(itemIcon(id, 20), el('span', line({ item: itemName(id) }))); list.append(r) }
+    c.append(list);
+  }
+  c.append(done ? btn(t('tutGo'), tutEnd, 'btn main') : btn(t('tutSkip'), tutEnd));
+}
+
 /* ---------- input ---------- */
 let press = null;
 // the two hinted tiles nudge toward each other: a 0.6 s wriggle every 1.8 s
 function wiggle(ts){
-  const [a, b] = hint, ph = ((ts - idleAt - HINT_MS) % 1800) / 600, m = new Map();
+  const [a, b] = hint, ph = ((ts - idleAt - (tut && TUT_SWAP[tut.step] ? 0 : HINT_MS)) % 1800) / 600, m = new Map();
   if (RM || ph >= 1 || !S.grid[a] || !S.grid[b]) return m;
   const amp = .1 * Math.sin(ph * Math.PI * 4) * Math.sin(ph * Math.PI), dx = (b % S.n - a % S.n) * amp, dy = (Math.floor(b / S.n) - Math.floor(a / S.n)) * amp;
   m.set(S.grid[a].id, [dx, dy]); m.set(S.grid[b].id, [-dx, -dy]);
@@ -1041,8 +1111,14 @@ function toolBar(){
 /* ---------- boot ---------- */
 readPal(); fit();
 document.fonts.ready.then(() => { if (S) hud() });
-const first = load();
-if (first.S) { S = first.S; S.w ??= S.n; S.h ??= S.n; if (won(S) && S.spare === undefined) { finale(S); save() } logStart(false); start() } else brief(first.level, first.fails, first.pick);
+// the saved game: its board, or its level start screen
+function enter(){
+  const f = load();
+  if (f.S) { S = f.S; S.w ??= S.n; S.h ??= S.n; if (won(S) && S.spare === undefined) { finale(S); save() } logStart(false); start() } else brief(f.level, f.fails, f.pick);
+}
+// a first start (no run, tutorial not done) gets the tutorial; a local ?level=N skips it
+if (!store.get('override-tutorial') && !store.get('override-run') && !(DEV && new URLSearchParams(location.search).has('level'))) tutorial(() => brief(1, 0));
+else enter();
 requestAnimationFrame(frame);
 new ResizeObserver(() => S && fit()).observe($('#wrap'));   // the HUD's height changes too, not only the window
 document.addEventListener('gesturestart', e => e.preventDefault());
