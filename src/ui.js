@@ -6,7 +6,8 @@ import { paletteFor } from './palette.js';
 import { songFor, trackOf, BLOCK, STEPS, GUITAR, barPlan } from './music.js';
 import * as SND from './audio.js';
 import { PLAYS_MAX, logFrom, attemptOf, startAttempt, resume, logMove, logShop, logWallet, logPayout, logContinue, entryOf, close, setOn, trim, fileOf } from './plays.js';
-import { chapterOf, ENC_FROM, FW_FROM, DROP_FROM, MAX_LEVEL, clampLevel } from './levels.js';
+import { cardsFor, unseen, markSeen } from './seen.js';
+import { chapterOf, MAX_LEVEL, clampLevel } from './levels.js';
 
 const $ = s => document.querySelector(s);
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -68,6 +69,8 @@ const bestOf = level => Number.isInteger(bests[level]) && bests[level] >= 0 ? be
 const fmt = n => String(n);
 // Cred and stock: { cred, items }, validated by deckFrom (junk gives the starter set). Saved on every change.
 let deck; try { deck = deckFrom(JSON.parse(store.get('override-deck'))) } catch { deck = deckFrom(null) }
+let seen = []; try { const o = JSON.parse(store.get('override-seen')); if (Array.isArray(o)) seen = o.filter(x => typeof x === 'string') } catch {}
+const saveSeen = () => store.set('override-seen', JSON.stringify(seen));
 export const saveDeck = () => store.set('override-deck', JSON.stringify(deck));
 const priceOf = id => ITEMS.find(x => x.id === id).price;
 /* ---------- play log ---------- */
@@ -145,7 +148,8 @@ async function brief(level, fails, saved){
   show();
   stuck = setTimeout(failed, 20000);   // never hang on the start screen: offer a reload instead
   s = await want(level, fails, pick); clearTimeout(stuck);
-  show();
+  const ids = unseen(cardsFor(s, deck.items, gear), seen);
+  ids.length ? showCards(ids, show) : show();
 }
 // The three gear slots: tap to switch on or off. A slot not in stock shows its price and switches on only while
 // the cred covers every switched-on slot that must be paid.
@@ -359,6 +363,9 @@ function win(){
   bests[S.level] = Math.max(prev ?? 0, end); deck.cred += got; if (loot) add(deck, loot);
   store.set('override-best', JSON.stringify(bests)); saveDeck(); hud();
   if (plog.on) { logPayout(plog, S.level, got, loot, deck.cred); savePlays() }
+  showCards(unseen(got > 0 ? ['cred'] : [], seen), () => winSheet(got, loot, prev, end));
+}
+function winSheet(got, loot, prev, end){
   const text = t('winText', { n: S.spare ?? S.moves }) + (chapterOf(S.level + 1).pos === 1 ? ' ' + t('winChapter', { n: chapterOf(S.level + 1).n }) : '');
   showSheet(t('winTitle'), text, [[t('next'), () => { run.fails = 0; brief(S.level + 1, 0) }, true]], false, true);
   const rows = el('div', null, 'scores'), row = (label, n, cls) => { const r = el('div', null, cls); r.append(el('span', label), el('i'), el('b', fmt(n))); rows.append(r); return r.lastChild };
@@ -379,6 +386,9 @@ function win(){
   requestAnimationFrame(tick);
 }
 function lose(){
+  showCards(unseen(['continue'], seen), loseSheet);
+}
+function loseSheet(){
   const price = continuePrice(S.cont ?? 0);
   showSheet(t('loseTitle'), t('loseText'), [[t('retry'), () => brief(S.level, S.fails + 1), true], [t('gearMoves', { n: CONTINUE_MOVES }), () => {
     deck.cred -= price; S.cont = (S.cont ?? 0) + 1; S.moves += CONTINUE_MOVES; S.limit += CONTINUE_MOVES; save(); saveDeck();
@@ -798,7 +808,7 @@ function hud(){
 }
 export function commsLine(S){
   const lines = [t('comms1'), t('comms2'), t('comms3'), t('comms4'), t('comms5'), t('comms6'), t('comms7'), t('comms8'), t('comms9'), t('comms10'), t('comms11'), t('comms12')];
-  return { who: t('decker'), line: S.level === ENC_FROM ? t('hintCrack') : S.level === FW_FROM ? t('hintFirewall') : S.level === DROP_FROM ? t('hintDrop') : lines[hash(S.level, 23) % lines.length] };
+  return { who: t('decker'), line: lines[hash(S.level, 23) % lines.length] };
 }
 let toastTimer; function toast(s){ const el = $('#toast'); el.textContent = s; el.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 1600) }
 let dismissable = false;
@@ -817,6 +827,13 @@ function showSheet(title, text, buttons, dismiss, art){
     b.onclick = () => { closeSheet(); fn() }; card.append(b);
   }
   $('#sheet').classList.add('on');
+}
+// First-time cards: one sheet each, marked seen as shown (a reload never repeats one), then `then()`.
+function showCards(ids, then){
+  if (!ids.length) return then();
+  const [id, ...rest] = ids;
+  seen = markSeen(seen, [id]); saveSeen();
+  showSheet(t(`card_${id}`), t(`card_${id}_text`), [[t('gotIt'), () => showCards(rest, then), true]]);
 }
 // win art: an ASCII padlock that clicks open and colour-cycling block letters (art, not text: no translation)
 const PWNED = [' ██████  ██     ██ ███    ██ ███████ ██████  ', ' ██   ██ ██     ██ ████   ██ ██      ██   ██ ', ' ██████  ██  █  ██ ██ ██  ██ █████   ██   ██ ', ' ██      ██ ███ ██ ██  ██ ██ ██      ██   ██ ', ' ██       ███ ███  ██   ████ ███████ ██████  '];
@@ -932,7 +949,7 @@ function renderMenu(){
   if (tab === 0) body.append(
     el('p', t('bestLevel', { n: run.best })),
     btn(t('restart'), () => confirmSheet(t('restartAsk'), () => brief(S.level, S.fails))),
-    btn(t('startOver'), () => confirmSheet(t('startOverAsk'), () => { for (const k of ['override-v1', 'override-run', 'override-best', 'override-deck']) try { localStorage.removeItem(k) } catch {} location.reload() })));
+    btn(t('startOver'), () => confirmSheet(t('startOverAsk'), () => { for (const k of ['override-v1', 'override-run', 'override-best', 'override-deck', 'override-seen', 'override-tutorial']) try { localStorage.removeItem(k) } catch {} location.reload() })));
   if (tab === 1) musicTab(body);
   if (tab === 2) {
     const sel = el('select'); for (const [c, n] of Object.entries(LANGS)) { const o = el('option', n); o.value = c; o.selected = c === document.documentElement.lang; sel.append(o) }
