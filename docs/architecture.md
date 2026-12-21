@@ -420,7 +420,7 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   `depth`: the match's tiles pop first, then after `CASCADE_MS[0]` (150 ms) the specials it set off fire and their
   hits pop, and each deeper special in the chain follows `CASCADE_MS[1]` (90 ms) later; a rocket's flights
   draw a bright streak per flight when its turn comes, `flight` fx, and waits 180 ms, 90 in the finale, none with reduced motion, before the hits pop,
-  then a flight with `s` (from `rw`/`rb`) flashes a worm beam or bomb blast at its target; rocket combos flash shock rings like a bomb), fall (a run of
+  then a flight with `s` (from `rw`/`rb`) flashes a worm beam or bomb blast at its target; a rocket combo only launches at the swap cell; flights carrying a worm or bomb take 340 ms instead of 180 with a bigger head, and the blast goes off where they land), fall (a run of
   gravity passes plays as one drop: tiles accelerate, `GRAV`, and hop once on landing, `HOP`; new
   tiles start stacked above their spawner and are clipped to below its top edge, `top`, cleared on landing
   and on a shuffle; a move through a teleporter goes into the sprite's `hops`: the tile sinks out through
@@ -486,7 +486,9 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
 - First-time cards (`src/seen.js`, `override-seen`: JSON list of card ids, filtered to strings on load). `cardsFor(S, items, offers)`
   returns the `CARD_IDS` that apply to a level start: goal kinds (`tiles`, `crack`, `firewall`, `drop`), `exit`, `teleport`, visible
   holes only (inside `w` x `h`), `wall`, `spawn`, `field` (board `f-*`), tools in stock (`hammer`, `swap`, `cut`) and the gear offered
-  (`worm`, `bomb`, `rocket`, `zero`, `moves`). `unseen(ids, seen, max = 3)` drops seen ids and caps at 3; `markSeen` adds ids.
+  (`worm`, `bomb`, `rocket`, `zero`, `moves`). `fresh(ids, won)` drops ids whose `INTRO` level (the first level
+  that card can show on, checked against `makeAttempt` by a test) is at or below `won`, the highest level in `override-best`: a player
+  who has won past it has met the thing. `unseen(ids, seen, max = 3)` drops seen ids and caps at 3; `markSeen` adds ids.
   `brief()` shows them after the attempt is ready (`want` answered), before the start screen's Start enables: `showCards` is a
   chain of sheets with Got it, each id marked seen and saved when shown. Two more fire in play: `continue` before the loss sheet
   on the first loss, `cred` before the win sheet on the first paid win (payout above 0). Copy is `card_<id>` and `card_<id>_text` in `lang/`.
@@ -533,7 +535,7 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   square cartridge with a cut corner, a metal shutter and a label). `drawTile` checks `isDrop` first (a drop has
   `t` -1 like a zero-day). HUD goals: one icon and count per goal (`icon(goal)`: a drop goal shows its piece, so
   there is one counter per drop kind). The comms line (`commsLine(S)` in `ui.js`, shown on the level start screen, not the play screen) is flavour only: DECKER’s seeded pick of 12 lines. The
-  old teaching tips (encrypted cells, firewalls, drops) are gone; first-time cards teach those. Effects: worm streak, bomb shockwave, area flash, crack.
+  old teaching tips (encrypted cells, firewalls, drops) are gone; first-time cards teach those. Effects: worm streak, bomb shockwave, area flash, crack. Worm combos draw the worms' own beams (`ww` one row and column, `bw` three of each plus the bomb's rings).
   Sheets (the level start screen too), menu and toast are terminal windows; the win sheet has the `PADLOCK`
   and `PWNED` art (`animateArt`, decoration, not translated). `prefers-reduced-motion` skips idle
   animation, effects and cycling (win art static). Tile colours come from `paletteFor`.

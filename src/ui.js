@@ -6,7 +6,7 @@ import { paletteFor } from './palette.js';
 import { songFor, trackOf, BLOCK, STEPS, GUITAR, barPlan } from './music.js';
 import * as SND from './audio.js';
 import { PLAYS_MAX, logFrom, attemptOf, startAttempt, resume, logMove, logShop, logWallet, logPayout, logContinue, entryOf, close, setOn, trim, fileOf } from './plays.js';
-import { cardsFor, unseen, markSeen } from './seen.js';
+import { cardsFor, unseen, markSeen, fresh } from './seen.js';
 import { chapterOf, MAX_LEVEL, clampLevel } from './levels.js';
 import { TUT_FREE, TUT_SWAP, tutorialBoard } from './tutorial.js';
 
@@ -67,6 +67,7 @@ const saveRun = () => store.set('override-run', JSON.stringify(run));
 const save = () => { if (!tut) store.set('override-v1', JSON.stringify(toSave(S))) };
 // Best score per level: { "<level>": score }, read once; junk becomes {}.
 let bests = {}; try { const o = JSON.parse(store.get('override-best')); if (o && typeof o === 'object' && !Array.isArray(o)) bests = o } catch {}
+const topWon = () => Math.max(0, ...Object.keys(bests).map(Number).filter(Number.isInteger));
 const bestOf = level => Number.isInteger(bests[level]) && bests[level] >= 0 ? bests[level] : null;
 const fmt = n => String(n);
 // Cred and stock: { cred, items }, validated by deckFrom (junk gives the starter set). Saved on every change.
@@ -150,7 +151,7 @@ async function brief(level, fails, saved){
   show();
   stuck = setTimeout(failed, 20000);   // never hang on the start screen: offer a reload instead
   s = await want(level, fails, pick); clearTimeout(stuck);
-  const ids = unseen(cardsFor(s, deck.items, gear), seen);
+  const ids = unseen(fresh(cardsFor(s, deck.items, gear), topWon()), seen);
   ids.length ? showCards(ids, show) : show();
 }
 // The three gear slots: tap to switch on or off. A slot not in stock shows its price and switches on only while
@@ -256,7 +257,7 @@ async function animate(steps, speed = 1){
       place(sprites.get(A), s.b); place(sprites.get(B), s.a); idAt.set(s.a, B); idAt.set(s.b, A);
       await settle();
     }
-    if (s.k === 'combo') { flash(s.i, s.kind); await wait(120) }
+    if (s.k === 'combo') { flash(s.i, s.kind[0] === 'r' ? 'r' : s.kind); await wait(120) }   // rocket combos launch here, the blasts go off at the targets
     if (s.k === 'finale') inFinale = true;
     if (s.k === 'convert') { if (inFinale && shown) { shown.moves = Math.max(0, shown.moves - (s.spent ?? 1)); hud() } if (inFinale) for (const c of s.cells) { sprites.get(idAt.get(c.i)).s = c.s; await wait(50) }   // they light up one by one
       else { for (const c of s.cells) sprites.get(idAt.get(c.i)).s = c.s; if (s.cells.length) await wait(450) } }
@@ -269,9 +270,9 @@ async function animate(steps, speed = 1){
       const unlock = i => { sprites.get(idAt.get(i)).lock = false };
       const flights = async fl => {   // rockets streak to their targets before the hits pop
         if (!fl?.length) return;
-        const col = cols.get(fl[0].from) ?? GLOW;
-        for (const f of fl) fx.push({ k: 'flight', ...f, col, at: performance.now() });
-        if (!RM) await wait(inFinale ? 90 : 180);
+        const col = cols.get(fl[0].from) ?? GLOW, ms = inFinale ? 90 : fl.some(f => f.s) ? 340 : 180;   // carrying a worm or bomb: slower, so you see it land
+        for (const f of fl) fx.push({ k: 'flight', ...f, col, ms, at: performance.now() });
+        if (!RM) await wait(ms);
         for (const f of fl) if (f.s) flash(f.to, f.s, col);   // rocket + worm or bomb: it goes off at each target
       };
       if (inFinale && s.fired.length > 1) {
@@ -364,11 +365,11 @@ $('#sheet').addEventListener('pointerdown', () => countUp?.());
 function win(){
   unlockScene(true);
   // paid once: from the previous best, stored together with the new best, so a reload of a won level pays 0
-  const prev = bestOf(S.level), end = S.score, got = payout(end, prev), loot = prev === null ? lootFor(S.level) : null;
+  const prev = bestOf(S.level), won = topWon(), end = S.score, got = payout(end, prev), loot = prev === null ? lootFor(S.level) : null;
   bests[S.level] = Math.max(prev ?? 0, end); deck.cred += got; if (loot) add(deck, loot);
   store.set('override-best', JSON.stringify(bests)); saveDeck(); hud();
   if (plog.on) { logPayout(plog, S.level, got, loot, deck.cred); savePlays() }
-  showCards(unseen(got > 0 ? ['cred'] : [], seen), () => winSheet(got, loot, prev, end));
+  showCards(unseen(fresh(got > 0 ? ['cred'] : [], won), seen), () => winSheet(got, loot, prev, end));
 }
 function winSheet(got, loot, prev, end){
   const text = t('winText', { n: S.spare ?? S.moves }) + (chapterOf(S.level + 1).pos === 1 ? ' ' + t('winChapter', { n: chapterOf(S.level + 1).n }) : '');
@@ -627,12 +628,17 @@ function boom(i, kind, col){
     kick(4);
   } else if (kind === 'b') { sparks(cx, cy, cl, 34, 11); kick(8) }
   else if (kind === 'r') { sparks(cx, cy, cl, 14, 7); kick(3) }
-  else if (kind === 'bb' || kind === 'bw' || kind === 'ww' || kind === 'rr' || kind === 'rw' || kind === 'rb') { sparks(cx, cy, cl, 50, 14); kick(11) }
+  else if (kind === 'bb' || kind === 'bw' || kind === 'ww') { sparks(cx, cy, cl, 50, 14); kick(11) }
   else if (kind === 'z' || kind === 'zw' || kind === 'zb' || kind === 'zz' || kind === 'zr') { for (let t = 0; t < S.k; t++) sparks(cx, cy, PAL.t[S.types[t]], 12, 12); kick(kind === 'zz' ? 14 : 9) }
 }
 const GLOW = '#c9ffd9';
 function flashShape(kind, r, c, n, p, col){
-  const w = S.w * cs, h = S.h * cs, R = (r0, rows) => g.fillRect(0, r0 * cs, w, rows * cs), C = (c0, cols) => g.fillRect(c0 * cs, 0, cols * cs, h);
+  const w = S.w * cs, h = S.h * cs;
+  if (kind === 'ww' || kind === 'bw') {   // worm combos: the worms' own beams, three wide with a bomb, plus the bomb's rings
+    for (const d of kind === 'bw' ? [-1, 0, 1] : [0]) { if (r + d >= 0 && r + d < S.h) flashShape('h', r + d, c, n, p, col); if (c + d >= 0 && c + d < S.w) flashShape('v', r, c + d, n, p, col) }
+    if (kind === 'bw') flashShape('b', r, c, n, p, col);
+    return;
+  }
   if (kind === 'h' || kind === 'v') {   // worm: a beam shoots out both ways from the worm, then burns out
     const len = kind === 'h' ? w : h, reach = Math.min(1, p / .3) * len, fade = p < .3 ? 1 : 1 - (p - .3) / .7, th = cs * (.35 + .25 * (1 - fade));
     const o = (kind === 'h' ? c : r) * cs + cs / 2, a = Math.max(0, o - reach), b = Math.min(len, o + reach), m = (kind === 'h' ? r : c) * cs + cs / 2;
@@ -641,7 +647,7 @@ function flashShape(kind, r, c, n, p, col){
     g.globalAlpha = fade * .9; g.fillStyle = '#ffffff'; for (const e of [a, b]) { g.beginPath(); kind === 'h' ? g.arc(e, m, th * .55, 0, 7) : g.arc(m, e, th * .55, 0, 7); g.fill() }
     g.shadowBlur = 0; return;
   }
-  if (kind === 'b' || kind === 'bb' || /^r.$/.test(kind)) {   // bomb, rocket combo: white flash, then two shock rings racing out
+  if (kind === 'b' || kind === 'bb') {   // bomb: white flash, then two shock rings racing out
     const X = (c + .5) * cs, Y = (r + .5) * cs, big = kind === 'bb' ? 5 : 3;
     if (p < .25) { g.globalAlpha = 1 - p / .25; g.fillStyle = '#ffffff'; g.shadowColor = col || GLOW; g.shadowBlur = cs; g.beginPath(); g.arc(X, Y, cs * big * .45 * (.5 + p * 2), 0, 7); g.fill(); g.shadowBlur = 0 }
     for (const [lag, lw] of [[0, .16], [.18, .07]]) {
@@ -652,8 +658,6 @@ function flashShape(kind, r, c, n, p, col){
     g.shadowBlur = 0; return;
   }
   g.fillStyle = GLOW; g.globalAlpha = (1 - p) * .35;
-  if (kind === 'ww') { R(r, 1); C(c, 1) }
-  if (kind === 'bw') { R(r - 1, 3); C(c - 1, 3) }
   if (kind[0] === 'z') g.fillRect(0, 0, w, h);
 }
 // Falling tiles accelerate (GRAV cells/s²), fall straight down their column and move sideways only over the row of a
@@ -718,7 +722,7 @@ function frame(ts){
     if (hint && RM) { g.strokeStyle = PAL.sel; g.lineWidth = 2.5; g.setLineDash([5, 4]); for (const i of hint) g.strokeRect(i % n * cs + 2, Math.floor(i / n) * cs + 2, cs - 4, cs - 4); g.setLineDash([]) }
     if (armed === 'cut' && press && press.p >= 0) { const r = Math.floor(press.p / n), c = press.p % n; g.save(); g.globalAlpha = .22; g.fillStyle = PAL.sel; for (let k = 0; k < (cutDir === 'h' ? S.w : S.h); k++) { const x = cutDir === 'h' ? k : c, y = cutDir === 'h' ? r : k; if (!dead(S, y * n + x)) g.fillRect(x * cs, y * cs, cs, cs) } g.restore() }
     fx = fx.filter(f => {
-      const p = (ts - f.at) / (f.k === 'spark' ? f.life : f.k === 'flash' ? (f.kind === 'h' || f.kind === 'v' ? 420 : f.kind === 'b' || f.kind === 'bb' ? 460 : 320) : f.k === 'exit' ? 380 : f.k === 'flight' ? 180 : 240); if (p >= 1 || RM) return false;
+      const p = (ts - f.at) / (f.k === 'spark' ? f.life : f.k === 'flash' ? (/^(h|v|ww|bw)$/.test(f.kind) ? 420 : f.kind === 'b' || f.kind === 'bb' ? 460 : 320) : f.k === 'exit' ? 380 : f.k === 'flight' ? f.ms : 240); if (p >= 1 || RM) return false;
       g.globalAlpha = 1 - p;
       if (f.k === 'spark') {   // a glowing streak along its velocity, falling and slowing
         const t = (ts - f.at) / 1000, x = f.x + f.vx * t * (1 - t * .6), y = f.y + f.vy * t + SPARK_G * t * t / 2, vy = f.vy + SPARK_G * t;
@@ -731,7 +735,7 @@ function frame(ts){
         const X = t => (c0 + (c1 - c0) * t + .5) * cs, Y = t => (r0 + (r1 - r0) * t + .5) * cs;
         g.globalAlpha = 1; g.lineCap = 'round'; g.shadowColor = f.col; g.shadowBlur = cs * .4;
         for (const [col, lw] of [[f.col, .16], ['#ffffff', .06]]) { g.strokeStyle = col; g.lineWidth = cs * lw; g.beginPath(); g.moveTo(X(b), Y(b)); g.lineTo(X(e), Y(e)); g.stroke() }
-        g.fillStyle = '#ffffff'; g.beginPath(); g.arc(X(e), Y(e), cs * .09, 0, 7); g.fill(); g.shadowBlur = 0;
+        g.fillStyle = '#ffffff'; g.beginPath(); g.arc(X(e), Y(e), cs * (f.s ? .16 : .09), 0, 7); g.fill(); g.shadowBlur = 0;
       }
       else if (f.k === 'exit') {   // a light bar flares on the drop point's bottom edge
         const X = f.x * cs, Y = f.y * cs;

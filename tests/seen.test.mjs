@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { mk } from './helpers.mjs';
-import { CARD_IDS, cardsFor, unseen, markSeen } from '../src/seen.js';
+import { CARD_IDS, cardsFor, unseen, markSeen, INTRO, fresh } from '../src/seen.js';
 
 test('goals and features are found', () => {
   const S = mk(['A B', 'B A'], { goals: [{ kind: 'tiles', t: 0, need: 3, got: 0 }, { kind: 'crack', need: 2, got: 0 }] });
@@ -35,4 +35,18 @@ test('markSeen adds once and does not mutate', () => {
 test('every CARD_ID has card copy', () => {
   const en = JSON.parse(readFileSync(new URL('../lang/en.json', import.meta.url), 'utf8'));
   for (const id of CARD_IDS) { assert.ok(en[`card_${id}`], id); assert.ok(en[`card_${id}_text`], id) }
+});
+
+test('INTRO is the first level each card can show on', async () => {
+  const { makeAttempt } = await import('../src/levels.js');
+  const { gearFor } = await import('../src/deck.js');
+  const first = { cred: 1 };
+  for (let L = 1; L <= 300; L++) for (const id of cardsFor(makeAttempt(L, 0), { hammer: 1, swap: 1, cut: 1 }, gearFor(L))) first[id] ??= L;
+  assert.deepEqual(first, INTRO);
+});
+
+test('fresh skips cards for things a player has already won past', () => {
+  assert.deepEqual(fresh(['tiles', 'crack', 'field', 'continue'], 0), ['tiles', 'crack', 'field', 'continue']);
+  assert.deepEqual(fresh(['tiles', 'crack', 'field', 'continue'], 4), ['field', 'continue']);
+  assert.deepEqual(fresh(['tiles', 'crack', 'field', 'continue'], 225), ['continue']);
 });
