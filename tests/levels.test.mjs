@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { forceBoard, overload, KGOAL, OVER_GOAL, chapterOf, difficulty, breather, paramsFor, makeAttempt, GOAL, ENC_FROM, FW_FROM, MAX_LEVEL, clampLevel, boardFor, SHAPES_FROM, TP_FROM, DROP_FROM, FIELD_FROM } from '../src/levels.js';
+import { dropPlan, forceBoard, overload, KGOAL, OVER_GOAL, chapterOf, difficulty, breather, paramsFor, makeAttempt, GOAL, ENC_FROM, FW_FROM, MAX_LEVEL, clampLevel, boardFor, SHAPES_FROM, TP_FROM, DROP_FROM, FIELD_FROM } from '../src/levels.js';
 import { findGroups, hasMove, validSave, isSpawner } from '../src/core.js';
 import { parse, TEMPLATES, MIN_SIDE, MAX_W, MAX_H } from '../src/layouts.js';
 
@@ -302,7 +302,7 @@ test('drop goals only from DROP_FROM, on drop templates; DROP_FROM is a breather
     if (!drops.length) { assert.ok(!S.exit && !S.drops, `level ${l}`); continue }
     seen++;
     assert.ok(S.exit.length && Number.isInteger(S.drops.every) && S.drops.wait === S.drops.every, `level ${l}`);
-    assert.ok(drops.every(g => g.need >= 1 && g.need <= 4 && g.got === 0), `level ${l}`);
+    assert.ok(drops.every(g => g.need >= 1 && g.got === 0) && drops.reduce((s, g) => s + g.need, 0) <= 12 && S.drops.max >= 2, `level ${l}`);
     assert.equal(new Set(drops.map(g => g.d)).size, drops.length, `level ${l}`);
     assert.ok(S.goals.length <= 3 && validSave(S) && hasMove(S), `level ${l}`);
     for (const s of S.spawn ?? []) if (s.d >= 0) assert.ok(drops.some(g => g.d === s.d), `level ${l} spawner kind ${s.d}`);
@@ -546,4 +546,20 @@ test('pure checker fields take a share of the field levels', () => {
     fields++; if (/^field:[^:]+:full:checker:/.test(t.sig)) checker++;
   }
   assert.ok(checker >= .2 * fields && checker <= .5 * fields, `${checker} of ${fields}`);
+});
+
+test('dropPlan totals', () => {
+  for (let d = 0; d <= 1; d += .1) for (let e = .5; e <= 1.5; e += .25) for (const kinds of [1, 2, 3]) for (const over of [false, true]) {
+    const p = dropPlan(d, e, kinds, over), total = p.need * kinds, [lo, hi] = over ? [8, 12] : [3, 8];
+    assert.ok(total >= lo && total <= hi, `d ${d} e ${e} k ${kinds} over ${over}: ${total}`);
+    assert.ok(kinds < 2 || p.need >= 2);
+    assert.equal(p.max, d >= .5 ? 3 : 2);
+    assert.equal(p.every, 2);
+  }
+});
+
+test('drop share: drop levels are 0.10 to 0.16 of levels 21 to 300', () => {
+  let n = 0, drops = 0;
+  for (let l = DROP_FROM; l <= 300; l++, n++) if (makeAttempt(l).goals.some(g => g.kind === 'drop')) drops++;
+  assert.ok(drops / n >= .1 && drops / n <= .16, `${drops} of ${n}`);
 });

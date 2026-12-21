@@ -103,7 +103,7 @@ save with `drops` but no `entry` (from before drop entries) every spawner as an 
   drop point leaves, so a drop goes the moment it lands: an
   `{ k: 'exit', i, id, d, points, got }` step, its goal counts, `SCORE.exit` added flat (no chain factor),
   then gravity goes on and refills the cell. A spawner spawns a drop instead of a tile when one is due
-  (`dropDue`: only on a drop entry (`S.entry`), by `S.drops`, of a kind the spawner allows, the first drop goal that still needs more than
+  (`dropDue`: only on a drop entry (`S.entry`), by `S.drops` (a drop only while fewer than `S.drops.max` are on the board; `max` absent: 1 with `every` 0, unlimited otherwise, for old saves), of a kind the spawner allows, the first drop goal that still needs more than
   the drops of its kind on the board); the drop goes to one of the empty entries allowing its kind, evenly (each in
   turn takes it with chance 1 / those still empty); a spawned drop resets `wait`. `move` adds 1 to `wait` per spent move.
   Roofed pockets stay empty. Encrypted cells and firewalled tiles never move. Damping at settle time:
@@ -194,11 +194,11 @@ save with `drops` but no `entry` (from before drop entries) every spawner as an 
   template sets `n`, `w`, `h` (over `paramsFor`'s), `S.cell`, `S.spawn` and `S.tp` (when it has pairs). A plain
   rectangle gets `S.cell` with padding holes (right of `w`, below `h`); a plain square gets none. Plain patterns,
   pairs, firewall spots and the at most `w - 2` encrypted cells per row stay inside `w` x `h`. A template with
-  drop points also sets `S.exit`, `S.entry` (the layout's drop entries), `S.drops = { every, wait }` (`every` from the template; `wait` starts at
+  drop points also sets `S.exit`, `S.entry` (the layout's drop entries), `S.drops = { every, wait, max }` (`every` is the larger of the template's and `dropPlan`'s 2, `max` 2, or 3 from d 0.5; `wait` starts at
   `every`, so the first drop comes with the first refill, or 0 when the template places starting drops,
   which replace the dealt tiles on their cells), and one drop goal per kind, first in `goals`: the kinds its
   kind-limited spawners and starting drops name, else one kind (two from d 0.7) chosen by level. Their
-  `need` is `round(effort * (1 + 3 d) / kinds)`, 1 to 4 each. With two drop kinds there is no firewall goal,
+  `need` comes from `dropPlan(d, effort, kinds, over)`: 3 to 8 drops in all by difficulty and effort (8 to 12 on an overload level), at least 2 per kind with two or more kinds. With two drop kinds there is no firewall goal,
   and a tile goal comes only when fewer than three goals stand (with chance .5, one colour), so a level keeps
   at most three goals. `S.board` is the template name,
   `square`, `tall` or `wide` for a plain board (`<shape>:<pattern>` with blockers). Blockers (encrypted cells, firewall
@@ -547,7 +547,7 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   canvas and copied each frame. Dead cells: a hole is not drawn at all (the canvas stays transparent and the
   screen's dots show through); a block is `drawBlock` (a dark riveted steel plate with faint hatching, no
   glow). `spawnMark` draws a small down chevron on the top edge of every spawning cell (`isSpawner`), top row
-  included. `tpMark` draws a
+  included; a drop entry (`S.entry`) gets a larger one in the accent colour. `tpMark` draws a
   teleporter end as a small port bracket with the pair's letter (A, B, ... by pair order), open to the
   bottom edge on the ingress and to the top edge on the egress, in the pair's colour (`TP_COL`), under the tiles.
   `exitMark` draws a drop point as an amber slot along the cell's bottom edge with two chevrons pointing out of
@@ -659,3 +659,7 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   falling to .12). Bus levels: bass .32 dry, grind send `1.2 bassDrive` and return .14, sub .2, lead .32 into the
   section filter (not ducked; voice peak `.3 sqrt(2 / voices)`); noir's lead is muted: .2, `leadCut` 1000 to
   1800 Hz, `leadEnv` at most .3.
+
+Drop share: `pickBoard` makes a template slot from `DROP_FROM` a drop slot with chance `DROP_SHARE` (own rng stream
+`rngFor(level, 32)`, not on an overload level), forcing the `drop` tag; other template slots draw no drop board, so drop levels
+are about 13 % of levels 21 to 300 (0.10 to 0.16, tested). A box field slot still wins over a drop slot.

@@ -290,3 +290,13 @@ test('a save from before drop entries keeps its spawners as entries', () => {
   delete S.entry;
   assert.deepEqual(fromSave(toSave(S)).entry, [0, 1, 2, 3, 4]);
 });
+
+test('several drops at once: with max 3, three drops are on the board together', () => {
+  const S = mk(easy({}), { goals: goals(dropGoal(0, 6)), drops: { every: 1, wait: 0, max: 3 } });
+  const counts = Array.from({ length: 8 }, () => play(S));
+  assert.equal(Math.max(...counts), 3);
+  assert.ok(counts.every(c => c <= 3));
+  const T = mk(easy({}), { goals: goals(dropGoal(0, 6)), drops: { every: 0, wait: 0, max: 2 } });
+  assert.equal(Math.max(...Array.from({ length: 8 }, () => play(T))), 2);
+  assert.ok(validSave(S));
+});

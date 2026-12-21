@@ -50,6 +50,7 @@ export function paramsFor(level, fails = 0, drop = 0){
 
 /* ---------- boards ---------- */
 // First levels that may use templates, teleporter templates, drop templates (each first on a breather), box fields.
+export const DROP_SHARE = .33;   // of template slots from DROP_FROM, measured: drop levels are 10 to 16 % of levels 21 to 300
 export const SHAPES_FROM = 11, TP_FROM = 16, DROP_FROM = 21, FIELD_FROM = 26;
 const PATTERNS = ['ring', 'wall', 'cross', 'diagonal', 'pairs'], SPIKE_TAGS = ['walled', 'split', 'funnel'];
 
@@ -132,11 +133,17 @@ function pickBoard(level, fb, tags){
   function templateBoard(){
     const open = OPEN[level < TP_FROM ? 0 : level < DROP_FROM ? 1 : 2];
     let pool = open.filter(t => d >= t.dMin && d <= t.dMax);
-    tags ??= level === TP_FROM ? ['teleport'] : level === DROP_FROM ? ['drop'] : pos % 5 === 0 ? SPIKE_TAGS : [];
+    // a drop slot: DROP_FROM, or DROP_SHARE of the other template slots from there (its own stream; not an overload level,
+    // whose pool keeps its drop boards); other plain slots then draw no drop board, so the share stays what DROP_SHARE says
+    const dropSlot = level === DROP_FROM || level > DROP_FROM && !overload(level) && rngFor(level, 32)() < DROP_SHARE;
+    tags ??= level === TP_FROM ? ['teleport'] : dropSlot ? ['drop'] : pos % 5 === 0 ? SPIKE_TAGS : [];
     const tagged = pool.filter(t => t.tags.some(x => tags.includes(x)));
     if (tagged.length) pool = tagged;
     // forced picks (tags) use hand-made and generated boards together; others take a hand-made one 1 in 3, or the other pool when one is empty
-    else if (!tags.length) { const own = pool.filter(t => t.tags.includes('gen') === hand >= 1 / 3); if (own.length) pool = own }
+    else if (!tags.length) {
+      if (level >= DROP_FROM && !overload(level)) pool = pool.filter(t => !t.tags.includes('drop'));
+      const own = pool.filter(t => t.tags.includes('gen') === hand >= 1 / 3); if (own.length) pool = own;
+    }
     if (!pool.length) return square;
     const before = prior.template, left = fresh(pool, before);
     let t = left[Math.floor(pick * left.length)];
@@ -161,6 +168,13 @@ function patternScore(pattern, w, h, r, c){
 }
 
 /* ---------- attempts ---------- */
+// Drop goals: `need` per kind (kinds is the number of kinds), so 3 to 8 drops in all by difficulty and the board's effort
+// (8 to 12 on an overload level), at least 2 per kind with two or more kinds; up to `max` on the board at once (3 from
+// d 0.5); a drop at most every 2 moves.
+export function dropPlan(d, effort, kinds, over = false){
+  const [lo, hi] = over ? [8, 12] : [3, 8], total = Math.min(hi, Math.max(lo, Math.round(effort * (lo + (hi - lo) * d))));
+  return { need: Math.max(kinds > 1 ? 2 : 1, Math.min(Math.floor(hi / kinds), Math.round(total / kinds))), max: d >= .5 ? 3 : 2, every: 2 };
+}
 export const GOAL = 1.8; // tile goal size factor, tuned by playtest and the sim (1.2 before rockets)
 // Tile goal factor per colour count on normal levels (fewer colours cascade more, so the bot needs fewer moves per tile).
 // Calibrated with tools/sim.mjs so 4-colour levels keep the 5-colour median ratio.
@@ -196,13 +210,15 @@ export function makeAttempt(level, fails = 0, salt = 0, drop = 0, deal = 0, fb =
   if (L?.spawn) S.spawn = L.spawn;
   if (L?.tp.length) S.tp = L.tp;
   // a board with drop points has a drop goal per kind: the kinds its spawners and starting drops name, else
-  // one kind (two from d 0.7) by level; 1 to 4 drops by difficulty and the template's effort, shared by the kinds (at least 1 each)
-  let kinds = [];
+  // one kind (two from d 0.7) by level; the counts come from dropPlan
+  let kinds = [], dplan;
   if (L?.exit.length) {
     S.exit = L.exit; S.entry = L.entry;   // drops appear only at entries (spawners whose straight fall reaches a drop point)
-    S.drops = { every: tpl.every, wait: L.drops.length ? 0 : tpl.every };   // with none placed, a drop comes at the first refill
     kinds = [...new Set([...L.spawn ?? [], ...L.drops].map(x => x.d).filter(d => d >= 0))].sort();
     if (!kinds.length) kinds = Array.from({ length: p.d >= .7 ? 2 : 1 }, (_, j) => (level + j) % DROP_KINDS);
+    dplan = dropPlan(p.d, effort, kinds.length, !!p.over);
+    const every = Math.max(tpl.every, dplan.every);
+    S.drops = { every, wait: L.drops.length ? 0 : every, max: dplan.max };   // with none placed, a drop comes at the first refill
   }
   // goal kinds first, so only the blockers a goal uses get placed; at most three goals with the drop goals.
   // An overload level places no blockers: its goal is the huge tile goal, the whole field, or the drops.
@@ -297,7 +313,6 @@ export function makeAttempt(level, fails = 0, salt = 0, drop = 0, deal = 0, fb =
       if (j >= 0) [S.types[g.t], S.types[j]] = [S.types[j], S.types[g.t]]; else S.types[g.t] = v;
     });
   }
-  const dropNeed = Math.max(1, Math.min(4, Math.round(effort * (1 + 3 * p.d) / kinds.length)));
-  S.goals.unshift(...kinds.map(d => ({ kind: 'drop', d, need: dropNeed, got: 0 })));
+  S.goals.unshift(...kinds.map(d => ({ kind: 'drop', d, need: dplan.need, got: 0 })));
   return S;
 }

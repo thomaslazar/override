@@ -597,8 +597,9 @@ function drawBlock(cx, cy){
   g.fillStyle = '#69737e'; for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { g.beginPath(); g.arc(cx + x * a * .72, cy + y * a * .72, cs * .045, 0, 7); g.fill() }
   g.restore();
 }
-// spawner mark: a small down chevron on the cell's top edge of every spawning cell, top row included
-const spawnMark = (cx, y) => { const w = cs * .12; g.save(); g.fillStyle = PAL.dim; g.beginPath(); g.moveTo(cx - w, y); g.lineTo(cx + w, y); g.lineTo(cx, y + w * .8); g.fill(); g.restore() };
+// spawner mark: a small down chevron on the cell's top edge of every spawning cell, top row included; a drop entry
+// (S.entry) gets a larger one in the accent colour, like the exit marks
+const spawnMark = (cx, y, entry) => { const w = cs * (entry ? .19 : .12); g.save(); g.fillStyle = entry ? PAL.acc : PAL.dim; g.beginPath(); g.moveTo(cx - w, y); g.lineTo(cx + w, y); g.lineTo(cx, y + w * .8); g.fill(); g.restore() };
 const marked = i => !!isSpawner(S, i);
 // teleporter mark: a port bracket with the pair's letter, open to the cell's bottom edge on the ingress and to
 // its top edge on the egress; both ends of a pair share letter and colour (letters are marks, not text)
@@ -696,7 +697,7 @@ function frame(ts){
       if (d === 2) { drawBlock(c * cs + cs / 2, r * cs + cs / 2); continue }
       g.fillStyle = PAL.cell; g.beginPath(); g.roundRect(c * cs + cs * .04, r * cs + cs * .04, cs * .92, cs * .92, cs * .1); g.fill();
       if (vEnc[i]) drawEnc(c * cs + cs / 2, r * cs + cs / 2, vEnc[i]);
-      if (marked(i)) spawnMark(c * cs + cs / 2, r * cs + cs * .04);
+      if (marked(i)) spawnMark(c * cs + cs / 2, r * cs + cs * .04, S.entry?.includes(i));
     }
     S.tp?.forEach(([a, b], k) => { tpMark(a, k, false); tpMark(b, k, true) });
     S.exit?.forEach(exitMark);
