@@ -201,8 +201,8 @@ export function fillBoard(S, rnd){
       const [r, c] = rc(S, i);
       const bad = t => (colourAt(S, r, c - 1) === t && colourAt(S, r, c - 2) === t) || (colourAt(S, r - 1, c) === t && colourAt(S, r - 2, c) === t)
         || (colourAt(S, r - 1, c - 1) === t && colourAt(S, r - 1, c) === t && colourAt(S, r, c - 1) === t);
-      // with 2 or 3 colours every colour can be ruled out: start the fill over
-      if (S.k < 4 && Array.from({ length: S.k }, (_, t) => t).every(bad)) { stuck = true; break }
+      // with 2 colours both can be ruled out (a line of each to the left and above): start the fill over
+      if (S.k === 2 && Array.from({ length: S.k }, (_, t) => t).every(bad)) { stuck = true; break }
       let t;
       do t = Math.floor(rnd() * S.k);
       while (bad(t));

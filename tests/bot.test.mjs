@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { solve, pick, limitFor, prepare, search, CAP } from '../src/bot.js';
+import { solve, pick, limitFor, prepare, search, CAP, OVER_SPARE } from '../src/bot.js';
 import { makeAttempt, boardFor, difficulty } from '../src/levels.js';
 import { validSave, rngFor } from '../src/core.js';
 import { TEMPLATES } from '../src/layouts.js';
@@ -49,6 +49,12 @@ test('a retry never gets fewer moves than the first try, and easing adds', () =>
     for (let f = 1; f <= 6; f++) assert.ok(prepare(l, f).limit >= base, `level ${l} fails ${f}`);
     assert.ok(prepare(l, 4).limit > base, `level ${l} easing`);
   }
+});
+
+test('an overload level gets OVER_SPARE moves on top', () => {
+  const S = prepare(11, 0);
+  assert.equal(S.over, true);
+  assert.equal(S.limit, limitFor(S.need, 0, difficulty(11)) + OVER_SPARE);
 });
 
 test('a retry keeps the level layout and goals', () => {

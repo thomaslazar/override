@@ -34,7 +34,7 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   horizontal and a vertical run) a bomb, a run of 4 a worm along the swipe (or its own direction); else a group
   with a square makes a rocket. `spotOf` puts it on a swapped cell, else the crossing (bomb), else the square's
   top-left cell (rocket), else the middle of the longest line. `lineAt` (used by `swapLegal`, `setsUp` and
-  damping) also counts a square; `fillBoard` deals no square; with 2 or 3 colours a cell can rule out every colour, and the fill then starts over. `swapLegal(S, a, b, free = true)` needs a match, or a special.
+  damping) also counts a square; `fillBoard` deals no square; with 2 colours a cell can rule out both (a line of each to the left and above), and the fill then starts over. `swapLegal(S, a, b, free = true)` needs a match, or a special.
   A swap with a drop is legal when the other tile lands in a line, or is a worm or bomb (it fires); a zero-day
   needs the line; drop with drop never. With `free` (default) a drop swapped with a plain tile is always legal and,
   without a match, settles (gravity runs, then the cascade) for a move. `validMoves(S, free = false)` passes it on:
@@ -219,9 +219,10 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   (no crack goal, no encrypted cells; no firewall goal, no firewalls); level `FW_FROM` always gets a
   firewall goal. Tile goals are `GOAL` (1.8, raised from 1.2 when rockets made goals faster) times the base size
   `effort * (15 + 25 d)`, times `KGOAL[k]` for the fails-0 colour count (fewer colours cascade more; 5 is 1, calibrated with
-  the sim so 4-colour levels keep the median ratio). An overload level (`S.over`) places no blockers; its goal is one
-  tile goal of `OVER_GOAL` on top, kept within `OVER_MIN` to `OVER_MAX` (120 to 200) tiles; on a box field it is the whole
-  field (crack and cage goals, no tile goal), on a drop board the drops only. Its move limit comes from the bot as usual. Goal kinds: `crack` (all encrypted cells), `firewall`, `tiles` (one
+  the sim so 4-colour levels keep the median ratio). An overload level (`S.over`, never on `TP_FROM`, `DROP_FROM` or `FIELD_FROM`) places no
+  blockers; its goal is one tile goal of `effort * live cells * OVER_GOAL[k]` (tiles per live cell by colour count:
+  2 colours 15, 3 colours 3.2, 4 colours 0.8, so the bot needs about 5 to 10 moves), on a box field that plus the whole
+  field (crack and cage goals), on a drop board the drops only. Its move limit is the bot's plus `OVER_SPARE` (3, `bot.js`). Goal kinds: `crack` (all encrypted cells), `firewall`, `tiles` (one
   colour, or two at 60% each on harder levels). Tile goals show in `goalColours(level)` (`levels.js`): the colour
   slots in `S.types` are remapped (the deal is unchanged) so neighbouring levels never share a goal colour; odd
   levels draw two colours freely, even levels draw from what both odd neighbours leave.
@@ -380,7 +381,7 @@ and drop goals `{ kind: 'drop', d, need, got }`.
 - `prepare(level, fails, pick)`: the first call for a level runs `search`. Then the bot plays `DEALS` (12) seeded tile boards
   (deals) of that layout once each; the easiest and the hardest are dropped, the median sets `need` for every attempt
   of the level, and up to `KEEP` (10) deals are kept. `{salt, drop, fb, need, deals}` is memoised (last 8 levels). An
-  attempt plays `deals[pick % deals.length]` on board `fb` with `limitFor(need, fails, difficulty(level))`, so the move count only changes by the fail
+  attempt plays `deals[pick % deals.length]` on board `fb` with `limitFor(need, fails, difficulty(level))` (plus `OVER_SPARE` on an overload level), so the move count only changes by the fail
   easing. The bot plays with `nice` off.
 
 

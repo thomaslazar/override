@@ -56,6 +56,8 @@ export const MIN_LIMIT = 10;
 // K at difficulty 0 falls by K_HARD at difficulty 1 (1.3 to 1.1 x need): relaxed on chapter starts and breathers, tight on spikes;
 // from the 3rd fail each retry adds 10 % (capped at 40 %)
 export const K_HARD = .2;
+// Spare moves on an overload level, so its margin sits above the usual one (its goal is light, the limit generous).
+export const OVER_SPARE = 3;
 export const limitFor = (need, fails, d = 0) => Math.ceil(Math.max(MIN_LIMIT, Math.ceil(need * (K - K_HARD * d) + C)) * (1 + Math.min(.4, Math.max(0, fails - 2) * .1)));
 // Ready-to-play attempt. First for a level: on the level's own board, tries salts on deal 0, then lowers difficulty in
 // steps of 0.1 (to 0.5 on a template, 1 on a square), until all RUNS bot runs finish (layout and goals); a template that
@@ -94,6 +96,6 @@ function base(level){
 }
 export function prepare(level, fails = 0, pick = 0){
   const f = base(level), S = makeAttempt(level, fails, f.salt, f.drop, f.deals[pick % f.deals.length], f.fb);
-  S.need = f.need; S.limit = S.moves = limitFor(f.need, fails, difficulty(level));
+  S.need = f.need; S.limit = S.moves = limitFor(f.need, fails, difficulty(level)) + (S.over ? OVER_SPARE : 0);
   return S;
 }

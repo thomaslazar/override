@@ -27,7 +27,9 @@ export function difficulty(level){
 
 /* ---------- parameters ---------- */
 // About 1 breather in 3 from SHAPES_FROM is an overload level: few colours, a huge goal (own stream).
-export const overload = level => level >= SHAPES_FROM && breather(level) && hash(level, 41) % 3 === 0;
+// Never on a debut level (TP_FROM, DROP_FROM, FIELD_FROM), so those show their new thing normally.
+export const overload = level => level >= SHAPES_FROM && breather(level) && ![TP_FROM, DROP_FROM, FIELD_FROM].includes(level)
+  && hash(level, 41) % 3 === 0;
 // My-call mappings from the spec; tune with tools/sim.mjs and by playtest. Colours: overload 2 (1 in 5), 3 or 4 (1 in 5);
 // else 6 above d 0.8, 4 on about 1 level in 3 in chapters 1 and 2 and 1 in 5 later, else 5; from the 6th fail one fewer, at least 2.
 export function paramsFor(level, fails = 0, drop = 0){
@@ -160,9 +162,12 @@ function patternScore(pattern, w, h, r, c){
 
 /* ---------- attempts ---------- */
 export const GOAL = 1.8; // tile goal size factor, tuned by playtest and the sim (1.2 before rockets)
-// Tile goal factor per colour count (fewer colours cascade more, so the bot needs fewer moves per tile), and the
-// overload factor on top; overload tile goals stay within 120 to 200. Calibrated with tools/sim.mjs.
-export const KGOAL = { 2: 4, 3: 3, 4: 2.3, 5: 1, 6: 5 / 6 }, OVER_GOAL = 1.5, OVER_MIN = 120, OVER_MAX = 200;
+// Tile goal factor per colour count on normal levels (fewer colours cascade more, so the bot needs fewer moves per tile).
+// Calibrated with tools/sim.mjs so 4-colour levels keep the 5-colour median ratio.
+export const KGOAL = { 4: 2.3, 5: 1, 6: 5 / 6 };
+// Overload tile goal: tiles per live cell, times the board's effort, by colour count, so the bot needs about 5 to 10
+// moves (fewer colours clear far more per move). Calibrated with tools/sim.mjs over the overload levels.
+export const OVER_GOAL = { 2: 15, 3: 3.2, 4: .8 };
 
 // Board kind and template depend on level (and the fallback fb) only; blockers and goals on level, salt
 // and drop; tiles on the deal (one of the level's seeded boards) and the colour count (fails ease it from the 6th).
@@ -257,7 +262,7 @@ export function makeAttempt(level, fails = 0, salt = 0, drop = 0, deal = 0, fb =
   // tile goal too, as effort scales only that goal; no draw, so no stream moves
   const fieldRoll = field ? gr() : 0, fieldDown = field && (p.over || fieldRoll < .85);
   const teardown = field ? L.boxes.reduce((s, b) => s + b.hp, 0) + L.cages.length : 0;
-  const tileGoal = p.over ? !field && !kinds.length : field ? fieldRoll >= .6 || teardown < 8 + 14 * p.d : kinds.length ? (cracks ? 1 : 0) + (fwSpots.length ? 1 : 0) + kinds.length < 3 && gr() < .5
+  const tileGoal = p.over ? !kinds.length : field ? fieldRoll >= .6 || teardown < 8 + 14 * p.d : kinds.length ? (cracks ? 1 : 0) + (fwSpots.length ? 1 : 0) + kinds.length < 3 && gr() < .5
     : (cracks ? 1 : 0) + (fwSpots.length ? 1 : 0) < 2 || gr() < .5 || L && cracks + fwSpots.length < n;
   if (!tileGoal && !field) {
     for (let i = 0; i < nn; i++) if (S.enc[i]) S.enc[i] = Math.min(3, S.enc[i] + 1);
@@ -281,7 +286,7 @@ export function makeAttempt(level, fails = 0, salt = 0, drop = 0, deal = 0, fb =
   if (tileGoal) {
     // goals ignore fails: size from the fails-0 colour count, colours from those that survive easing
     const kBase = paramsFor(level, 0, drop).k, kGoal = Math.max(2, kBase - 1), base = effort * GOAL * (15 + 25 * p.d) * KGOAL[kBase];
-    const need = p.over ? Math.min(OVER_MAX, Math.max(OVER_MIN, Math.round(base * OVER_GOAL))) : Math.round(base), t = Math.floor(gr() * kGoal);
+    const need = Math.round(p.over ? effort * S.grid.filter(Boolean).length * OVER_GOAL[kBase] : base), t = Math.floor(gr() * kGoal);
     if (!p.over && p.d > .5 && S.goals.length < 2 && !kinds.length && !field && gr() < .4) {
       const u = (t + 1 + Math.floor(gr() * (kGoal - 1))) % kGoal;
       S.goals.push({ kind: 'tiles', t, need: Math.round(need * .6), got: 0 }, { kind: 'tiles', t: u, need: Math.round(need * .6), got: 0 });

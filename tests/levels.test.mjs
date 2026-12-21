@@ -71,16 +71,20 @@ test('colour count ignores fails 1 to 5 and eases from 6 down to 2', () => {
   }
 });
 
-test('overload levels set S.over and a huge tile goal', () => {
+test('overload levels set S.over and one tile goal sized by colours, live cells and effort', () => {
   for (const l of Array.from({ length: 300 }, (_, i) => i + 1).filter(overload)) {
-    const S = makeAttempt(l, 0);
+    const S = makeAttempt(l, 0), tg = S.goals.filter(g => g.kind === 'tiles');
     assert.equal(S.over, true, `level ${l}`);
-    if (S.board.startsWith('f-') || S.exit?.length) continue;
-    const tg = S.goals.filter(g => g.kind === 'tiles');
+    assert.ok(!S.goals.some(g => g.kind === 'crack' || g.kind === 'firewall') || S.board.startsWith('f-'), `level ${l} blockers`);
+    if (S.exit?.length) { assert.equal(tg.length, 0, `level ${l}`); continue }
+    const effort = TEMPLATES.find(t => t.name === S.board)?.effort ?? 1;
     assert.equal(tg.length, 1, `level ${l}`);
-    assert.ok(tg[0].need >= 120 && tg[0].need <= 200, `level ${l} need ${tg[0].need}`);
+    assert.equal(tg[0].need, Math.round(effort * S.grid.filter(Boolean).length * OVER_GOAL[S.k]), `level ${l}`);
   }
   assert.equal(makeAttempt(5, 0).over, undefined);
+});
+test('no overload on a debut level', () => {
+  for (const l of [TP_FROM, DROP_FROM, FIELD_FROM]) assert.equal(overload(l), false, `level ${l}`);
 });
 
 test('attempts are deterministic, valid and playable', () => {
