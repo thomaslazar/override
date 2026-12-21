@@ -257,7 +257,7 @@ async function animate(steps, speed = 1){
       place(sprites.get(A), s.b); place(sprites.get(B), s.a); idAt.set(s.a, B); idAt.set(s.b, A);
       await settle();
     }
-    if (s.k === 'combo') { flash(s.i, s.kind); await wait(120) }
+    if (s.k === 'combo') { flash(s.i, s.kind[0] === 'r' ? 'r' : s.kind); await wait(120) }   // rocket combos launch here, the blasts go off at the targets
     if (s.k === 'finale') inFinale = true;
     if (s.k === 'convert') { if (inFinale && shown) { shown.moves = Math.max(0, shown.moves - (s.spent ?? 1)); hud() } if (inFinale) for (const c of s.cells) { sprites.get(idAt.get(c.i)).s = c.s; await wait(50) }   // they light up one by one
       else { for (const c of s.cells) sprites.get(idAt.get(c.i)).s = c.s; if (s.cells.length) await wait(450) } }
@@ -270,9 +270,9 @@ async function animate(steps, speed = 1){
       const unlock = i => { sprites.get(idAt.get(i)).lock = false };
       const flights = async fl => {   // rockets streak to their targets before the hits pop
         if (!fl?.length) return;
-        const col = cols.get(fl[0].from) ?? GLOW;
-        for (const f of fl) fx.push({ k: 'flight', ...f, col, at: performance.now() });
-        if (!RM) await wait(inFinale ? 90 : 180);
+        const col = cols.get(fl[0].from) ?? GLOW, ms = inFinale ? 90 : fl.some(f => f.s) ? 340 : 180;   // carrying a worm or bomb: slower, so you see it land
+        for (const f of fl) fx.push({ k: 'flight', ...f, col, ms, at: performance.now() });
+        if (!RM) await wait(ms);
         for (const f of fl) if (f.s) flash(f.to, f.s, col);   // rocket + worm or bomb: it goes off at each target
       };
       if (inFinale && s.fired.length > 1) {
@@ -628,7 +628,7 @@ function boom(i, kind, col){
     kick(4);
   } else if (kind === 'b') { sparks(cx, cy, cl, 34, 11); kick(8) }
   else if (kind === 'r') { sparks(cx, cy, cl, 14, 7); kick(3) }
-  else if (kind === 'bb' || kind === 'bw' || kind === 'ww' || kind === 'rr' || kind === 'rw' || kind === 'rb') { sparks(cx, cy, cl, 50, 14); kick(11) }
+  else if (kind === 'bb' || kind === 'bw' || kind === 'ww') { sparks(cx, cy, cl, 50, 14); kick(11) }
   else if (kind === 'z' || kind === 'zw' || kind === 'zb' || kind === 'zz' || kind === 'zr') { for (let t = 0; t < S.k; t++) sparks(cx, cy, PAL.t[S.types[t]], 12, 12); kick(kind === 'zz' ? 14 : 9) }
 }
 const GLOW = '#c9ffd9';
@@ -647,7 +647,7 @@ function flashShape(kind, r, c, n, p, col){
     g.globalAlpha = fade * .9; g.fillStyle = '#ffffff'; for (const e of [a, b]) { g.beginPath(); kind === 'h' ? g.arc(e, m, th * .55, 0, 7) : g.arc(m, e, th * .55, 0, 7); g.fill() }
     g.shadowBlur = 0; return;
   }
-  if (kind === 'b' || kind === 'bb' || /^r.$/.test(kind)) {   // bomb, rocket combo: white flash, then two shock rings racing out
+  if (kind === 'b' || kind === 'bb') {   // bomb: white flash, then two shock rings racing out
     const X = (c + .5) * cs, Y = (r + .5) * cs, big = kind === 'bb' ? 5 : 3;
     if (p < .25) { g.globalAlpha = 1 - p / .25; g.fillStyle = '#ffffff'; g.shadowColor = col || GLOW; g.shadowBlur = cs; g.beginPath(); g.arc(X, Y, cs * big * .45 * (.5 + p * 2), 0, 7); g.fill(); g.shadowBlur = 0 }
     for (const [lag, lw] of [[0, .16], [.18, .07]]) {
@@ -722,7 +722,7 @@ function frame(ts){
     if (hint && RM) { g.strokeStyle = PAL.sel; g.lineWidth = 2.5; g.setLineDash([5, 4]); for (const i of hint) g.strokeRect(i % n * cs + 2, Math.floor(i / n) * cs + 2, cs - 4, cs - 4); g.setLineDash([]) }
     if (armed === 'cut' && press && press.p >= 0) { const r = Math.floor(press.p / n), c = press.p % n; g.save(); g.globalAlpha = .22; g.fillStyle = PAL.sel; for (let k = 0; k < (cutDir === 'h' ? S.w : S.h); k++) { const x = cutDir === 'h' ? k : c, y = cutDir === 'h' ? r : k; if (!dead(S, y * n + x)) g.fillRect(x * cs, y * cs, cs, cs) } g.restore() }
     fx = fx.filter(f => {
-      const p = (ts - f.at) / (f.k === 'spark' ? f.life : f.k === 'flash' ? (/^(h|v|ww|bw)$/.test(f.kind) ? 420 : f.kind === 'b' || f.kind === 'bb' ? 460 : 320) : f.k === 'exit' ? 380 : f.k === 'flight' ? 180 : 240); if (p >= 1 || RM) return false;
+      const p = (ts - f.at) / (f.k === 'spark' ? f.life : f.k === 'flash' ? (/^(h|v|ww|bw)$/.test(f.kind) ? 420 : f.kind === 'b' || f.kind === 'bb' ? 460 : 320) : f.k === 'exit' ? 380 : f.k === 'flight' ? f.ms : 240); if (p >= 1 || RM) return false;
       g.globalAlpha = 1 - p;
       if (f.k === 'spark') {   // a glowing streak along its velocity, falling and slowing
         const t = (ts - f.at) / 1000, x = f.x + f.vx * t * (1 - t * .6), y = f.y + f.vy * t + SPARK_G * t * t / 2, vy = f.vy + SPARK_G * t;
@@ -735,7 +735,7 @@ function frame(ts){
         const X = t => (c0 + (c1 - c0) * t + .5) * cs, Y = t => (r0 + (r1 - r0) * t + .5) * cs;
         g.globalAlpha = 1; g.lineCap = 'round'; g.shadowColor = f.col; g.shadowBlur = cs * .4;
         for (const [col, lw] of [[f.col, .16], ['#ffffff', .06]]) { g.strokeStyle = col; g.lineWidth = cs * lw; g.beginPath(); g.moveTo(X(b), Y(b)); g.lineTo(X(e), Y(e)); g.stroke() }
-        g.fillStyle = '#ffffff'; g.beginPath(); g.arc(X(e), Y(e), cs * .09, 0, 7); g.fill(); g.shadowBlur = 0;
+        g.fillStyle = '#ffffff'; g.beginPath(); g.arc(X(e), Y(e), cs * (f.s ? .16 : .09), 0, 7); g.fill(); g.shadowBlur = 0;
       }
       else if (f.k === 'exit') {   // a light bar flares on the drop point's bottom edge
         const X = f.x * cs, Y = f.y * cs;

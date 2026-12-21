@@ -420,7 +420,7 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   `depth`: the match's tiles pop first, then after `CASCADE_MS[0]` (150 ms) the specials it set off fire and their
   hits pop, and each deeper special in the chain follows `CASCADE_MS[1]` (90 ms) later; a rocket's flights
   draw a bright streak per flight when its turn comes, `flight` fx, and waits 180 ms, 90 in the finale, none with reduced motion, before the hits pop,
-  then a flight with `s` (from `rw`/`rb`) flashes a worm beam or bomb blast at its target; rocket combos flash shock rings like a bomb), fall (a run of
+  then a flight with `s` (from `rw`/`rb`) flashes a worm beam or bomb blast at its target; a rocket combo only launches at the swap cell; flights carrying a worm or bomb take 340 ms instead of 180 with a bigger head, and the blast goes off where they land), fall (a run of
   gravity passes plays as one drop: tiles accelerate, `GRAV`, and hop once on landing, `HOP`; new
   tiles start stacked above their spawner and are clipped to below its top edge, `top`, cleared on landing
   and on a shuffle; a move through a teleporter goes into the sprite's `hops`: the tile sinks out through
