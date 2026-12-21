@@ -351,3 +351,36 @@ test('a rocket does not target a box the wave already cracks open', () => {
   const w = move(S, 10, 14).steps.find(s => s.k === 'wave');
   assert.ok(!w.rockets.some(f => f.to === 5));
 });
+
+import { WAVE_CAP } from '../src/core.js';
+import { makeAttempt } from '../src/levels.js';
+
+const waves = steps => steps.filter(s => s.k === 'wave').length;
+const randomMoves = (S, count, seed) => {
+  const r = mulberry32(seed), out = [];
+  for (let i = 0; i < count && S.moves > 0 && !won(S); i++) {
+    const ms = vm(S);
+    if (!ms.length) break;
+    const [a, b] = ms[Math.floor(r() * ms.length)];
+    out.push(move(S, a, b).steps);
+  }
+  return out;
+};
+
+test('a 2-colour board ends every move within WAVE_CAP + a few waves', () => {
+  for (const nice of [false, true]) {
+    const r = mulberry32(2);
+    const S = mk(Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => 'AB'[r() < .5 ? 0 : 1]).join(' ')), { k: 2, moves: 60, nice, seed: 5, goals: [{ kind: 'tiles', t: 0, need: 1e9, got: 0 }] });
+    const all = randomMoves(S, 50, 11);
+    assert.ok(all.length > 10);
+    for (const steps of all) assert.ok(waves(steps) <= WAVE_CAP + 3, `${waves(steps)} waves`);
+  }
+});
+
+test('a normal 5-colour game never reaches WAVE_CAP waves', () => {
+  const S = makeAttempt(20);
+  S.moves = 30;
+  const all = randomMoves(S, 20, 3);
+  assert.ok(all.length > 5);
+  for (const steps of all) assert.ok(waves(steps) < WAVE_CAP);
+});

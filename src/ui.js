@@ -304,6 +304,7 @@ async function animate(steps, speed = 1){
       if (shown) { shown.score += s.points ?? 0; shown.got = s.got }
       hud(); await wait(inFinale ? 120 : 190);
     }
+    if (s.k === 'recolour') for (const x of s.tiles) sprites.get(x.id).t = x.t;   // late cascade: old tiles in a line change colour
     if (s.k === 'shuffle') {
       toast(t('noMoves')); await wait(600)   // a shuffle step is always the dead-board reshuffle
       for (const x of s.tiles) { const p = sprites.get(x.id); p.t = x.t; delete p.top; place(p, x.i); idAt.set(x.i, x.id) }

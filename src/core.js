@@ -373,12 +373,12 @@ export function gravity(S, steps, calm = false){
     }
     if (!step.moves.length && !step.spawns.length) {
       if (!calm && exits(S, steps)) continue;   // a drop swapped onto a drop point leaves too, then its cell refills
-      return calm ? undefined : damp(S, spawned);
+      return calm ? undefined : damp(S, spawned, steps);
     }
     steps.push(step);
     if (!calm) exits(S, steps);   // a drop leaves as soon as it lands on a drop point
   }
-  return calm ? undefined : damp(S, spawned);
+  return calm ? undefined : damp(S, spawned, steps);
 }
 
 // The drop kind spawner i spawns now, or -1. Due every S.drops.every moves (S.drops.wait counts them), or with
@@ -412,18 +412,27 @@ function exits(S, steps){
 }
 // Settled board: a refilled plain tile that sits in a line survives with chance DAMP, else it takes a
 // colour that makes no line. The spawn record is patched so the animation shows the final colour.
-function damp(S, spawned){
-  for (const [x, rec] of spawned) {
-    const j = S.grid.indexOf(x);
-    if (j < 0 || x.s || !lineAt(S, j)) continue;
-    const rnd = rngFor(S.seed, 9, S.spawns, j);
-    if (rnd() < DAMP) continue;
-    const ok = [];
-    for (let t = 0; t < S.k; t++) { x.t = t; if (!lineAt(S, j)) ok.push(t) }
-    if (ok.length) x.t = ok[Math.floor(rnd() * ok.length)];
-    else x.t = rec.tile.t;
-    rec.tile.t = x.t;
+// Late (past WAVE_CAP waves): no survival chance, and any plain tile in a line may be recoloured, in repeated
+// passes so a boxed-in tile frees up when its neighbours change; recoloured old tiles go in one 'recolour' step.
+function damp(S, spawned, steps){
+  const rec = new Map(spawned), seen = new Map();
+  for (let pass = 0; pass < (S.late ? 20 : 1); pass++) {
+    const todo = S.late ? findGroups(S).flatMap(g => [...g.cells]).map(i => S.grid[i]).filter(x => x && x.s !== 'z' && !x.lock && !isDrop(x)) : spawned.map(([x]) => x);
+    let stuck = false;
+    for (const x of new Set(todo)) {
+      const j = S.grid.indexOf(x);
+      if (j < 0 || (x.s && !S.late) || !lineAt(S, j)) continue;
+      const rnd = rngFor(S.seed, 9, S.spawns, j, ...(pass ? [pass] : []));
+      if (!S.late && rnd() < DAMP) continue;
+      const was = x.t, ok = [];
+      for (let t = 0; t < S.k; t++) { x.t = t; if (!lineAt(S, j)) ok.push(t) }
+      if (ok.length) x.t = ok[Math.floor(rnd() * ok.length)];
+      else { x.t = S.late ? Math.floor(rnd() * S.k) : was; stuck = true }
+      if (rec.has(x)) rec.get(x).tile.t = x.t; else seen.set(x.id, x.t);
+    }
+    if (!stuck) break;
   }
+  if (seen.size) steps.push({ k: 'recolour', tiles: [...seen].map(([id, t]) => ({ id, t })) });
 }
 
 /* ---------- moves ---------- */
@@ -432,8 +441,10 @@ export const won = S => S.goals.every(g => g.got >= g.need);
 export const lost = S => !won(S) && S.moves <= 0;
 
 // `fire` holds cells that join the first wave even without a match (a swapped special).
+// After WAVE_CAP waves in one resolve, settle-time damping always recolours (no survival chance), so few-colour boards stop matching.
+export const WAVE_CAP = 30;
 function cascade(S, steps, prefer = [], swipe = null, fire = [], chain = 1, calm = false){
-  for (;;) {
+  for (let waves = 0;; waves++) {
     const gs = findGroups(S);
     if (!gs.length) return;
     const cells = new Set(fire), matched = new Set(), creates = [];
@@ -443,7 +454,9 @@ function cascade(S, steps, prefer = [], swipe = null, fire = [], chain = 1, calm
       if (s) { const i = spotOf(g, s, prefer); creates.push({ i, s, t: s === 'z' ? -1 : S.grid[i].t }) }
     }
     steps.push(wave(S, cells, matched, creates, new Set(), chain++));
+    S.late = waves + 1 >= WAVE_CAP;
     gravity(S, steps, calm);
+    S.late = false;
     prefer = []; swipe = null; fire = [];
   }
 }

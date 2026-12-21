@@ -109,6 +109,10 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   each tile spawned in a gravity call that ends up in a line keeps its colour with chance `DAMP` (0.2),
   else is recoloured (seeded) to a colour that makes no line (kept if none exists), and their spawn records are patched. Player and
   bot share it, so the bot-set limits cover it.
+  Cascades always end: `WAVE_CAP` (30). From the 30th wave of one resolve on, `S.late` is set during gravity and damping
+  never lets a line survive, may also recolour old plain tiles and specials that sit in a line (in up to 20 passes, so a boxed-in
+  tile frees up when its neighbours change), and reports those in one `recolour` step (`tiles: [{ id, t }]`, the UI sets the
+  sprite colour). Spawn records are patched as before. Normal 5-colour play never gets there (sim unchanged); it is for 2 and 3 colours.
 - **refill** (here, not in `levels.js`, to avoid an import cycle): `REFILL = { A: 1.5, B: 0.5, M: 2, S: 2 }`.
   `pressure(S)` is 0 when goal progress keeps pace with moves used, up to 1 when far behind (0
   without a limit). `setsUp(S, i, t)` is true when colour t at i makes a near pair without a
