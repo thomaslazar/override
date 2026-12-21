@@ -163,8 +163,9 @@ test('parse mirrors within the width', () => {
 });
 
 test('check: size per side', () => {
-  for (const [w, h] of [[4, 9], [10, 9], [9, 12]]) assert.match(check(parse(rect(w, h)))[0], /^size /);
-  for (const [w, h] of [[5, 11], [9, 11]]) assert.deepEqual(check(parse(rect(w, h))), []);
+  for (const [w, h] of [[4, 9], [10, 9], [9, 14]]) assert.match(check(parse(rect(w, h)))[0], /^size /);
+  for (const [w, h] of [[5, 11], [9, 13]]) assert.deepEqual(check(parse(rect(w, h))), []);
+  assert.ok(check(parse(rect(9, 14))).length);
 });
 
 // shoelace area of a loop in cell units (clockwise on screen, y down, counts positive)

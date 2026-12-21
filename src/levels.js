@@ -40,9 +40,11 @@ export function paramsFor(level, fails = 0, drop = 0){
   // a plain board: 30 % square, 45 % tall (1 or 2 off the square's side), 25 % wide: always 9 wide (MAX_W), 5 to 7 high
   const shape = hash(level, 1, 7) % 100, dl = 1 + hash(level, 1, 8) % 2, wide = shape >= 75;
   const clamp = (v, max) => Math.min(max, Math.max(MIN_SIDE, v));
-  const bw = wide ? MAX_W : clamp(n - (shape < 30 ? 0 : dl), MAX_W);
-  const bh = wide ? clamp(4 + dl + hash(level, 1, 10) % 2, MAX_H) : clamp(n + (shape < 30 ? 0 : dl), MAX_H);
-  const enc = level < ENC_FROM ? 0 : Math.round(bw * bh * (.05 + .13 * d));
+  // from level 11, 1 plain board in 4 is very tall: 7 to 9 wide, 11 to 13 high (own streams, the other draws stay)
+  const tall = level >= SHAPES_FROM && hash(level, 1, 12) % 100 < 25, tw = 7 + hash(level, 1, 13) % 3, th = 11 + hash(level, 1, 14) % 3;
+  const bw = tall ? tw : wide ? MAX_W : clamp(n - (shape < 30 ? 0 : dl), MAX_W);
+  const bh = tall ? th : wide ? clamp(4 + dl + hash(level, 1, 10) % 2, MAX_H) : clamp(n + (shape < 30 ? 0 : dl), MAX_H);
+  const enc = level < ENC_FROM ? 0 : Math.round(bw * bh * (.05 + .13 * d) * (tall && bh >= 12 ? 1.4 : 1));
   const hp = 1 + Math.min(2, Math.floor(d * 3));
   const fw = level < FW_FROM ? 0 : Math.round(1 + 4 * d);
   return { d, k, over, w: bw, h: bh, n: Math.max(bw, bh), enc, hp, fw };
@@ -175,6 +177,7 @@ export function dropPlan(d, effort, kinds, over = false){
   const [lo, hi] = over ? [8, 12] : [3, 8], total = Math.min(hi, Math.max(lo, Math.round(effort * (lo + (hi - lo) * d))));
   return { need: Math.max(kinds > 1 ? 2 : 1, Math.min(Math.floor(hi / kinds), Math.round(total / kinds))), max: d >= .5 ? 3 : 2, every: 2 };
 }
+export const TALL_CELLS = 60;   // a plain board of 12 or 13 rows counts as w * h / this effort (sim: tall boards cascade more)
 export const GOAL = 1.8; // tile goal size factor, tuned by playtest and the sim (1.2 before rockets)
 // Tile goal factor per colour count on normal levels (fewer colours cascade more, so the bot needs fewer moves per tile).
 // Calibrated with tools/sim.mjs so 4-colour levels keep the 5-colour median ratio.
@@ -197,7 +200,7 @@ export function goalColours(level){
 export function makeAttempt(level, fails = 0, salt = 0, drop = 0, deal = 0, fb = 0){
   const p = paramsFor(level, fails, drop), board = boardFor(level, fb);
   const tpl = board.kind === 'template' ? TEMPLATES.find(t => t.name === board.name) : null, L = tpl && parse(tpl, board.mirror);
-  const effort = tpl ? tpl.effort : 1, field = !!(L?.boxes.length || L?.cages.length);
+  const effort = tpl ? tpl.effort : p.h >= 12 && !p.over ? p.w * p.h / TALL_CELLS : 1, field = !!(L?.boxes.length || L?.cages.length);
   const n = L ? L.n : p.n, w = L ? L.w : p.w, h = L ? L.h : p.h, nn = n * n, lr = rngFor(level, salt, 2);
   const order = Array.from({ length: TYPES }, (_, i) => i), tr = rngFor(level, 4);
   for (let j = TYPES - 1; j > 0; j--) { const m = Math.floor(tr() * (j + 1)); [order[j], order[m]] = [order[m], order[j]] }

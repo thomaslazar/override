@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { dropPlan, forceBoard, overload, KGOAL, OVER_GOAL, chapterOf, difficulty, breather, paramsFor, makeAttempt, GOAL, ENC_FROM, FW_FROM, MAX_LEVEL, clampLevel, boardFor, SHAPES_FROM, TP_FROM, DROP_FROM, FIELD_FROM } from '../src/levels.js';
+import { dropPlan, forceBoard, overload, KGOAL, OVER_GOAL, chapterOf, difficulty, breather, paramsFor, makeAttempt, GOAL, TALL_CELLS, ENC_FROM, FW_FROM, MAX_LEVEL, clampLevel, boardFor, SHAPES_FROM, TP_FROM, DROP_FROM, FIELD_FROM } from '../src/levels.js';
 import { findGroups, hasMove, validSave, isSpawner } from '../src/core.js';
 import { parse, TEMPLATES, MIN_SIDE, MAX_W, MAX_H } from '../src/layouts.js';
 
@@ -29,7 +29,7 @@ test('difficulty ramps per chapter with a five-level wave', () => {
 test('parameters stay in range and ease with fails', () => {
   for (let l = 1; l <= 300; l++) {
     const p = paramsFor(l);
-    assert.ok(p.n >= 5 && p.n <= 11 && p.k >= (p.over ? 2 : 4) && p.k <= 6 && p.hp >= 1 && p.hp <= 3, `level ${l}`);
+    assert.ok(p.n >= 5 && p.n <= 13 && p.k >= (p.over ? 2 : 4) && p.k <= 6 && p.hp >= 1 && p.hp <= 3, `level ${l}`);
     if (l < ENC_FROM) assert.equal(p.enc, 0);
     if (l < FW_FROM) assert.equal(p.fw, 0);
   }
@@ -158,7 +158,7 @@ test('single-colour tiles goal is GOAL times the base size, times the template e
   for (let l = 1; l <= 60; l++) {
     const S = makeAttempt(l, 0, 0), tg = S.goals.filter(g => g.kind === 'tiles');
     if (tg.length !== 1) continue;
-    const p = paramsFor(l, 0, 0), effort = TEMPLATES.find(t => t.name === S.board)?.effort ?? 1;
+    const p = paramsFor(l, 0, 0), effort = TEMPLATES.find(t => t.name === S.board)?.effort ?? (p.h >= 12 ? p.w * p.h / TALL_CELLS : 1);
     if (p.over) continue;
     assert.equal(tg[0].need, Math.round(effort * GOAL * (15 + 25 * p.d) * KGOAL[p.k]), `level ${l}`);
     seen++;
@@ -562,4 +562,12 @@ test('drop share: drop levels are 0.10 to 0.16 of levels 21 to 300', () => {
   let n = 0, drops = 0;
   for (let l = DROP_FROM; l <= 300; l++, n++) if (makeAttempt(l).goals.some(g => g.kind === 'drop')) drops++;
   assert.ok(drops / n >= .1 && drops / n <= .16, `${drops} of ${n}`);
+});
+
+test('plain tall boards: 11 to 13 rows on 0.15 to 0.35 of levels 11 to 600, never before 11, all within the limits', () => {
+  const tall = l => paramsFor(l).h >= 11;
+  for (let l = 1; l < SHAPES_FROM; l++) assert.ok(paramsFor(l).h <= 11, `level ${l}`); // the old tall draw already reached 11
+  const share = Array.from({ length: 590 }, (_, i) => i + 11).filter(tall).length / 590;
+  assert.ok(share >= .15 && share <= .35, `share ${share}`);
+  for (let l = 1; l <= 600; l++) { const { w, h } = paramsFor(l); assert.ok(w >= MIN_SIDE && w <= MAX_W && h >= MIN_SIDE && h <= MAX_H); }
 });

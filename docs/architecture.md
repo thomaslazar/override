@@ -151,7 +151,7 @@ save with `drops` but no `entry` (from before drop entries) every spawner as an 
 - `paramsFor(level, fails, drop)` gives `{ d, k, over, w, h, n, enc, hp, fw }`: colours (stream `hash(level, 1, 11)`, so the
   other draws stay) on an overload level 2 (1 in 5), 3 (3 in 5) or 4; else 6 when d > .8, else 4 on 1 level in 3 in
   chapters 1 and 2 and 1 in 5 later, else 5; from the 6th fail one fewer, at least 2 (fails 1 to 5 never change it); plain board a rectangle `w` x `h` (5 to `MAX_W`, `MAX_H`; `n` = max) (tall ones about the old square's area, 7..9 by difficulty and `hash(level, 1)`), shaped by `hash(level, 1, 7)`: 30 % square, 45 % tall,
-  25 % wide (always 9 wide, 5 to 7 high, 45 to 63 cells; `hash(level, 1, 10)`), tall 1 or 2 off the side (`hash(level, 1, 8)`); encrypted cell count, hits and firewall count scale with `d`.
+  25 % wide (always 9 wide, 5 to 7 high, 45 to 63 cells; `hash(level, 1, 10)`), tall 1 or 2 off the side (`hash(level, 1, 8)`); from level 11 (`SHAPES_FROM`) 1 plain board in 4 (`hash(level, 1, 12)`) is very tall instead: 7 to 9 wide, 11 to 13 high (`hash(level, 1, 13)`, `(…, 14)`), with 12 or 13 rows counting as effort w * h / `TALL_CELLS` for tile goals (not overload, which scales by cells already) and 1.4 x the encrypted cells; encrypted cell count, hits and firewall count scale with `d`.
   `drop` lowers `d` (the bot's easing). Tune by playtest.
 - `boardFor(level, fb, tags)` picks the board from `level` only (stream `rngFor(level, 31)`, so the
   older streams keep their draws): `{ kind: 'square', pattern }` or `{ kind: 'template', name, mirror }`.
@@ -341,9 +341,9 @@ save with `drops` but no `entry` (from before drop entries) every spawner as an 
   (all rows equal, else it throws), `n = max(w, h)`; cells right of `w` and below `h` are holes in `cell`
   (padding, top left anchor); mirror flips within `w`. `cell` and `spawn` are left
   out when the template needs none (square, no holes). `S.w`, `S.h` are the visible rectangle, `S.n` the grid;
-  missing in a save means square. `validSave` takes n 5..11 and w, h in 5..n with max(w, h) = n. `zone` is the `z` cells, or every live
+  missing in a save means square. `validSave` takes n 5..13 and w, h in 5..n with max(w, h) = n. `zone` is the `z` cells, or every live
   cell without a feature. A pair letter used twice on one side throws.
-- `check(layout)` lists problems: a side outside `MIN_SIDE..MAX_W` / `MAX_H` (5..9 wide, 5..11 tall), a spawner on a dead cell, a teleporter pair that is
+- `check(layout)` lists problems: a side outside `MIN_SIDE..MAX_W` / `MAX_H` (5..9 wide, 5..13 tall), a spawner on a dead cell, a teleporter pair that is
   incomplete, on a dead cell or shares a cell with another pair, an egress that also spawns (it must be
   fed by its ingress only), an egress in a gravity loop (walking `above` up from it comes back to it;
   filling an empty board does not show a loop), a live cell that an
