@@ -193,18 +193,23 @@ export function spawnColour(S, i){
 
 // Fills every free cell without a match, retrying until a move exists. Encrypted cells stay empty.
 export function fillBoard(S, rnd){
-  do {
+  for (;;) {
+    let stuck = false;
     for (let i = 0; i < S.n * S.n; i++) {
       S.grid[i] = null;
       if (S.enc[i] || dead(S, i)) continue;
       const [r, c] = rc(S, i);
+      const bad = t => (colourAt(S, r, c - 1) === t && colourAt(S, r, c - 2) === t) || (colourAt(S, r - 1, c) === t && colourAt(S, r - 2, c) === t)
+        || (colourAt(S, r - 1, c - 1) === t && colourAt(S, r - 1, c) === t && colourAt(S, r, c - 1) === t);
+      // with 2 or 3 colours every colour can be ruled out: start the fill over
+      if (S.k < 4 && Array.from({ length: S.k }, (_, t) => t).every(bad)) { stuck = true; break }
       let t;
       do t = Math.floor(rnd() * S.k);
-      while ((colourAt(S, r, c - 1) === t && colourAt(S, r, c - 2) === t) || (colourAt(S, r - 1, c) === t && colourAt(S, r - 2, c) === t)
-        || (colourAt(S, r - 1, c - 1) === t && colourAt(S, r - 1, c) === t && colourAt(S, r, c - 1) === t));
+      while (bad(t));
       S.grid[i] = tile(S, t);
     }
-  } while (!hasMove(S));
+    if (!stuck && hasMove(S)) return;
+  }
 }
 
 /* ---------- clearing ---------- */

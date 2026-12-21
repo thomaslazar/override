@@ -26,11 +26,14 @@ export function difficulty(level){
 }
 
 /* ---------- parameters ---------- */
-// My-call mappings from the spec; tune with tools/sim.mjs and by playtest.
+// About 1 breather in 3 from SHAPES_FROM is an overload level: few colours, a huge goal (own stream).
+export const overload = level => level >= SHAPES_FROM && breather(level) && hash(level, 41) % 3 === 0;
+// My-call mappings from the spec; tune with tools/sim.mjs and by playtest. Colours: overload 2 (1 in 5), 3 or 4 (1 in 5);
+// else 6 above d 0.8, 4 on about 1 level in 3 in chapters 1 and 2 and 1 in 5 later, else 5; from the 6th fail one fewer, at least 2.
 export function paramsFor(level, fails = 0, drop = 0){
-  const d = Math.max(0, difficulty(level) - drop), h = hash(level, 1) % 100;
-  let k = d > .8 ? 6 : 5;
-  if (fails >= 6) k = Math.max(4, k - 1);
+  const d = Math.max(0, difficulty(level) - drop), h = hash(level, 1) % 100, over = overload(level), hk = hash(level, 1, 11) % 100;
+  let k = over ? (hk < 20 ? 2 : hk < 80 ? 3 : 4) : d > .8 ? 6 : hk < (level <= 2 * CHAPTER ? 33 : 20) ? 4 : 5;
+  if (fails >= 6) k = Math.max(2, k - 1);
   const n = d < .33 ? (h < 40 ? 9 : 8) : d < .66 ? (h < 15 ? 9 : h < 30 ? 7 : 8) : (h < 45 ? 7 : 8);
   // a plain board: 30 % square, 45 % tall (1 or 2 off the square's side), 25 % wide: always 9 wide (MAX_W), 5 to 7 high
   const shape = hash(level, 1, 7) % 100, dl = 1 + hash(level, 1, 8) % 2, wide = shape >= 75;
@@ -40,7 +43,7 @@ export function paramsFor(level, fails = 0, drop = 0){
   const enc = level < ENC_FROM ? 0 : Math.round(bw * bh * (.05 + .13 * d));
   const hp = 1 + Math.min(2, Math.floor(d * 3));
   const fw = level < FW_FROM ? 0 : Math.round(1 + 4 * d);
-  return { d, k, w: bw, h: bh, n: Math.max(bw, bh), enc, hp, fw };
+  return { d, k, over, w: bw, h: bh, n: Math.max(bw, bh), enc, hp, fw };
 }
 
 /* ---------- boards ---------- */
@@ -157,6 +160,9 @@ function patternScore(pattern, w, h, r, c){
 
 /* ---------- attempts ---------- */
 export const GOAL = 1.8; // tile goal size factor, tuned by playtest and the sim (1.2 before rockets)
+// Tile goal factor per colour count (fewer colours cascade more, so the bot needs fewer moves per tile), and the
+// overload factor on top; overload tile goals stay within 120 to 200. Calibrated with tools/sim.mjs.
+export const KGOAL = { 2: 4, 3: 3, 4: 2.3, 5: 1, 6: 5 / 6 }, OVER_GOAL = 1.5, OVER_MIN = 120, OVER_MAX = 200;
 
 // Board kind and template depend on level (and the fallback fb) only; blockers and goals on level, salt
 // and drop; tiles on the deal (one of the level's seeded boards) and the colour count (fails ease it from the 6th).
@@ -179,6 +185,7 @@ export function makeAttempt(level, fails = 0, salt = 0, drop = 0, deal = 0, fb =
   const S = { v: 1, level, fails, salt, drop, n, w, h, k: p.k, types: order.slice(0, p.k),
     grid: Array(nn).fill(null), enc: Array(nn).fill(0), goals: [], moves: 0, limit: 0, need: 0,
     deal, seed: hash(level, fails, salt, 1, deal), spawns: 0, shuffles: 0, ids: 0, score: 0, nice: true };
+  if (p.over) S.over = true;
   if (L?.cell) S.cell = L.cell;
   else if (w !== h) S.cell = Array.from({ length: nn }, (_, i) => +(i % n >= w || Math.floor(i / n) >= h));   // padding holes
   if (L?.spawn) S.spawn = L.spawn;
@@ -192,8 +199,9 @@ export function makeAttempt(level, fails = 0, salt = 0, drop = 0, deal = 0, fb =
     kinds = [...new Set([...L.spawn ?? [], ...L.drops].map(x => x.d).filter(d => d >= 0))].sort();
     if (!kinds.length) kinds = Array.from({ length: p.d >= .7 ? 2 : 1 }, (_, j) => (level + j) % DROP_KINDS);
   }
-  // goal kinds first, so only the blockers a goal uses get placed; at most three goals with the drop goals
-  const gr = rngFor(level, salt, 5), wantCrack = p.enc > 0, wantFw = p.fw > 0 && (gr() < .5 || level === FW_FROM) && kinds.length < 2; // the tutorial hint needs a firewall
+  // goal kinds first, so only the blockers a goal uses get placed; at most three goals with the drop goals.
+  // An overload level places no blockers: its goal is the huge tile goal, the whole field, or the drops.
+  const gr = rngFor(level, salt, 5), wantCrack = p.enc > 0 && !p.over, wantFw = !p.over && p.fw > 0 && (gr() < .5 || level === FW_FROM) && kinds.length < 2; // the tutorial hint needs a firewall
   const fwSpots = [];
   const inRow = r => S.enc.slice(r * n, r * n + n).filter(Boolean).length;
   if (field) for (const { i, hp } of L.boxes) S.enc[i] = hp;   // a box field: boxes as drawn, layers as drawn
@@ -247,9 +255,9 @@ export function makeAttempt(level, fails = 0, salt = 0, drop = 0, deal = 0, fb =
   // a tile goal (the field an obstacle); its own draw where the other boards draw tileGoal, so they keep their draws
   // a field whose teardown (box layers plus cages) is below the level's effort target (8 + 14 d) always gets the
   // tile goal too, as effort scales only that goal; no draw, so no stream moves
-  const fieldRoll = field ? gr() : 0, fieldDown = field && fieldRoll < .85;
+  const fieldRoll = field ? gr() : 0, fieldDown = field && (p.over || fieldRoll < .85);
   const teardown = field ? L.boxes.reduce((s, b) => s + b.hp, 0) + L.cages.length : 0;
-  const tileGoal = field ? fieldRoll >= .6 || teardown < 8 + 14 * p.d : kinds.length ? (cracks ? 1 : 0) + (fwSpots.length ? 1 : 0) + kinds.length < 3 && gr() < .5
+  const tileGoal = p.over ? !field && !kinds.length : field ? fieldRoll >= .6 || teardown < 8 + 14 * p.d : kinds.length ? (cracks ? 1 : 0) + (fwSpots.length ? 1 : 0) + kinds.length < 3 && gr() < .5
     : (cracks ? 1 : 0) + (fwSpots.length ? 1 : 0) < 2 || gr() < .5 || L && cracks + fwSpots.length < n;
   if (!tileGoal && !field) {
     for (let i = 0; i < nn; i++) if (S.enc[i]) S.enc[i] = Math.min(3, S.enc[i] + 1);
@@ -272,9 +280,9 @@ export function makeAttempt(level, fails = 0, salt = 0, drop = 0, deal = 0, fb =
   // a template level with only a few blockers always gets a tile goal too, so it is never near free (drops are work enough)
   if (tileGoal) {
     // goals ignore fails: size from the fails-0 colour count, colours from those that survive easing
-    const kBase = paramsFor(level, 0, drop).k, kGoal = Math.max(4, kBase - 1);
-    const need = Math.round(effort * GOAL * (15 + 25 * p.d) * 5 / kBase), t = Math.floor(gr() * kGoal);
-    if (p.d > .5 && S.goals.length < 2 && !kinds.length && !field && gr() < .4) {
+    const kBase = paramsFor(level, 0, drop).k, kGoal = Math.max(2, kBase - 1), base = effort * GOAL * (15 + 25 * p.d) * KGOAL[kBase];
+    const need = p.over ? Math.min(OVER_MAX, Math.max(OVER_MIN, Math.round(base * OVER_GOAL))) : Math.round(base), t = Math.floor(gr() * kGoal);
+    if (!p.over && p.d > .5 && S.goals.length < 2 && !kinds.length && !field && gr() < .4) {
       const u = (t + 1 + Math.floor(gr() * (kGoal - 1))) % kGoal;
       S.goals.push({ kind: 'tiles', t, need: Math.round(need * .6), got: 0 }, { kind: 'tiles', t: u, need: Math.round(need * .6), got: 0 });
     } else S.goals.push({ kind: 'tiles', t, need, got: 0 });

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { forceBoard, chapterOf, difficulty, breather, paramsFor, makeAttempt, GOAL, ENC_FROM, FW_FROM, MAX_LEVEL, clampLevel, boardFor, SHAPES_FROM, TP_FROM, DROP_FROM, FIELD_FROM } from '../src/levels.js';
+import { forceBoard, overload, KGOAL, OVER_GOAL, chapterOf, difficulty, breather, paramsFor, makeAttempt, GOAL, ENC_FROM, FW_FROM, MAX_LEVEL, clampLevel, boardFor, SHAPES_FROM, TP_FROM, DROP_FROM, FIELD_FROM } from '../src/levels.js';
 import { findGroups, hasMove, validSave, isSpawner } from '../src/core.js';
 import { parse, TEMPLATES, MIN_SIDE, MAX_W, MAX_H } from '../src/layouts.js';
 
@@ -29,12 +29,58 @@ test('difficulty ramps per chapter with a five-level wave', () => {
 test('parameters stay in range and ease with fails', () => {
   for (let l = 1; l <= 300; l++) {
     const p = paramsFor(l);
-    assert.ok(p.n >= 5 && p.n <= 11 && p.k >= 4 && p.k <= 6 && p.hp >= 1 && p.hp <= 3, `level ${l}`);
+    assert.ok(p.n >= 5 && p.n <= 11 && p.k >= (p.over ? 2 : 4) && p.k <= 6 && p.hp >= 1 && p.hp <= 3, `level ${l}`);
     if (l < ENC_FROM) assert.equal(p.enc, 0);
     if (l < FW_FROM) assert.equal(p.fw, 0);
-    assert.ok(paramsFor(l, 6).k === Math.max(4, p.k - 1));
   }
   assert.ok([...Array(300)].some((_, i) => paramsFor(i + 1).k === 6));
+});
+
+test('overload is a third of breathers from SHAPES_FROM', () => {
+  let n = 0, over = 0;
+  for (let l = 1; l <= 600; l++) {
+    if (!breather(l) || l < SHAPES_FROM) { assert.equal(overload(l), false, `level ${l}`); continue }
+    n++; if (overload(l)) over++;
+    assert.equal(paramsFor(l).over, overload(l));
+  }
+  assert.ok(over / n >= .25 && over / n <= .42, `share ${over / n}`);
+});
+
+test('overload levels have 2 to 4 colours, mostly 3', () => {
+  const ks = Array.from({ length: 3000 }, (_, i) => i + 1).filter(overload).map(l => paramsFor(l).k);
+  const share = k => ks.filter(x => x === k).length / ks.length;
+  assert.ok(ks.every(k => k >= 2 && k <= 4));
+  assert.ok(share(3) > .45 && share(2) > .1 && share(2) < .3 && share(4) > .1, `${share(2)} ${share(3)} ${share(4)}`);
+});
+
+test('4 colours: about a third of chapter 1 and 2 levels, a fifth later, never above d 0.8', () => {
+  const share = (a, b) => {
+    const ls = Array.from({ length: b - a + 1 }, (_, i) => a + i).filter(l => !overload(l) && paramsFor(l).d <= .8);
+    return ls.filter(l => paramsFor(l).k === 4).length / ls.length;
+  };
+  for (let l = 1; l <= 600; l++) if (paramsFor(l).d > .8) assert.equal(paramsFor(l).k, 6, `level ${l}`);
+  assert.ok(Math.abs(share(1, 60) - 1 / 3) <= .08, `ch 1-2 ${share(1, 60)}`);
+  assert.ok(Math.abs(share(61, 600) - 1 / 5) <= .08, `later ${share(61, 600)}`);
+});
+
+test('colour count ignores fails 1 to 5 and eases from 6 down to 2', () => {
+  for (let l = 1; l <= 600; l++) {
+    const k = paramsFor(l).k;
+    for (let f = 1; f <= 5; f++) assert.equal(paramsFor(l, f).k, k, `level ${l} fails ${f}`);
+    assert.equal(paramsFor(l, 6).k, Math.max(2, k - 1), `level ${l}`);
+  }
+});
+
+test('overload levels set S.over and a huge tile goal', () => {
+  for (const l of Array.from({ length: 300 }, (_, i) => i + 1).filter(overload)) {
+    const S = makeAttempt(l, 0);
+    assert.equal(S.over, true, `level ${l}`);
+    if (S.board.startsWith('f-') || S.exit?.length) continue;
+    const tg = S.goals.filter(g => g.kind === 'tiles');
+    assert.equal(tg.length, 1, `level ${l}`);
+    assert.ok(tg[0].need >= 120 && tg[0].need <= 200, `level ${l} need ${tg[0].need}`);
+  }
+  assert.equal(makeAttempt(5, 0).over, undefined);
 });
 
 test('attempts are deterministic, valid and playable', () => {
@@ -109,7 +155,8 @@ test('single-colour tiles goal is GOAL times the base size, times the template e
     const S = makeAttempt(l, 0, 0), tg = S.goals.filter(g => g.kind === 'tiles');
     if (tg.length !== 1) continue;
     const p = paramsFor(l, 0, 0), effort = TEMPLATES.find(t => t.name === S.board)?.effort ?? 1;
-    assert.equal(tg[0].need, Math.round(effort * GOAL * (15 + 25 * p.d) * 5 / p.k), `level ${l}`);
+    if (p.over) continue;
+    assert.equal(tg[0].need, Math.round(effort * GOAL * (15 + 25 * p.d) * KGOAL[p.k]), `level ${l}`);
     seen++;
   }
   assert.ok(seen > 5);
@@ -137,9 +184,9 @@ test('level picker clamps to 1..max and falls back on junk', () => {
 });
 
 test('still-square levels keep their tiles, goals and blockers', () => {
-  // level 1 recorded from master before boards existed (goal sizes since scaled with GOAL); the others pin the square draw streams (tiles, goals, blockers, firewalls)
+  // level 1 re-recorded when it became a 4-colour level (KGOAL); the others pin the square draw streams (tiles, goals, blockers, firewalls)
   const master = {
-    1: ['0020133124303041320433032130212044043011103200100033244232031342', [{ kind: 'tiles', t: 1, need: 27, got: 0 }], '0'.repeat(64)],
+    1: ['0010122123202031220322031120010330320110210010022231312102033133', [{ kind: 'tiles', t: 1, need: 62, got: 0 }], '0'.repeat(64)],
     4: ["003241411302121320413202011--1132240110320-30-420421304104203131", [{"kind":"crack","need":4,"got":0},{"kind":"tiles","t":1,"need":31,"got":0}], "0000000000000000000000000001100000000000001001000000000000000000"],
     10: ["423340110142310043104221130--13220--02203413343220210421-321-00231034424-1430022-", [{"kind":"crack","need":8,"got":0},{"kind":"tiles","t":1,"need":43,"got":0}], "000000000000000000000000000110000011000000000000000000002000200000000000100000001"],
     38: ["32031403110212214231400120414134--1--1--103113122213404120014410", [{"kind":"crack","need":6,"got":0},{"kind":"tiles","t":0,"need":38,"got":0}], "0000000000000000000000000000000011011011000000000000000000000000"],

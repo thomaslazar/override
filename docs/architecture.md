@@ -34,7 +34,7 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   horizontal and a vertical run) a bomb, a run of 4 a worm along the swipe (or its own direction); else a group
   with a square makes a rocket. `spotOf` puts it on a swapped cell, else the crossing (bomb), else the square's
   top-left cell (rocket), else the middle of the longest line. `lineAt` (used by `swapLegal`, `setsUp` and
-  damping) also counts a square; `fillBoard` deals no square. `swapLegal(S, a, b, free = true)` needs a match, or a special.
+  damping) also counts a square; `fillBoard` deals no square; with 2 or 3 colours a cell can rule out every colour, and the fill then starts over. `swapLegal(S, a, b, free = true)` needs a match, or a special.
   A swap with a drop is legal when the other tile lands in a line, or is a worm or bomb (it fires); a zero-day
   needs the line; drop with drop never. With `free` (default) a drop swapped with a plain tile is always legal and,
   without a match, settles (gravity runs, then the cascade) for a move. `validMoves(S, free = false)` passes it on:
@@ -146,8 +146,10 @@ and drop goals `{ kind: 'drop', d, need, got }`.
 - Chapters of `CHAPTER` = 30 levels. `difficulty(level)` ramps over the chapter from a base
   (`min(.25, .05 * (chapter - 1))`) to .85, +.1 on every 5th level, -.1 on the level after
   (`breather`). Encrypted cells from `ENC_FROM` (4), firewalls from `FW_FROM` (7).
-- `paramsFor(level, fails, drop)` gives `{ d, k, w, h, n, enc, hp, fw }`: colours 5, or 6 (d > .8), minus
-  one from the 6th fail (min 4, so 4 only by retry easing); plain board a rectangle `w` x `h` (5 to `MAX_W`, `MAX_H`; `n` = max) (tall ones about the old square's area, 7..9 by difficulty and `hash(level, 1)`), shaped by `hash(level, 1, 7)`: 30 % square, 45 % tall,
+- `overload(level)`: about 1 breather in 3 from `SHAPES_FROM` (`hash(level, 41) % 3 === 0`) is an overload level.
+- `paramsFor(level, fails, drop)` gives `{ d, k, over, w, h, n, enc, hp, fw }`: colours (stream `hash(level, 1, 11)`, so the
+  other draws stay) on an overload level 2 (1 in 5), 3 (3 in 5) or 4; else 6 when d > .8, else 4 on 1 level in 3 in
+  chapters 1 and 2 and 1 in 5 later, else 5; from the 6th fail one fewer, at least 2 (fails 1 to 5 never change it); plain board a rectangle `w` x `h` (5 to `MAX_W`, `MAX_H`; `n` = max) (tall ones about the old square's area, 7..9 by difficulty and `hash(level, 1)`), shaped by `hash(level, 1, 7)`: 30 % square, 45 % tall,
   25 % wide (always 9 wide, 5 to 7 high, 45 to 63 cells; `hash(level, 1, 10)`), tall 1 or 2 off the side (`hash(level, 1, 8)`); encrypted cell count, hits and firewall count scale with `d`.
   `drop` lowers `d` (the bot's easing). Tune by playtest.
 - `boardFor(level, fb, tags)` picks the board from `level` only (stream `rngFor(level, 31)`, so the
@@ -213,9 +215,13 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   In a small zone (under `2n` cells, a walled pocket) encrypted cells take one
   hit: few matches reach such a zone, and the bot only values a crack once it breaks. Goals use the
   fails-0 colour count for their size, and goal colours never include the colour that easing
-  drops from the 6th fail. Goal kinds are decided first and blockers are placed only with their goal
+  drops from the 6th fail (goal slots below `max(2, k - 1)`). Goal kinds are decided first and blockers are placed only with their goal
   (no crack goal, no encrypted cells; no firewall goal, no firewalls); level `FW_FROM` always gets a
-  firewall goal. Tile goals are `GOAL` (1.8, raised from 1.2 when rockets made goals faster) times the base size. Goal kinds: `crack` (all encrypted cells), `firewall`, `tiles` (one
+  firewall goal. Tile goals are `GOAL` (1.8, raised from 1.2 when rockets made goals faster) times the base size
+  `effort * (15 + 25 d)`, times `KGOAL[k]` for the fails-0 colour count (fewer colours cascade more; 5 is 1, calibrated with
+  the sim so 4-colour levels keep the median ratio). An overload level (`S.over`) places no blockers; its goal is one
+  tile goal of `OVER_GOAL` on top, kept within `OVER_MIN` to `OVER_MAX` (120 to 200) tiles; on a box field it is the whole
+  field (crack and cage goals, no tile goal), on a drop board the drops only. Its move limit comes from the bot as usual. Goal kinds: `crack` (all encrypted cells), `firewall`, `tiles` (one
   colour, or two at 60% each on harder levels). Tile goals show in `goalColours(level)` (`levels.js`): the colour
   slots in `S.types` are remapped (the deal is unchanged) so neighbouring levels never share a goal colour; odd
   levels draw two colours freely, even levels draw from what both odd neighbours leave.
@@ -493,7 +499,7 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   payout, best score or play log. Jack in or Skip (`tutEnd`) stores `override-tutorial` = `'1'` and calls `back()`.
 - First-time cards (`src/seen.js`, `override-seen`: JSON list of card ids, filtered to strings on load). `cardsFor(S, items, offers)`
   returns the `CARD_IDS` that apply to a level start: goal kinds (`tiles`, `crack`, `firewall`, `drop`), `exit`, `teleport`, visible
-  holes only (inside `w` x `h`), `wall`, `spawn`, `field` (board `f-*`), tools in stock (`hammer`, `swap`, `cut`) and the gear offered
+  holes only (inside `w` x `h`), `wall`, `spawn`, `field` (board `f-*`), `overload` (`S.over`), tools in stock (`hammer`, `swap`, `cut`) and the gear offered
   (`worm`, `bomb`, `rocket`, `zero`, `moves`). `fresh(ids, won)` drops ids whose `INTRO` level (the first level
   that card can show on, checked against `makeAttempt` by a test) is at or below `won`, the highest level in `override-best`: a player
   who has won past it has met the thing. `unseen(ids, seen, max = 3)` drops seen ids and caps at 3; `markSeen` adds ids.

@@ -23,6 +23,10 @@ test('padding outside w x h is not a hole', () => {
   assert.deepEqual(cardsFor(mk(['A A A', 'A A A']), {}, []), ['tiles']);
   assert.deepEqual(cardsFor(mk(['A o A', 'A A A']), {}, []), ['tiles', 'hole']);
 });
+test('overload levels get their card', () => {
+  assert.ok(cardsFor({ ...mk(['A B', 'B A']), over: true }, {}, []).includes('overload'));
+  assert.ok(!cardsFor(mk(['A B', 'B A']), {}, []).includes('overload'));
+});
 test('unseen skips seen ids and caps at 3', () => {
   assert.deepEqual(unseen(['a', 'b', 'c', 'd', 'e'], ['a']), ['b', 'c', 'd']);
   assert.deepEqual(unseen(['a', 'b'], ['a', 'b']), []);

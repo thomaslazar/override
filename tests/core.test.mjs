@@ -78,6 +78,15 @@ test('fillBoard leaves no match and at least one move', () => {
     assert.ok(S.grid.filter(Boolean).every(x => x.t >= 0 && x.t < 5));
   }
 });
+test('fillBoard ends with 2 and 3 colours, where a cell can rule out every colour', () => {
+  for (const k of [2, 3]) for (let seed = 1; seed <= 30; seed++) {
+    const S = mk(Array(9).fill('. . . . . . . . .'), { k });
+    fillBoard(S, rngFor(seed));
+    assert.equal(findGroups(S).length, 0);
+    assert.ok(hasMove(S));
+    assert.ok(S.grid.every(x => x && x.t >= 0 && x.t < k));
+  }
+});
 
 import { move, reshuffle, won, lost, validMoves as vm, findGroups as fg, hasMove as hm } from '../src/core.js';
 import { ids } from './helpers.mjs';
