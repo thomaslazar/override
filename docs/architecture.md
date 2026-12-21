@@ -42,7 +42,7 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   board with only drop swaps left still reshuffles.
 - **move**: `move(S, a, b)` returns `{ ok, steps }`. `a === b` taps a worm, bomb or rocket: it fires in place for one
   move (a `wave` from that cell, gravity, cascade at chain 2); a zero-day, a locked or a plain tile is not ok. Steps are `swap`, `back`, `combo`,
-  `convert`, `wave`, `fall`, `exit`, `shuffle` (contract in the plan). Flow: swap; a drop swapped with a plain tile is always legal and, without a match, settles (gravity) for a move; a drop swap
+  `convert`, `wave`, `fall`, `recolour` (late cascade: `tiles: [{ id, t }]`), `exit`, `shuffle` (contract in the plan). Flow: swap; a drop swapped with a plain tile is always legal and, without a match, settles (gravity) for a move; a drop swap
   with a match resolves as the other tile's match (no combo), or fires the worm or bomb like a lone special swap; a lone special (worm, bomb or
   zero-day; the zero-day takes the other tile's colour) swapped into a match joins that match's first wave (so the
   special it makes survives); any
@@ -113,6 +113,10 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   never lets a line survive, may also recolour old plain tiles and specials that sit in a line (in up to 20 passes, so a boxed-in
   tile frees up when its neighbours change), and reports those in one `recolour` step (`tiles: [{ id, t }]`, the UI sets the
   sprite colour). Spawn records are patched as before. Normal 5-colour play never gets there (sim unchanged); it is for 2 and 3 colours.
+  A guarantee, not luck: tiles still in a line after the passes are set to parity colours `(r + c) % 2` (no line of 3 or square of 4),
+  first those in a line, then every recolourable tile on the board (firewalled tiles, zero-days and drops stay). The finale's
+  calm cascades are capped the same way, and one finale burst stops after `FINALE_WAVES` (120) waves. The UI plays waves past the
+  5th faster (`animate`: speed factor `1 + (wave - 5) / 1.5`, at most 8), so a capped move stays about 4 s.
 - **refill** (here, not in `levels.js`, to avoid an import cycle): `REFILL = { A: 1.5, B: 0.5, M: 2, S: 2 }`.
   `pressure(S)` is 0 when goal progress keeps pace with moves used, up to 1 when far behind (0
   without a limit). `setsUp(S, i, t)` is true when colour t at i makes a near pair without a

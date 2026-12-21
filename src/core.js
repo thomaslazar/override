@@ -373,12 +373,12 @@ export function gravity(S, steps, calm = false){
     }
     if (!step.moves.length && !step.spawns.length) {
       if (!calm && exits(S, steps)) continue;   // a drop swapped onto a drop point leaves too, then its cell refills
-      return calm ? undefined : damp(S, spawned, steps);
+      return calm && !S.late ? undefined : damp(S, spawned, steps);
     }
     steps.push(step);
     if (!calm) exits(S, steps);   // a drop leaves as soon as it lands on a drop point
   }
-  return calm ? undefined : damp(S, spawned, steps);
+  return calm && !S.late ? undefined : damp(S, spawned, steps);
 }
 
 // The drop kind spawner i spawns now, or -1. Due every S.drops.every moves (S.drops.wait counts them), or with
@@ -432,6 +432,21 @@ function damp(S, spawned, steps){
     }
     if (!stuck) break;
   }
+  // Guarantee: lines that survive the passes are broken by parity colouring (r + c) % 2, which has no line of 3 or square of 4.
+  // First the plain tiles in a line, then, if fixed tiles still make a line with them, every recolourable tile on the board.
+  if (S.late) for (const all of [false, true]) {
+    const gs = findGroups(S);
+    if (!gs.length) break;
+    const cells = all ? S.grid.map((_, i) => i) : gs.flatMap(g => [...g.cells]);
+    for (const j of cells) {
+      const x = S.grid[j];
+      if (!x || x.s === 'z' || x.lock || isDrop(x)) continue;
+      const [r, c] = rc(S, j), t = (r + c) % 2;
+      if (x.t === t) continue;
+      x.t = t;
+      if (rec.has(x)) rec.get(x).tile.t = t; else seen.set(x.id, t);
+    }
+  }
   if (seen.size) steps.push({ k: 'recolour', tiles: [...seen].map(([id, t]) => ({ id, t })) });
 }
 
@@ -461,6 +476,7 @@ function cascade(S, steps, prefer = [], swipe = null, fire = [], chain = 1, calm
   }
 }
 /* ---------- finale ---------- */
+export const FINALE_WAVES = 4 * WAVE_CAP;   // waves one finale burst may play
 export const FINALE_BATCH = 5;   // spare moves turned special and fired together per round
 // After a win: fire every special left, then turn spare moves into random specials, up to FINALE_BATCH at a time, and fire them.
 // Refills are not damped (calm), so lucky lines are allowed. Precondition: won(S).
@@ -468,9 +484,11 @@ export function finale(S){
   const spare = S.moves; S.spare = spare; S.moves = 0;
   const steps = [{ k: 'finale' }];
   const burst = () => {
-    for (let n = 0; n < 500; n++) {   // cap: a pathological board cannot loop forever
+    // cap: a pathological board cannot loop forever; nor can a few-colour board where cascades keep making specials
+    // (a burst stops after FINALE_WAVES waves, leaving any specials that are left)
+    for (let n = 0, w0 = steps.length; n < 500; n++) {
       const cells = new Set(); S.grid.forEach((x, i) => { if (x && x.s) cells.add(i) });
-      if (!cells.size) return;
+      if (!cells.size || steps.slice(w0).filter(x => x.k === 'wave').length >= FINALE_WAVES) return;
       steps.push(wave(S, cells, new Set(), [], new Set(), 1)); gravity(S, steps, true);
       cascade(S, steps, [], null, [], 2, true);
     }

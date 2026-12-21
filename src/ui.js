@@ -226,7 +226,8 @@ const idAt = new Map();   // cell -> sprite id during animation
 // speed: a factor on every wait and on tile motion (the finale plays faster). skip stops at the next step.
 let pace = 1, skip = false, shown = null;   // shown: the HUD's score, moves and goal progress while a move animates
 async function animate(steps, speed = 1){
-  const wait = ms => sleep(ms / speed); pace = speed;
+  let fast = speed, waves = 0;   // past 5 waves in one move every wait and the tile motion speed up, so a capped move stays a few seconds
+  const wait = ms => sleep(ms / fast); pace = speed;
   idAt.clear(); for (const [id, p] of sprites) idAt.set(p.ty * S.n + p.tx, id);
   let inFinale = false;   // in the finale each convert step spends s.spent spare moves
   try { for (let j = 0; j < steps.length && !skip; j++) {
@@ -262,6 +263,7 @@ async function animate(steps, speed = 1){
     if (s.k === 'convert') { if (inFinale && shown) { shown.moves = Math.max(0, shown.moves - (s.spent ?? 1)); hud() } if (inFinale) for (const c of s.cells) { sprites.get(idAt.get(c.i)).s = c.s; await wait(50) }   // they light up one by one
       else { for (const c of s.cells) sprites.get(idAt.get(c.i)).s = c.s; if (s.cells.length) await wait(450) } }
     if (s.k === 'wave') {
+      fast = speed * Math.min(8, 1 + Math.max(0, ++waves - 5) / 1.5); pace = fast;
       const colOf = i => { const q = sprites.get(idAt.get(i)); return q && q.t >= 0 ? PAL.t[S.types[q.t]] : undefined };
       const cols = new Map(s.fired.map(f => [f.i, colOf(f.i)]));   // taken now: a special's own tile may pop before it fires
       const fire = f => flash(f.i, f.s, cols.get(f.i));

@@ -384,3 +384,44 @@ test('a normal 5-colour game never reaches WAVE_CAP waves', () => {
   assert.ok(all.length > 5);
   for (const steps of all) assert.ok(waves(steps) < WAVE_CAP);
 });
+
+import { tool, finale } from '../src/core.js';
+
+const row9 = tok => Array.from({ length: 9 }, () => tok).join(' ');
+const worst = (o, tok = 'A') => mk(Array.from({ length: 9 }, () => row9(tok)), { k: 2, moves: 5, goals: [{ kind: 'tiles', t: 0, need: 1e9, got: 0 }], ...o });
+
+test('worst case: an all-one-colour 2-colour board ends within WAVE_CAP + 1 waves, every seed and both refills', () => {
+  for (const nice of [false, true]) for (let seed = 1; seed <= 40; seed++) {
+    const S = worst({ seed, nice }), r = tool(S, 'hammer', 40);
+    assert.ok(waves(r.steps) <= WAVE_CAP + 1, `seed ${seed}: ${waves(r.steps)} waves`);
+    assert.equal(fg(S).length, 0, 'board settles without a match');
+  }
+});
+
+test('worst case with firewalled tiles in the way still ends', () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const S = mk(Array.from({ length: 9 }, (_, r) => Array.from({ length: 9 }, (_, c) => (r + c) % 4 === 0 ? 'A!' : 'A').join(' ')), { k: 2, moves: 5, seed, goals: [{ kind: 'tiles', t: 0, need: 1e9, got: 0 }] });
+    const r = tool(S, 'hammer', 40);
+    assert.ok(waves(r.steps) <= WAVE_CAP + 1, `seed ${seed}: ${waves(r.steps)} waves`);
+  }
+});
+
+test('a late recolour step names live tiles and changes their colour', () => {
+  let seen = 0;
+  for (let seed = 1; seed <= 40 && !seen; seed++) {
+    const S = worst({ seed }), before = new Map(S.grid.map(x => [x.id, x.t])), r = tool(S, 'hammer', 40);
+    for (const st of r.steps.filter(s => s.k === 'recolour')) {
+      seen++;
+      for (const x of st.tiles) { const live = S.grid.find(g => g?.id === x.id); if (live) assert.equal(live.t, x.t) }
+    }
+  }
+  assert.ok(seen, 'a recolour step shows up in the worst case');
+});
+
+test('the finale of a 2-colour board ends and leaves no match', () => {
+  for (let seed = 1; seed <= 10; seed++) {
+    const S = mk(Array.from({ length: 9 }, (_, r) => Array.from({ length: 9 }, (_, c) => 'AB'[(r * 3 + c) % 2] + ((r + c) % 5 === 0 ? 'h' : '')).join(' ')), { k: 2, moves: 9, seed, goals: [{ kind: 'tiles', t: 0, need: 0, got: 0 }] });
+    const r = finale(S);
+    assert.equal(fg(S).length, 0);
+  }
+});
