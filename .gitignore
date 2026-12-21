@@ -6,3 +6,4 @@ spike/
 .playwright-mcp/
 tmp/
 tools/.tune-state.json
+tools/.tune-state-*.json

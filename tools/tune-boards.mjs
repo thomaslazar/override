@@ -1,10 +1,12 @@
 // Sets each generated board's effort, dMin and dMax with the bot, and drops boards that will not balance.
-// node tools/tune-boards.mjs [--fields] [--names a,b] [--resume] [--dry]
+// node tools/tune-boards.mjs [--fields] [--names a,b] [--resume] [--dry] [--shard i/N | --merge N]
 // --fields: tune the box fields (src/generated-fields.js) instead of src/generated-boards.js; their levels start at
 // FIELD_FROM and their band starts at 0, so a field that balances at low d also serves chapter openings.
 // --names: tune only these templates (hand-made ones are reported, never written). --dry: write nothing.
 // Progress lives in tools/.tune-state.json (gitignored); --resume continues from it. Always pass --resume: a run
 // without it rewrites the state file with only the names it tunes.
+// --shard i/N: tune only the names at positions p % N === i, keep state in tools/.tune-state-<i>.json and never write
+// the library. --merge N: fold the N shard files into the state file and apply once. tools/tune-all.sh runs both.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { prepare, forget, pick, CAP } from '../src/bot.js';
 import { move, won, mulberry32, hash } from '../src/core.js';
@@ -20,7 +22,11 @@ const fields = has('--fields'), LIST = fields ? FIELDS : GENERATED, render = fie
 const dry = has('--dry'), names = has('--names') ? val('--names').split(',') : LIST.map(e => e[0]);
 // one state file for both libraries: g- and f- names never collide
 const STATE = new URL('./.tune-state.json', import.meta.url), FILE = new URL(`../src/generated-${fields ? 'fields' : 'boards'}.js`, import.meta.url);
-const state = has('--resume') && existsSync(STATE) ? JSON.parse(readFileSync(STATE, 'utf8')) : {};
+const [shardI, shardN] = has('--shard') ? val('--shard').split('/').map(Number) : [], sharded = shardN > 0;
+const shardFile = i => new URL(`./.tune-state-${i}.json`, import.meta.url);
+const SAVE = sharded ? shardFile(shardI) : STATE;
+const load = f => existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : {};
+const state = has('--resume') ? load(SAVE) : {};
 const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
 
 // up to 15 levels (11, or the tag's first level, to 400) in the board's band, spread evenly; an interior board only on its own size
@@ -108,10 +114,18 @@ function apply(){
   console.log(`wrote ${FILE.pathname}: ${out.length} boards kept, ${LIST.length - out.length} dropped`);
 }
 
-const save = () => writeFileSync(STATE, JSON.stringify(state));
+const save = () => writeFileSync(SAVE, JSON.stringify(state));
+if (has('--merge')) {
+  Object.assign(state, load(STATE));
+  for (let k = 0; k < +val('--merge'); k++) Object.assign(state, load(shardFile(k)));
+  writeFileSync(STATE, JSON.stringify(state));
+  apply();
+  process.exit(0);
+}
 let i = 0;
 for (const name of names) {
   i++;
+  if (sharded && (i - 1) % shardN !== shardI) continue;
   const t = TEMPLATES.find(x => x.name === name);
   if (!t || t.tags.includes('field') !== fields) { console.log(`${name}: no such ${fields ? 'field' : 'board'}`); continue }
   if (state[name]) { console.log(`[${i}/${names.length}] ${name} done (resumed)`); continue }
@@ -120,4 +134,4 @@ for (const name of names) {
   if (dry || r.hand) continue;
   state[name] = r; save();
 }
-if (!dry && names.some(n => state[n])) apply();
+if (!dry && !sharded && names.some(n => state[n])) apply();

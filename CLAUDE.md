@@ -31,6 +31,9 @@ Read before changing behaviour:
   that will not balance (hours for the whole library; progress in `tools/.tune-state.json`, gitignored; to retune a
   name, delete its entry first; always pass `--resume`, a run without it rewrites the state file with only the new
   names). `--fields` tunes the box fields in `src/generated-fields.js` instead.
+  `tools/tune-all.sh [--fields] [N=8]` runs the tuner in N parallel shards (`--shard i/N`, state in
+  `tools/.tune-state-<i>.json`, no library writes), then merges them (`--merge N`) into the state file and the library;
+  all 154 fields take about 6 min on 8 cores.
 - Box field library: `node tools/gen-fields.mjs [--seed N] [--count N | --checker N]` fills `src/generated-fields.js` up to `count`
   fields (default 150, the tuner may drop some; append-only) from the parts in `tools/fieldgen.mjs`; `--checker N` instead appends N pure checker fields.
 - Play log report: `node tools/plays.mjs <file> [file ...]` over logs exported from Settings, by level and by board.
