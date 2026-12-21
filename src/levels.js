@@ -199,7 +199,7 @@ export function makeAttempt(level, fails = 0, salt = 0, drop = 0, deal = 0, fb =
   // one kind (two from d 0.7) by level; 1 to 4 drops by difficulty and the template's effort, shared by the kinds (at least 1 each)
   let kinds = [];
   if (L?.exit.length) {
-    S.exit = L.exit;
+    S.exit = L.exit; S.entry = L.entry;   // drops appear only at entries (spawners whose straight fall reaches a drop point)
     S.drops = { every: tpl.every, wait: L.drops.length ? 0 : tpl.every };   // with none placed, a drop comes at the first refill
     kinds = [...new Set([...L.spawn ?? [], ...L.drops].map(x => x.d).filter(d => d >= 0))].sort();
     if (!kinds.length) kinds = Array.from({ length: p.d >= .7 ? 2 : 1 }, (_, j) => (level + j) % DROP_KINDS);

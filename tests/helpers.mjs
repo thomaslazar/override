@@ -1,11 +1,13 @@
-import { tile, dropTile } from '../src/core.js';
+import { tile, dropTile, isSpawner } from '../src/core.js';
+import { entries } from '../src/layouts.js';
 
 // Builds a state from rows of space-separated tokens:
 // 'A'..'F' colour 0..5, suffix 'h' | 'v' | 'b' | 'r' makes that special, suffix '!' locks it (firewall),
 // 'Z' zero-day, '#1'..'#3' encrypted cell with that many hits, '.' empty cell,
 // 'o' hole, '#B' block, suffix 'S' on a tile or '.' makes a spawner (then only marked cells spawn).
 // 'D0'..'D2' drop tile of that kind; suffix 'X' on any token makes a drop point.
-// o.tp: teleporter pairs [[ingress, egress]]; o.drops: drop schedule { every, wait }.
+// o.tp: teleporter pairs [[ingress, egress]]; o.drops: drop schedule { every, wait }; o.entry: drop entries
+// (default with o.drops: the spawners whose fall reaches a drop point, or every spawner on a board without one).
 export function mk(rows, o = {}){
   const h = rows.length, w = rows[0].trim().split(/\s+/).length, n = Math.max(w, h);
   const S = { v: 1, level: 1, fails: 0, salt: 0, drop: 0, n, k: o.k ?? 6, types: [0, 1, 2, 3, 4, 5, 6],
@@ -31,6 +33,7 @@ export function mk(rows, o = {}){
     if (m[3]) x.lock = true;
     S.grid[i] = x;
   }));
+  if (o.drops) S.entry = o.entry ?? (S.exit ? entries(S) : Array.from({ length: n * n }, (_, i) => i).filter(i => isSpawner(S, i)));
   return S;
 }
 export const ids = S => S.grid.map(x => x ? x.id : null);

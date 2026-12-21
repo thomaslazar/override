@@ -24,8 +24,9 @@ diagonal slides, matches and blasts keep to board adjacency. `validSave` checks 
 (a dead cell must be empty; spawners and teleporter cells are live, a spawner cell appears once, a
 teleporter cell once across all pairs, pairs are complete). `exit` (drop point cells, live, each once) and
 `drops` (`{ every, wait }`: a drop every `every` moves, `wait` counting moves since the last one; `every: 0`
-means the next comes once no drop is on the board) are optional too; `validSave` checks them, drop tiles
-and drop goals `{ kind: 'drop', d, need, got }`.
+means the next comes once no drop is on the board) are optional too, and so is `entry` (drop entry cells, live;
+set with `drops`); `validSave` checks them, drop tiles and drop goals `{ kind: 'drop', d, need, got }`. `fromSave` gives a
+save with `drops` but no `entry` (from before drop entries) every spawner as an entry.
 
 - **random**: `mulberry32`, `hash`, `rngFor`. No `Math.random` anywhere in `src/`.
 - **matching**: `findGroups` merges horizontal and vertical runs of 3+ and 2 x 2 squares of one colour
@@ -102,8 +103,8 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   drop point leaves, so a drop goes the moment it lands: an
   `{ k: 'exit', i, id, d, points, got }` step, its goal counts, `SCORE.exit` added flat (no chain factor),
   then gravity goes on and refills the cell. A spawner spawns a drop instead of a tile when one is due
-  (`dropDue`: by `S.drops`, of a kind the spawner allows, the first drop goal that still needs more than
-  the drops of its kind on the board); the drop goes to one of the empty spawners allowing its kind, evenly (each in
+  (`dropDue`: only on a drop entry (`S.entry`), by `S.drops`, of a kind the spawner allows, the first drop goal that still needs more than
+  the drops of its kind on the board); the drop goes to one of the empty entries allowing its kind, evenly (each in
   turn takes it with chance 1 / those still empty); a spawned drop resets `wait`. `move` adds 1 to `wait` per spent move.
   Roofed pockets stay empty. Encrypted cells and firewalled tiles never move. Damping at settle time:
   each tile spawned in a gravity call that ends up in a line keeps its colour with chance `DAMP` (0.2),
@@ -193,7 +194,7 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   template sets `n`, `w`, `h` (over `paramsFor`'s), `S.cell`, `S.spawn` and `S.tp` (when it has pairs). A plain
   rectangle gets `S.cell` with padding holes (right of `w`, below `h`); a plain square gets none. Plain patterns,
   pairs, firewall spots and the at most `w - 2` encrypted cells per row stay inside `w` x `h`. A template with
-  drop points also sets `S.exit`, `S.drops = { every, wait }` (`every` from the template; `wait` starts at
+  drop points also sets `S.exit`, `S.entry` (the layout's drop entries), `S.drops = { every, wait }` (`every` from the template; `wait` starts at
   `every`, so the first drop comes with the first refill, or 0 when the template places starting drops,
   which replace the dealt tiles on their cells), and one drop goal per kind, first in `goals`: the kinds its
   kind-limited spawners and starting drops name, else one kind (two from d 0.7) chosen by level. Their
@@ -347,10 +348,17 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   fed by its ingress only), an egress in a gravity loop (walking `above` up from it comes back to it;
   filling an empty board does not show a loop), a live cell that an
   empty board never fills by `gravity` (straight, through teleporters, or diagonal), no legal move after `fillBoard`,
-  on a board with drop points a spawner or starting drop with no path to one (`exitDistance`), and a box or cage
+  on a board with drop points a spawner or starting drop with no path to one (`exitDistance`) or a drop kind with no
+  drop entry that allows it (`no drop entry for kind <d>`; the kinds are those of `S0..S2` and `D0..D2`, else `any`), and a box or cage
   that can never be reached (`box r,c can never be reached`: a flood from every other live cell through live
   orthogonal neighbours, teleporters ignored, misses it; checked before the other checks can return early). The dummy
   board has no `drops` schedule, so nothing spawns drops while it settles.
+- `entries(layout)`: the drop entries, the spawner cells (marked or implicit, per `isSpawner`) whose straight fall
+  reaches a drop point: from a cell to the cell below that pulls from it (`above`), or from an ingress to its egress; no
+  swaps, no diagonals; it stops at a dead cell or the board edge. `parse` sets `entry` on a layout with drop points and
+  `makeAttempt` copies it to `S.entry`, so a funnel's side columns never get a fresh drop. It takes a layout or a
+  state (both have `n`, `cell`, `spawn`, `tp`, `exit`). `tools/drop-audit.mjs` lists each drop template's entries
+  and the ones that fail `check`.
 - `exitDistance(layout, swap = 1)`: cost from each cell to the nearest drop point (`Infinity`: none), cheapest
   paths back from the drop points: 1 per cell a drop falls (through teleporters), `swap` per swap with a
   live neighbour (any side).

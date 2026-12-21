@@ -386,18 +386,18 @@ export function gravity(S, steps, calm = false){
   return calm && !S.late ? undefined : damp(S, spawned, steps);
 }
 
-// The drop kind spawner i spawns now, or -1. Due every S.drops.every moves (S.drops.wait counts them), or with
+// The drop kind spawner i spawns now, or -1. Only drop entries (S.entry) take drops. Due every S.drops.every moves (S.drops.wait counts them), or with
 // every 0 once no drop is on the board; only a kind the spawner allows and the goals still need beyond the drops on the board.
-// The drop lands on one of the empty spawners that allow its kind, evenly: each in turn takes it with chance
+// The drop lands on one of the empty entries that allow its kind, evenly: each in turn takes it with chance
 // 1 / (those still empty), so a row-clearing worm does not always hand it to the leftmost spawner.
 function dropDue(S, i){
-  if (!S.drops) return -1;
+  if (!S.drops || !S.entry?.includes(i)) return -1;
   const on = S.grid.filter(isDrop);
   if (S.drops.every ? S.drops.wait < S.drops.every : on.length) return -1;
   const { d } = isSpawner(S, i);
   for (const g of S.goals) if (g.kind === 'drop' && (d < 0 || d === g.d) && g.got + on.filter(x => x.d === g.d).length < g.need) {
     let free = 0;
-    for (let j = 0; j < S.n * S.n; j++) { const sp = !S.grid[j] && isSpawner(S, j); if (sp && (sp.d < 0 || sp.d === g.d)) free++ }
+    for (const j of S.entry) { const sp = !S.grid[j] && isSpawner(S, j); if (sp && (sp.d < 0 || sp.d === g.d)) free++ }
     if (free > 1 && rngFor(S.seed, 17, S.spawns, i)() * free >= 1) return -1;
     S.drops.wait = 0;
     return g.d;
@@ -698,10 +698,13 @@ export function validSave(o){
   if (o.tp !== undefined && (!Array.isArray(o.tp) || !o.tp.every(p => Array.isArray(p) && p.length === 2 && p.every(liveCell))
     || new Set(o.tp.flat()).size !== o.tp.length * 2)) return false;
   if (o.exit !== undefined && (!Array.isArray(o.exit) || !o.exit.every(liveCell) || new Set(o.exit).size !== o.exit.length)) return false;
+  if (o.entry !== undefined && (!Array.isArray(o.entry) || !o.entry.every(liveCell))) return false;
   if (o.drops !== undefined && !(o.drops && int(o.drops.every, 0, 999) && int(o.drops.wait, 0, 1e9))) return false;
   if (!Array.isArray(o.goals) || !o.goals.length || o.goals.length > 3) return false;
   return o.goals.every(g => g && ['tiles', 'crack', 'firewall', 'drop'].includes(g.kind) && int(g.need, 1, 999) && int(g.got, 0, 1e9)
     && (g.kind !== 'tiles' || int(g.t, 0, o.k - 1)) && (g.kind !== 'drop' || int(g.d, 0, DROP_KINDS - 1)));
 }
 export const toSave = S => JSON.parse(JSON.stringify(S));
-export const fromSave = o => validSave(o) ? { ...JSON.parse(JSON.stringify(o)), score: o.score ?? 0 } : null;
+// a save from before drop entries (drops but no S.entry) keeps every spawner as an entry, so its drops still come
+export const fromSave = o => validSave(o) ? { ...JSON.parse(JSON.stringify(o)), score: o.score ?? 0,
+  ...(o.drops && !o.entry ? { entry: Array.from({ length: o.n * o.n }, (_, i) => i).filter(i => isSpawner(o, i)) } : {}) } : null;

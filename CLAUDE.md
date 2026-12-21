@@ -34,6 +34,8 @@ Read before changing behaviour:
   `tools/tune-all.sh [--fields] [N=8]` runs the tuner in N parallel shards (`--shard i/N`, state in
   `tools/.tune-state-<i>.json`, no library writes), then merges them (`--merge N`) into the state file and the library;
   all 154 fields take about 6 min on 8 cores.
+- Drop entry audit: `node tools/drop-audit.mjs [-v]` lists drop templates that fail `check` (a drop kind without a drop entry),
+  and with `-v` each board's entries / spawners (both mirrors).
 - Box field library: `node tools/gen-fields.mjs [--seed N] [--count N | --checker N]` fills `src/generated-fields.js` up to `count`
   fields (default 150, the tuner may drop some; append-only) from the parts in `tools/fieldgen.mjs`; `--checker N` instead appends N pure checker fields.
 - Play log report: `node tools/plays.mjs <file> [file ...]` over logs exported from Settings, by level and by board.

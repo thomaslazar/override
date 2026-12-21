@@ -1896,7 +1896,23 @@ export function parse(t, mirror = false){
   });
   const tp = Object.keys(ins).sort().map(k => [ins[k], outs[k] ?? -1]);
   for (const k of Object.keys(outs)) if (!(k in ins)) tp.push([-1, outs[k]]);
-  return { n, w, h, cell: cell.some(x => x) ? cell : undefined, spawn: spawn.length ? spawn : undefined, tp, exit, zone: zone.length ? zone : plain, drops, boxes, cages };
+  const L = { n, w, h, cell: cell.some(x => x) ? cell : undefined, spawn: spawn.length ? spawn : undefined, tp, exit, zone: zone.length ? zone : plain, drops, boxes, cages };
+  if (exit.length) L.entry = entries(L);
+  return L;
+}
+
+// Drop entries: the spawner cells (marked or implicit) whose straight fall ends at a drop point. The fall goes
+// to the cell below that pulls from it, or through a teleporter to its egress; no swaps, no diagonals. Works on a
+// parsed layout or a state (both have n, cell, spawn, tp, exit).
+export function entries(L){
+  const S = { n: L.n, cell: L.cell, spawn: L.spawn, tp: L.tp }, nn = L.n * L.n, out = [];
+  const below = i => { const j = S.tp?.find(x => x[0] === i)?.[1] ?? i + L.n; return j < nn && !dead(S, j) && above(S, j) === i ? j : -1 };
+  for (let s = 0; s < nn; s++) {
+    if (!isSpawner(S, s)) continue;
+    // a chain of distinct cells ends within nn steps (check() rejects gravity loops)
+    for (let j = s, k = 0; j >= 0 && k <= nn; j = below(j), k++) if (L.exit?.includes(j)) { out.push(s); break }
+  }
+  return out;
 }
 
 // Problems with a parsed layout, empty when it is fair: size, teleporter pairs complete, on live cells,
@@ -1942,6 +1958,9 @@ export function check(L){
     const dist = exitDistance(L);
     for (let i = 0; i < n * n; i++) if (isSpawner(S, i) && dist[i] === Infinity) out.push(`spawner ${i} never reaches a drop point`);
     for (const { i } of L.drops ?? []) if (dist[i] === Infinity) out.push(`drop ${i} never reaches a drop point`);
+    // a drop entry per drop kind the board uses (its typed spawners and starting drops, else any kind)
+    const entry = entries(L).map(i => isSpawner(S, i).d), kinds = [...new Set([...L.spawn ?? [], ...L.drops ?? []].map(x => x.d).filter(d => d >= 0))];
+    for (const d of kinds.length ? kinds : ['any']) if (!entry.some(e => e < 0 || e === d)) out.push(`no drop entry for kind ${d}`);
   }
   // S has no drops schedule, so no drop spawns while it settles
   gravity(S, [], true);
