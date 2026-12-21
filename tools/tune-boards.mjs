@@ -22,11 +22,14 @@ const fields = has('--fields'), LIST = fields ? FIELDS : GENERATED, render = fie
 const dry = has('--dry'), names = has('--names') ? val('--names').split(',') : LIST.map(e => e[0]);
 // one state file for both libraries: g- and f- names never collide
 const STATE = new URL('./.tune-state.json', import.meta.url), FILE = new URL(`../src/generated-${fields ? 'fields' : 'boards'}.js`, import.meta.url);
-const [shardI, shardN] = has('--shard') ? val('--shard').split('/').map(Number) : [], sharded = shardN > 0;
+const [shardI, shardN] = has('--shard') ? val('--shard').split('/').map(Number) : [], sharded = has('--shard');
+const bad = m => { console.error(m); process.exit(1) };
+if (sharded && !(Number.isInteger(shardI) && Number.isInteger(shardN) && shardN > 0 && shardI >= 0 && shardI < shardN)) bad(`bad --shard ${val('--shard')}, want i/N`);
+if (has('--merge') && !(Number.isInteger(+val('--merge')) && +val('--merge') > 0)) bad(`bad --merge ${val('--merge')}, want N`);
 const shardFile = i => new URL(`./.tune-state-${i}.json`, import.meta.url);
 const SAVE = sharded ? shardFile(shardI) : STATE;
 const load = f => existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : {};
-const state = has('--resume') ? load(SAVE) : {};
+const state = has('--resume') ? { ...(sharded ? load(STATE) : {}), ...load(SAVE) } : {};   // a shard also skips what the merged state holds
 const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
 
 // up to 15 levels (11, or the tag's first level, to 400) in the board's band, spread evenly; an interior board only on its own size
