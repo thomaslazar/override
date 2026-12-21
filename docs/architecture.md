@@ -158,7 +158,13 @@ save with `drops` but no `entry` (from before drop entries) every spawner as an 
   Square only before `SHAPES_FROM` (11, a breather, always a template); after it a template with
   chance .5 rising to .8 over the chapter, from those whose band holds `difficulty(level)`.
   Templates tagged `teleport` wait for `TP_FROM` (16, a breather, always a teleporter template), `drop` for `DROP_FROM` (21, a breather, always a drop template). Every 5th level
-  prefers the tags `walled`, `split`, `funnel` (or the given `tags`). `fb` 1: a template of a lower
+  prefers the tags `walled`, `split`, `funnel` (or the given `tags`). Before that, on an own pick (no `tags`): a drop slot
+  (`DROP_SHARE`, stream `rngFor(level, 32)`) prefers `drop`; else, from after `TP_FROM`, a teleporter slot (`TP_SHARE` .5,
+  stream `rngFor(level, 33)`) prefers `teleport` without drop boards (overload levels keep them), so the drop share stays.
+  Then a tall slot (`TALL_SHARE` .2, stream `rngFor(level, 34)`) keeps only boards of 11 to 13 rows when the pool has
+  any. Priority: overload, box field (replaces the template afterwards), drop, teleporter, the rest. Measured over
+  levels 1 to 300 (2026-12-21): teleporter boards 21 % of levels from 16, boards of 11 to 13 rows 25 %, drop boards
+  13 % of levels from 21. `fb` 1: a template of a lower
   band (smaller `dMin`), or the easiest one, among templates with the same drop-ness (a fallback never
   adds or removes a drop goal); `fb` 2: square.
 - Pick rules (`pickBoard`), from `SHAPES_FROM` on:
@@ -333,7 +339,13 @@ save with `drops` but no `entry` (from before drop entries) every spawner as an 
   `tower`, `letter`, `lanes`, `snake` are descriptive only (singular, one spelling each). Each was tuned by forcing it onto up to seven levels in its band
   (effort about effort x 90 / average ratio), then checked with `tools/sim.mjs 1-150`.
   Fourth library (30 boards from `docs/research/2026-11-25-board-generator-research.md`, tuned with `tune-boards --dry`):
-  offcut, flight, breach and others. 183 hand-made templates in all, then `checker`, the first box field (a
+  offcut, flight, breach and others. Fifth library (2026-12-21, level variety): 20 boards. Journeys (tag `journey`,
+  descriptive only, for measuring; with `teleport`): sections joined only by teleporters, holes or walls between them;
+  barge, junction, cloister, bells without drops, tiers, orbit, ladder, shaft, twin with drops (entries in the first
+  section, drop points in the last). Sorting boards: wishbone, tributary, prongs, trident (and twin): 2 or 3 drop
+  kinds, each kind's `S0`..`S2` entries in its own section, so it falls to its own drop points. Tall boards of 11 to
+  13 rows: lantern, monolith, spindle, colonnade, eaves, stovepipe, portal (a teleporter hole), with most journeys and
+  sorting boards also 11 to 13 rows. 203 hand-made templates in all, then `checker`, the first box field (a
   checker of 1- and 2-layer boxes under a free top row, beside three free columns; flippable).
   `TEMPLATES` is `HAND_MADE` followed by `GENERATED` (see Generated boards); `HAND` is the number of hand-made ones.
 - `parse(t, mirror)` gives `{ n, w, h, cell, spawn, tp, exit, zone, drops, boxes, cages }` (`boxes`: `[{ i, hp }]`,

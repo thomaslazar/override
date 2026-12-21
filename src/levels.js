@@ -53,6 +53,9 @@ export function paramsFor(level, fails = 0, drop = 0){
 /* ---------- boards ---------- */
 // First levels that may use templates, teleporter templates, drop templates (each first on a breather), box fields.
 export const DROP_SHARE = .33;   // of template slots from DROP_FROM, measured: drop levels are 10 to 16 % of levels 21 to 300
+// Of the other template slots from TP_FROM, the share that prefers teleporter boards; of all own template picks, the
+// share that prefers boards of 11 to 13 rows. Measured over levels 1 to 300: teleporter and tall levels (see docs/architecture.md).
+export const TP_SHARE = .5, TALL_SHARE = .2;
 export const SHAPES_FROM = 11, TP_FROM = 16, DROP_FROM = 21, FIELD_FROM = 26;
 const PATTERNS = ['ring', 'wall', 'cross', 'diagonal', 'pairs'], SPIKE_TAGS = ['walled', 'split', 'funnel'];
 
@@ -138,7 +141,11 @@ function pickBoard(level, fb, tags){
     // a drop slot: DROP_FROM, or DROP_SHARE of the other template slots from there (its own stream; not an overload level,
     // whose pool keeps its drop boards); other plain slots then draw no drop board, so the share stays what DROP_SHARE says
     const dropSlot = level === DROP_FROM || level > DROP_FROM && !overload(level) && rngFor(level, 32)() < DROP_SHARE;
-    tags ??= level === TP_FROM ? ['teleport'] : dropSlot ? ['drop'] : pos % 5 === 0 ? SPIKE_TAGS : [];
+    // then a teleporter slot (TP_SHARE of the rest from TP_FROM, own stream; no drop board, so the drop share stays),
+    // and on any own pick a tall slot (TALL_SHARE, own stream): boards of 11 to 13 rows where the pool has them
+    const auto = tags === undefined, tpSlot = auto && !dropSlot && level > TP_FROM && rngFor(level, 33)() < TP_SHARE;
+    tags ??= level === TP_FROM || tpSlot ? ['teleport'] : dropSlot ? ['drop'] : pos % 5 === 0 ? SPIKE_TAGS : [];
+    if (tpSlot && level >= DROP_FROM && !overload(level)) pool = pool.filter(t => !t.tags.includes('drop'));
     const tagged = pool.filter(t => t.tags.some(x => tags.includes(x)));
     if (tagged.length) pool = tagged;
     // forced picks (tags) use hand-made and generated boards together; others take a hand-made one 1 in 3, or the other pool when one is empty
@@ -146,6 +153,7 @@ function pickBoard(level, fb, tags){
       if (level >= DROP_FROM && !overload(level)) pool = pool.filter(t => !t.tags.includes('drop'));
       const own = pool.filter(t => t.tags.includes('gen') === hand >= 1 / 3); if (own.length) pool = own;
     }
+    if (auto && rngFor(level, 34)() < TALL_SHARE) { const tall = pool.filter(t => t.rows.length >= 11); if (tall.length) pool = tall }
     if (!pool.length) return square;
     const before = prior.template, left = fresh(pool, before);
     let t = left[Math.floor(pick * left.length)];
