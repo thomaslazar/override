@@ -400,7 +400,13 @@ save with `drops` but no `entry` (from before drop entries) every spawner as an 
   (`fb` 2).
 - `prepare(level, fails, pick)`: the first call for a level runs `search`. Then the bot plays `DEALS` (12) seeded tile boards
   (deals) of that layout once each; the easiest and the hardest are dropped, the median sets `need` for every attempt
-  of the level, and up to `KEEP` (10) deals are kept. `{salt, drop, fb, need, deals}` is memoised (last 8 levels). An
+  of the level, and up to `KEEP` (10) deals are kept. Work budget: `work` counts the steps of every candidate move
+  `pick` simulates (seeded, no clock). A pick stops trying candidates past `PICK_WORK` (3000, above any normal pick,
+  measured max about 2400) and keeps the best so far. A preparation starts another game (search run or deal) only
+  while its work plus its costliest game so far stays within `PREP_WORK` (150000, about 2 to 3 s in node); the first
+  game always plays, a salt then takes the finished runs it has, a template stops trying salts, and fewer deals set
+  `need`. Cascade-heavy levels (2-colour overload on big boards: up to 110 s before) stay under about 3 s; on levels
+  1 to 300 six needs moved by one move. `{salt, drop, fb, need, deals}` is memoised (last 8 levels). An
   attempt plays `deals[pick % deals.length]` on board `fb` with `limitFor(need, fails, difficulty(level))` (plus `OVER_SPARE` on an overload level), so the move count only changes by the fail
   easing. The bot plays with `nice` off.
 
