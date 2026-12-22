@@ -16,6 +16,12 @@ export const clampLevel = (v, max, fallback) => {
   return String(v).trim() === '' || !Number.isFinite(n) ? fallback : Math.min(max, Math.max(1, n));
 };
 export const breather = level => { const { pos } = chapterOf(level); return pos > 1 && pos % 5 === 1 };
+// the sim's balance band: need / target (8 + 14 d) outside 70 to 140 % is off target
+export const balance = (level, need) => {
+  if (!need) return null;
+  const r = need / Math.round(8 + 14 * difficulty(level));
+  return r > 1.4 ? 'hard' : r < .7 ? 'easy' : null;
+};
 // Ramp over the chapter from its base to 0.85, +0.1 on every 5th level, -0.1 on the level after.
 export function difficulty(level){
   const { n, pos } = chapterOf(level), base = Math.min(.25, .05 * (n - 1));

@@ -7,7 +7,7 @@ import { songFor, trackOf, BLOCK, STEPS, GUITAR, barPlan } from './music.js';
 import * as SND from './audio.js';
 import { PLAYS_MAX, logFrom, attemptOf, startAttempt, resume, logMove, logShop, logWallet, logPayout, logContinue, entryOf, close, setOn, trim, fileOf } from './plays.js';
 import { cardsFor, unseen, markSeen, fresh } from './seen.js';
-import { chapterOf, MAX_LEVEL, clampLevel } from './levels.js';
+import { chapterOf, MAX_LEVEL, clampLevel, balance } from './levels.js';
 import { TUT_FREE, TUT_SWAP, tutorialBoard } from './tutorial.js';
 
 const $ = s => document.querySelector(s);
@@ -141,6 +141,7 @@ async function brief(level, fails, saved){
     $('#sheet').classList.add('brief');
     const goB = $('#card .btn'); $('#card').insertBefore(info, goB);
     if (!s) { info.append(el('p', t('preparing'), 'preparing')); goB.disabled = true; return }
+    const mark = el('span'); balMark(mark, level, s.need); $('#card h2').append(' ', mark);
     const goals = el('div', null, 'goals');
     for (const goal of s.goals) { const d = el('span', null, 'goal'); d.append(icon(goal, s.types), String(goal.need)); goals.append(d) }
     info.append(goals, el('p', t('briefMoves', { n: s.moves })), gearBox(gear, on, show));
@@ -803,10 +804,17 @@ const itemName = id => ({ worm: t('itemWorm'), bomb: t('itemBomb'), rocket: t('i
   hammer: t('itemHammer'), swap: t('itemSwap'), cut: t('itemCut') })[id];
 const itemText = id => ({ worm: t('aboutWorm'), bomb: t('aboutBomb'), rocket: t('aboutRocket'), zero: t('aboutZero'), moves: t('aboutMoves'),
   hammer: t('aboutHammer'), swap: t('aboutSwap'), cut: t('aboutCut') })[id];
+// playtest marker (Settings): red dot when the bot needs over 140 % of the level's target, green under 70 %
+function balMark(mark, level, need){
+  const bal = level && store.get('override-balance') === '1' && balance(level, need);
+  mark.textContent = bal ? '●' : ''; mark.className = 'bal ' + (bal || ''); mark.title = bal === 'hard' ? t('balanceHard') : bal ? t('balanceEasy') : '';
+  if (bal) mark.setAttribute('aria-label', mark.title); else mark.removeAttribute('aria-label');
+}
 function hud(){
   $('#deckName').textContent = t('deck'); $('#patrolLabel').textContent = t('patrol'); $('#menuBtn').textContent = t('menu'); $('#wip').textContent = t('wip'); $('#log3').textContent = t('logInject');
   $('#turnText').textContent = t('turnPhone');
   $('#levelLabel').textContent = tut ? '' : t('level', { c: chapterOf(S.level).n, n: S.level });
+  balMark($('#balMark'), !tut && S.level, S.need);
   // the tutorial hides the tools and the menu, and the goals and patrol until step e
   for (const [q, off] of [['#tools', tut], ['#menuBtn', tut], ['#score', tut], ['#goals', tut && tut.step !== 'e'], ['#patrol', tut && tut.step !== 'e']]) $(q).style.visibility = off ? 'hidden' : '';
   const el = $('#goals'); el.textContent = '';
@@ -989,7 +997,10 @@ function renderMenu(){
       if (on && !plog.id) plog.id = [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join('');
       setOn(plog, on); if (on) logStart(true); savePlays(); renderMenu();
     }, on === plog.on ? 'on' : ''));
-    body.append(lseg);
+    body.append(lseg, el('label', t('balanceMarker')), el('p', t('balanceMarkerText')));
+    const bseg = el('div', null, 'seg'), bon = store.get('override-balance') === '1';
+    for (const [on, l] of [[false, t('off')], [true, t('on')]]) bseg.append(btn(l, () => { store.set('override-balance', on ? '1' : '0'); hud(); renderMenu() }, on === bon ? 'on' : ''));
+    body.append(bseg);
     if (plog.on) body.append(el('p', t('playLogCount', { n: plog.attempts.length })), btn(t('playLogDownload'), downloadLog));
     if (plog.attempts.length) body.append(btn(t('playLogClear'), () => confirmSheet(t('playLogClearAsk'), () => { plog.attempts = plog.attempts.filter(x => plog.on && x === openAttempt()); savePlays(); renderMenu() })));
   }
