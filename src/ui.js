@@ -6,7 +6,7 @@ import { paletteFor } from './palette.js';
 import { songFor, trackOf, BLOCK, STEPS, GUITAR, barPlan } from './music.js';
 import * as SND from './audio.js';
 import { PLAYS_MAX, logFrom, attemptOf, startAttempt, resume, logMove, logShop, logWallet, logPayout, logContinue, entryOf, close, setOn, trim, fileOf } from './plays.js';
-import { cardsFor, unseen, markSeen, fresh } from './seen.js';
+import { cardsFor, cellsFor, unseen, markSeen, fresh } from './seen.js';
 import { chapterOf, MAX_LEVEL, clampLevel, balance } from './levels.js';
 import { TUT_FREE, TUT_SWAP, tutorialBoard } from './tutorial.js';
 
@@ -72,6 +72,7 @@ const bestOf = level => Number.isInteger(bests[level]) && bests[level] >= 0 ? be
 const fmt = n => String(n);
 // Cred and stock: { cred, items }, validated by deckFrom (junk gives the starter set). Saved on every change.
 let deck; try { deck = deckFrom(JSON.parse(store.get('override-deck'))) } catch { deck = deckFrom(null) }
+let cards = [];   // first-time cards still to show on this level, the first one open
 let seen = []; try { const o = JSON.parse(store.get('override-seen')); if (Array.isArray(o)) seen = o.filter(x => typeof x === 'string') } catch {}
 const saveSeen = () => store.set('override-seen', JSON.stringify(seen));
 export const saveDeck = () => store.set('override-deck', JSON.stringify(deck));
@@ -114,7 +115,7 @@ function load(){
 // deal). Gear switched on is per visit and never saved: paid and taken from stock on Start.
 let stuck;
 async function brief(level, fails, saved){
-  busy = true; closeSheets(); clearTimeout(stuck);
+  busy = true; closeSheets(); clearTimeout(stuck); cards = []; coach();
   const pick = saved ?? pickFor(level); planned.delete(level);
   store.set('override-v1', JSON.stringify({ level, fails, pick }));
   const gear = gearFor(level), on = new Set();
@@ -152,8 +153,7 @@ async function brief(level, fails, saved){
   show();
   stuck = setTimeout(failed, 20000);   // never hang on the start screen: offer a reload instead
   s = await want(level, fails, pick); clearTimeout(stuck);
-  const ids = unseen(fresh(cardsFor(s, deck.items, gear), topWon()), seen);
-  ids.length ? showCards(ids, show) : show();
+  show();
 }
 // The three gear slots: tap to switch on or off. A slot not in stock shows its price and switches on only while
 // the cred covers every switched-on slot that must be paid.
@@ -204,6 +204,7 @@ function start(){
   sync(); fit(); hud(); unlockScene(false); playLevel();
   prefetch(S.level, S.fails, Number.isInteger(S.pick) ? S.pick : 0);
   if (won(S)) win(); else if (lost(S)) lose(true);
+  else { cards = unseen(fresh(cardsFor(S), topWon()), seen); coach() }
 }
 
 /* ---------- view model ---------- */
@@ -369,11 +370,11 @@ $('#sheet').addEventListener('pointerdown', () => countUp?.());
 function win(){
   unlockScene(true);
   // paid once: from the previous best, stored together with the new best, so a reload of a won level pays 0
-  const prev = bestOf(S.level), won = topWon(), end = S.score, got = payout(end, prev), loot = prev === null ? lootFor(S.level) : null;
+  const prev = bestOf(S.level), end = S.score, got = payout(end, prev), loot = prev === null ? lootFor(S.level) : null;
   bests[S.level] = Math.max(prev ?? 0, end); deck.cred += got; if (loot) add(deck, loot);
   store.set('override-best', JSON.stringify(bests)); saveDeck(); hud();
   if (plog.on) { logPayout(plog, S.level, got, loot, deck.cred); savePlays() }
-  showCards(unseen(fresh(got > 0 ? ['cred'] : [], won), seen), () => winSheet(got, loot, prev, end));
+  winSheet(got, loot, prev, end);
 }
 function winSheet(got, loot, prev, end){
   const text = t('winText', { n: S.spare ?? S.moves }) + (chapterOf(S.level + 1).pos === 1 ? ' ' + t('winChapter', { n: chapterOf(S.level + 1).n }) : '');
@@ -396,7 +397,7 @@ function winSheet(got, loot, prev, end){
   requestAnimationFrame(tick);
 }
 function lose(){
-  showCards(unseen(['continue'], seen), loseSheet);
+  loseSheet();
 }
 function loseSheet(){
   const price = continuePrice(S.cont ?? 0);
@@ -724,6 +725,11 @@ function frame(ts){
       drawTile(p, (p.x + (w?.[0] ?? 0)) * cs + cs / 2, (p.y + (w?.[1] ?? 0)) * cs + cs / 2);
       if (cut) g.restore();
     }
+    if (cards.length && !tut) {   // the open card's cells pulse (reduced motion: steady)
+      g.save(); g.strokeStyle = PAL.sel; g.lineWidth = 3; g.globalAlpha = RM ? .9 : .55 + .45 * Math.sin(ts / 180);
+      for (const i of cellsFor(S)[cards[0]] ?? []) g.strokeRect(i % n * cs + 2, Math.floor(i / n) * cs + 2, cs - 4, cs - 4);
+      g.restore();
+    }
     if (hint && RM) { g.strokeStyle = PAL.sel; g.lineWidth = 2.5; g.setLineDash([5, 4]); for (const i of hint) g.strokeRect(i % n * cs + 2, Math.floor(i / n) * cs + 2, cs - 4, cs - 4); g.setLineDash([]) }
     if (armed === 'cut' && press && press.p >= 0) { const r = Math.floor(press.p / n), c = press.p % n; g.save(); g.globalAlpha = .22; g.fillStyle = PAL.sel; for (let k = 0; k < (cutDir === 'h' ? S.w : S.h); k++) { const x = cutDir === 'h' ? k : c, y = cutDir === 'h' ? r : k; if (!dead(S, y * n + x)) g.fillRect(x * cs, y * cs, cs, cs) } g.restore() }
     fx = fx.filter(f => {
@@ -851,13 +857,6 @@ function showSheet(title, text, buttons, dismiss, art){
     b.onclick = () => { closeSheet(); fn() }; card.append(b);
   }
   $('#sheet').classList.add('on');
-}
-// First-time cards: one sheet each, marked seen as shown (a reload never repeats one), then `then()`.
-function showCards(ids, then){
-  if (!ids.length) return then();
-  const [id, ...rest] = ids;
-  seen = markSeen(seen, [id]); saveSeen();
-  showSheet(t(`card_${id}`), t(`card_${id}_text`), [[t('gotIt'), () => showCards(rest, then), true]]);
 }
 // win art: an ASCII padlock that clicks open and colour-cycling block letters (art, not text: no translation)
 const PWNED = [' ██████  ██     ██ ███    ██ ███████ ██████  ', ' ██   ██ ██     ██ ████   ██ ██      ██   ██ ', ' ██████  ██  █  ██ ██ ██  ██ █████   ██   ██ ', ' ██      ██ ███ ██ ██  ██ ██ ██      ██   ██ ', ' ██       ███ ███  ██   ████ ███████ ██████  '];
@@ -1028,7 +1027,7 @@ async function share(){
 // Steps a, c, d take one guided swap; b and free take TUT_FREE moves on the board left behind; e is a small level.
 // Nothing is saved, logged or paid. Done or Skip marks it done and calls back().
 function tutorial(back){
-  closeSheets(); tut = { step: 'a', count: 0, back }; tutLoad('a');
+  closeSheets(); cards = []; tut = { step: 'a', count: 0, back }; tutLoad('a');
 }
 async function tutLoad(step){
   busy = true;
@@ -1050,14 +1049,20 @@ function tutMoved(){
 function tutEnd(){
   if (busy) return;   // not mid-move: the move's end would run on the game it hands back to
   store.set('override-tutorial', '1');
-  seen = markSeen(seen, ['tiles']); saveSeen(); unlockScene(false);
+  unlockScene(false);
   const { back } = tut; tut = null; coach(); cv.classList.remove('fade'); back();
 }
 const TUT_TEXT = { a: () => t('tutA'), b: () => t('tutB'), c: () => t('tutC'), free: () => t('tutFree'), d: () => t('tutD'), e: () => t('tutE') };
 const TUT_PATS = [['worm', o => t('tutPat4', o)], ['bomb', o => t('tutPatL', o)], ['rocket', o => t('tutPatSq', o)], ['zero', o => t('tutPat5', o)]];
 // the step's line above the board (it takes its own room, so it never covers the tiles), Skip or, at the end, Jack in
 function coach(){
-  const c = $('#coach'); c.hidden = !tut; if (!tut) return c.replaceChildren();
+  const c = $('#coach'); c.hidden = !tut && !cards.length;
+  if (!tut && cards.length) {   // a first-time card: marked seen as shown (a reload never repeats it); the board waits for Got it
+    const id = cards[0]; seen = markSeen(seen, [id]); saveSeen();
+    const p = el('p'); p.append(el('b', t(`card_${id}`)), ' ' + t(`card_${id}_text`));
+    return c.replaceChildren(p, btn(t('gotIt'), () => { cards.shift(); idle(); coach() }, 'btn main'));
+  }
+  if (!tut) return c.replaceChildren();
   const done = tut.step === 'e' && won(S);
   c.replaceChildren(el('p', done ? t('tutDone') : TUT_TEXT[tut.step]()));
   if (tut.step === 'c') {
@@ -1078,7 +1083,7 @@ function wiggle(ts){
   m.set(S.grid[a].id, [dx, dy]); m.set(S.grid[b].id, [-dx, -dy]);
   return m;
 }
-const blocked = () => busy || performance.now() < grace || !S || $('#sheet').classList.contains('on') || !$('#menu').hidden;
+const blocked = () => busy || cards.length > 0 || performance.now() < grace || !S || $('#sheet').classList.contains('on') || !$('#menu').hidden;
 const cellAt = e => { const b = cv.getBoundingClientRect(), r = Math.floor((e.clientY - b.top - M) / cs), c = Math.floor((e.clientX - b.left - M) / cs); return r >= 0 && c >= 0 && r < S.h && c < S.w && !dead(S, r * S.n + c) ? r * S.n + c : -1 };
 const adjacent = (a, b) => Math.abs(Math.floor(a / S.n) - Math.floor(b / S.n)) + Math.abs(a % S.n - b % S.n) === 1;
 cv.onpointerdown = e => { idle(); if (blocked()) return; const p = cellAt(e); if (p < 0) return; press = { p, x: e.clientX, y: e.clientY, id: e.pointerId }; cv.setPointerCapture(e.pointerId) };

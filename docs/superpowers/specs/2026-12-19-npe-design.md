@@ -72,6 +72,12 @@ Entry points:
 
 ## First-time screens
 
+> Changed 2026-12-22 by the owner: only board mechanics keep a card (encrypted cells, firewalls, drops with their
+> exits as one card, teleporters, holes, walls, spawn points, box fields). Item, tool, gear, cred, continue, overload and
+> tile goal cards are gone as self-explanatory. The cards show in the strip above the board once the level is loaded,
+> with the cells they are about highlighted, and the board waits for Got it. The three-per-level cap is gone (no level
+> has more than two). See `docs/architecture.md`.
+
 A card (the existing sheet) shown once per thing; the set of things seen is stored in `override-seen`
 (a new `override-` key), cleared by Start over. The card has a title, one or two lines and an OK button.
 

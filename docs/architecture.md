@@ -548,18 +548,20 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   other swap, a special's double tap included. After each successful move `tutMoved()` replaces win and loss: a
   guided step moves on, `b` and `free` move on after `TUT_FREE` moves, `b`, `free` and `d` load the next step's
   board (`tutLoad`: the canvas fades out 200 ms, `#board.fade`; reduced motion instant), `e` opens the lock and
-  shows "That’s the basics. Jack in." with a Jack in button on a win, and restarts on a loss. No first-time cards (Done or Skip marks the `tiles` card seen, as step e taught it; the score line is hidden),
+  shows "That’s the basics. Jack in." with a Jack in button on a win, and restarts on a loss. No first-time cards (the score line is hidden),
   payout, best score or play log. Jack in or Skip (`tutEnd`) stores `override-tutorial` = `'1'` and calls `back()`.
-- First-time cards (`src/seen.js`, `override-seen`: JSON list of card ids, filtered to strings on load). `cardsFor(S, items, offers)`
-  returns the `CARD_IDS` that apply to a level start: goal kinds (`tiles`, `crack`, `firewall`, `drop`), `exit`, `teleport`, visible
-  holes only (inside `w` x `h`), `wall`, `spawn`, `field` (board `f-*`), `overload` (`S.over`), tools in stock (`hammer`, `swap`, `cut`) and the gear offered
-  (`worm`, `bomb`, `rocket`, `zero`, `moves`). `fresh(ids, won)` drops ids whose `INTRO` level (the first level
-  that card can show on, checked against `makeAttempt` by a test) is at or below `won`, the highest level in `override-best`: a player
-  who has won past it has met the thing. `unseen(ids, seen, max = 3)` drops seen ids and caps at 3; `markSeen` adds ids.
-  `brief()` shows them after the attempt is ready (`want` answered), before the start screen's Start enables: `showCards` is a
-  chain of sheets with Got it, each id marked seen and saved when shown. Two more fire in play: `continue` before the loss sheet
-  on the first loss, `cred` before the win sheet on the first paid win (payout above 0). Copy is `card_<id>` and `card_<id>_text` in `lang/`.
-  Start over clears `override-seen` with `override-tutorial`.
+- First-time cards (`src/seen.js`, `override-seen`: JSON list of card ids, filtered to strings on load). Only board mechanics
+  have cards (`CARD_IDS`: `crack`, `firewall`, `drop` (drops and their exits), `teleport`, `hole`, `wall`, `spawn`, `field`);
+  items, tools, cred, the continue and overload are self-explanatory. `cellsFor(S)` maps each id to the cells it is about
+  (encrypted cells for a crack goal, firewalled tiles for a firewall goal, drops and exits, both ends of each teleporter, visible
+  holes only (inside `w` x `h`), walls, spawners, encrypted cells on a box field `f-*`); `cardsFor(S)` returns the ids with cells.
+  `fresh(ids, won)` drops ids whose `INTRO` level (the first level that card can show on, checked against `makeAttempt` by a test)
+  is at or below `won`, the highest level in `override-best`: a player who has won past it has met the thing. `unseen(ids, seen)`
+  drops seen ids; `markSeen` adds ids. In a fresh run no level has more than two (16: teleporters and spawn points).
+  `start()` queues them (`cards`) once the board is shown; `coach()` shows the first in the strip above the board (`#coach`, the
+  tutorial's line) with Got it, marked seen and saved when shown, while the draw loop outlines its cells (pulsing; reduced motion
+  steady) and `blocked()` holds the board's input. `brief()` and `tutorial()` clear the queue. Copy is `card_<id>` and
+  `card_<id>_text` in `lang/`. Start over clears `override-seen` with `override-tutorial`.
   The NPE files `src/tutorial.js` and `src/seen.js` are in `SHELL`; `CACHE` is `override-12`.
 - Patrol warnings: at 25 % of the limit or fewer the move count turns amber and larger and the board canvas
   glows amber (`#board.warn`); at 3 or fewer both turn red and pulse (`.low`; reduced motion: steady). Crossing
