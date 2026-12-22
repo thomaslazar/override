@@ -564,7 +564,7 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   bumps `S.cont` (saved, `validSave` checks 0 to 99), charges the deck, reopens the log attempt) and
   the confirmations. The menu has tabs Run (level picker up to the best level, or `MAX_LEVEL` 9999 on
   a local build, via `clampLevel` in `src/levels.js`; best level; Restart level; Replay tutorial; Start over, a full reset that removes `override-v1`, `override-run`, `override-best`, `override-deck`, `override-seen` and `override-tutorial` and reloads, so the tutorial runs next; settings and the play log stay), Settings
-  (language, colours standard/colour-blind, Play log: on/off, attempts count, Download log, Clear log;
+  (language, colours standard/colour-blind, Balance marker: on/off, `override-balance`, a red dot after the level number on the start screen and in the log line when `balance(level, S.need)` in `src/levels.js` says the bot needs over 140 % of the target 8 + 14 d, green under 70 %, the sim's band; Play log: on/off, attempts count, Download log, Clear log;
   `override-plays`, opt-in, `src/plays.js`; an attempt records the board name and its goals, with `t` for a tile
   goal and `d` for a drop goal, `gear` (applied ids), `limit` (the bot's, `S.base`) and `extra` (moves gear added), `cont` (continues bought; the attempt reopens, `left` null, until it ends again),
   money: `wallet` (`{cred, items}` after gear is paid, nonzero stock), `bought` (gear paid with cred), `shop` (shop buys since

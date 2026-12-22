@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { dropPlan, forceBoard, overload, KGOAL, OVER_GOAL, chapterOf, difficulty, breather, paramsFor, makeAttempt, GOAL, TALL_CELLS, ENC_FROM, FW_FROM, MAX_LEVEL, clampLevel, boardFor, SHAPES_FROM, TP_FROM, DROP_FROM, FIELD_FROM } from '../src/levels.js';
+import { balance, dropPlan, forceBoard, overload, KGOAL, OVER_GOAL, chapterOf, difficulty, breather, paramsFor, makeAttempt, GOAL, TALL_CELLS, ENC_FROM, FW_FROM, MAX_LEVEL, clampLevel, boardFor, SHAPES_FROM, TP_FROM, DROP_FROM, FIELD_FROM } from '../src/levels.js';
 import { findGroups, hasMove, validSave, isSpawner } from '../src/core.js';
 import { parse, TEMPLATES, MIN_SIDE, MAX_W, MAX_H } from '../src/layouts.js';
 
@@ -575,4 +575,12 @@ test('plain tall boards: 11 to 13 rows on 0.15 to 0.35 of levels 11 to 600, neve
   const share = Array.from({ length: 590 }, (_, i) => i + 11).filter(tall).length / 590;
   assert.ok(share >= .15 && share <= .35, `share ${share}`);
   for (let l = 1; l <= 600; l++) { const { w, h } = paramsFor(l); assert.ok(w >= MIN_SIDE && w <= MAX_W && h >= MIN_SIDE && h <= MAX_H); }
+});
+
+test('balance marks need outside 70 to 140 % of the target', () => {
+  const target = Math.round(8 + 14 * difficulty(50));
+  assert.equal(balance(50, target), null);
+  assert.equal(balance(50, Math.ceil(target * 1.45)), 'hard');
+  assert.equal(balance(50, Math.floor(target * .65)), 'easy');
+  assert.equal(balance(50, undefined), null);
 });

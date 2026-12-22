@@ -35,6 +35,8 @@ body{
 #log{font:11px/1.35 var(--mono);color:#6fcf94;opacity:.85}
 #log>div::before{content:"> "}
 #log #levelLabel{color:var(--amber)}
+.bal.hard{color:#ff5a5a}
+.bal.easy{color:#4dff88}
 @media (max-height:620px){#log{display:none}}
 #log3::after{content:"_";animation:blink 1s steps(2) infinite}
 #hud{display:flex;justify-content:space-between;align-items:center;gap:8px;font:13px var(--mono);color:var(--ink);margin-top:auto}
