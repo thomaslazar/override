@@ -45,13 +45,29 @@ test('spare moves with no plain movable tile are skipped', () => {
   assert.deepEqual(finale(S).steps, [{ k: 'finale' }, { k: 'convert', cells: [], spent: 3 }]);
   assert.equal(S.spare, 3); assert.equal(S.moves, 0);
 });
-test('finale refills are not damped', () => {
+const linedOf = k => {
   let lined = 0;
   for (let seed = 1; seed <= 200; seed++) {
+    const S = mk(plain(5), { k, seed, goals: won1, moves: 3 });
+    const steps = finale(S).steps;
+    if (steps.some((s, i) => s.k === 'wave' && !s.fired.length && steps[i - 1]?.k === 'fall')) lined++;
+  }
+  return lined;
+};
+test('few colours: finale refills are damped and finale matches make no specials', () => {
+  for (let seed = 1; seed <= 50; seed++) {
     const S = mk(plain(5), { k: 3, seed, goals: won1, moves: 3 });
+    assert.ok(finale(S).steps.every(s => s.k !== 'wave' || !s.created.length));
+  }
+  assert.ok(linedOf(3) < linedOf(5));
+});
+test('finale refills are not damped from 5 colours', () => {
+  let lined = 0;
+  for (let seed = 1; seed <= 200; seed++) {
+    const S = mk(plain(5), { k: 5, seed, goals: won1, moves: 3 });
     const steps = finale(S).steps;
     // a wave that fires nothing follows a fall only when a refill made a line
     if (steps.some((s, k) => s.k === 'wave' && !s.fired.length && steps[k - 1]?.k === 'fall')) lined++;
   }
-  assert.ok(lined > 100);   // damped refills give about 40 of 200, undamped about 170
+  assert.ok(lined > 60);   // undamped about 89 of 200 on 5 colours; damped 3 colours give 7
 });

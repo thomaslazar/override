@@ -264,12 +264,15 @@ function area(S, i, x, cells, taken){
   const t = x.target ?? randomColour(S, x.id);   // zero-day: the swapped tile's colour, else a random one
   return range(0, n * n).filter(j => S.grid[j] && S.grid[j].s !== 'z' && S.grid[j].t === t);
 }
-export const SCORE = { exit: 200, tile: 10, crack: 20, unlock: 30, create: 50, fire: 50, zero: 100, chainCap: 5 };
-export function pointsOf(step, chain){
-  const zeros = step.fired.filter(f => f.s === 'z').length;
-  return Math.min(chain, SCORE.chainCap) * (SCORE.tile * step.cleared.length + SCORE.crack * step.cracked.length
+export const SCORE = { exit: 200, tile: 10, crack: 20, unlock: 30, create: 50, fire: 50, zero: 100 };
+// By colour count: [chain factor cap, score factor]. Fewer colours cascade more, so they score less per wave;
+// 6 colours (the hardest levels) score the most.
+export const BY_COLOURS = { 2: [1, .15], 3: [2, .4], 4: [3, .6], 5: [5, 1], 6: [5, 2] };
+export function pointsOf(step, chain, k = 5){
+  const zeros = step.fired.filter(f => f.s === 'z').length, [cap, f] = BY_COLOURS[k] ?? BY_COLOURS[5];
+  return Math.round(f * Math.min(chain, cap) * (SCORE.tile * step.cleared.length + SCORE.crack * step.cracked.length
     + SCORE.unlock * step.unlocked.length + SCORE.create * step.created.length
-    + SCORE.fire * (step.fired.length - zeros) + SCORE.zero * zeros);
+    + SCORE.fire * (step.fired.length - zeros) + SCORE.zero * zeros));
 }
 // `t`: the colour for 'tiles', the drop kind for 'drop'.
 function bump(S, kind, t){ for (const g of S.goals) if (g.kind === kind && (kind === 'tiles' ? g.t === t : kind !== 'drop' || g.d === t)) g.got++ }
@@ -317,7 +320,7 @@ function wave(S, cells, matched, creates, fired = new Set(), chain = 1){
     if (old) { if (old.s !== 'z') bump(S, 'tiles', old.t); step.cleared.push({ i: c.i, id: old.id }) }
     const x = tile(S, c.t, c.s); S.grid[c.i] = x; step.created.push({ i: c.i, tile: { ...x } });
   }
-  step.points = pointsOf(step, chain); S.score = (S.score ?? 0) + step.points;
+  step.points = pointsOf(step, chain, S.k); S.score = (S.score ?? 0) + step.points;
   step.got = S.goals.map(g => g.got);   // goal progress after this wave, so the HUD can tick along
   return step;
 }
@@ -405,7 +408,7 @@ function dropDue(S, i){
   }
   return -1;
 }
-// Drops on drop points leave the board: one 'exit' step each, the goal counts, flat SCORE.exit (no chain factor).
+// Drops on drop points leave the board: one 'exit' step each, the goal counts, flat SCORE.exit (no chain or colour factor).
 function exits(S, steps){
   let out = false;
   for (const i of S.exit ?? []) {
@@ -464,7 +467,7 @@ export const lost = S => !won(S) && S.moves <= 0;
 // `fire` holds cells that join the first wave even without a match (a swapped special).
 // After WAVE_CAP waves in one resolve, settle-time damping always recolours (no survival chance), so few-colour boards stop matching.
 export const WAVE_CAP = 30;
-function cascade(S, steps, prefer = [], swipe = null, fire = [], chain = 1, calm = false){
+function cascade(S, steps, prefer = [], swipe = null, fire = [], chain = 1, calm = false, make = true){
   for (let waves = 0;; waves++) {
     const gs = findGroups(S);
     if (!gs.length) return;
@@ -472,7 +475,7 @@ function cascade(S, steps, prefer = [], swipe = null, fire = [], chain = 1, calm
     for (const g of gs) {
       for (const i of g.cells) { cells.add(i); matched.add(i) }
       const s = specialOf(g, swipe);
-      if (s) { const i = spotOf(g, s, prefer); creates.push({ i, s, t: s === 'z' ? -1 : S.grid[i].t }) }
+      if (s && make) { const i = spotOf(g, s, prefer); creates.push({ i, s, t: s === 'z' ? -1 : S.grid[i].t }) }
     }
     steps.push(wave(S, cells, matched, creates, new Set(), chain++));
     S.late = waves + 1 >= WAVE_CAP;
@@ -485,18 +488,20 @@ function cascade(S, steps, prefer = [], swipe = null, fire = [], chain = 1, calm
 export const FINALE_WAVES = 4 * WAVE_CAP;   // waves one finale burst may play
 export const FINALE_BATCH = 5;   // spare moves turned special and fired together per round
 // After a win: fire every special left, then turn spare moves into random specials, up to FINALE_BATCH at a time, and fire them.
-// Refills are not damped (calm), so lucky lines are allowed. Precondition: won(S).
+// From 5 colours refills are not damped (calm), so lucky lines are allowed, and matches make specials. With 4 or fewer
+// colours almost every refill matches: the refill is damped and finale matches make no specials, so a round settles in a
+// few waves; on 2 colours a burst also stops after 20 waves. Precondition: won(S).
 export function finale(S){
   const spare = S.moves; S.spare = spare; S.moves = 0;
-  const steps = [{ k: 'finale' }];
+  const steps = [{ k: 'finale' }], few = S.k <= 4;
   const burst = () => {
     // cap: a pathological board cannot loop forever; nor can a few-colour board where cascades keep making specials
     // (a burst stops after FINALE_WAVES waves, leaving any specials that are left)
     for (let n = 0, w0 = steps.length; n < 500; n++) {
       const cells = new Set(); S.grid.forEach((x, i) => { if (x && x.s) cells.add(i) });
-      if (!cells.size || steps.slice(w0).filter(x => x.k === 'wave').length >= FINALE_WAVES) return;
-      steps.push(wave(S, cells, new Set(), [], new Set(), 1)); gravity(S, steps, true);
-      cascade(S, steps, [], null, [], 2, true);
+      if (!cells.size || steps.slice(w0).filter(x => x.k === 'wave').length >= (S.k <= 2 ? 20 : FINALE_WAVES)) return;
+      steps.push(wave(S, cells, new Set(), [], new Set(), 1)); gravity(S, steps, !few);
+      cascade(S, steps, [], null, [], 2, !few, !few);
     }
   };
   burst();
