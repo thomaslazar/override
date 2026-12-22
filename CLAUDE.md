@@ -66,7 +66,7 @@ Read before changing behaviour:
 - `src/plays.js`: opt-in play log (pure, tested in `tests/plays.test.mjs`); `tools/plays.mjs`: report over
   exported logs (`tests/plays-report.test.mjs`).
 - `src/tutorial.js`: new-player tutorial boards (hand-written, 7 x 7) and the guided swaps, pure. Tested in `tests/tutorial.test.mjs`.
-- `src/seen.js`: first-time card rules (which cards a level start shows, the seen list), pure. Tested in `tests/seen.test.mjs`.
+- `src/seen.js`: first-time card rules (which board mechanics a level shows first, their cells to highlight, the seen list), pure. Tested in `tests/seen.test.mjs`.
 - `src/worker.js`: Web Worker that runs `prepare(level, fails, pick)` off the main thread.
 - `src/ui.js`: language, worker client, view model, step animation, drawing (canvas), effects, win art, input, sheets, menu, saving.
 - `src/music.js`: generated cyberpunk tracks, one per block of five levels (`trackOf`, `songFor`, `styleFor`), pure. Tested in `tests/music.test.mjs`.
