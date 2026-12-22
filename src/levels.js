@@ -123,7 +123,10 @@ function pickBoard(level, fb, tags){
   if (own) base[level] = board;
   // a template slot from FIELD_FROM (own board only; the teleporter and drop debuts come before it): a box field 1 in 3, 1 in 2 on a spike
   if (!own || plain || level < FIELD_FROM || fdraw >= (pos % 5 ? 1 / 3 : .5)) return board;
-  const inBand = t => d >= t.dMin && d <= t.dMax, ck = CHECKER.filter(inBand), other = OTHER.filter(inBand);
+  // only fields in band and not among the last WINDOW picks of their pool: a pool is one or two fields at some
+  // difficulties, and fresh() would repeat them; with none left the slot keeps its template
+  const unused = (pool, before) => pool.filter(t => d >= t.dMin && d <= t.dMax && !before.some(b => b.name === t.name));
+  const ck = unused(CHECKER, prior.checker), other = unused(OTHER, prior.field);
   const fields = ck.length && (cdraw < 1 / 3 || !other.length) ? fresh(ck, prior.checker) : fresh(other, prior.field);
   return fields.length ? use(fields[Math.floor(fpick * fields.length)]) : board;
 
@@ -233,7 +236,7 @@ export function makeAttempt(level, fails = 0, salt = 0, drop = 0, deal = 0, fb =
   }
   // goal kinds first, so only the blockers a goal uses get placed; at most three goals with the drop goals.
   // An overload level places no blockers: its goal is the huge tile goal, the whole field, or the drops.
-  const gr = rngFor(level, salt, 5), wantCrack = p.enc > 0 && !p.over, wantFw = !p.over && p.fw > 0 && (gr() < .5 || level === FW_FROM) && kinds.length < 2; // the tutorial hint needs a firewall
+  const gr = rngFor(level, salt, 5), wantCrack = p.enc > 0 && !p.over && kinds.length < 3, wantFw = !p.over && p.fw > 0 && (gr() < .5 || level === FW_FROM) && kinds.length < 2; // the tutorial hint needs a firewall
   const fwSpots = [];
   const inRow = r => S.enc.slice(r * n, r * n + n).filter(Boolean).length;
   if (field) for (const { i, hp } of L.boxes) S.enc[i] = hp;   // a box field: boxes as drawn, layers as drawn
@@ -311,9 +314,9 @@ export function makeAttempt(level, fails = 0, salt = 0, drop = 0, deal = 0, fb =
   if (fieldDown && L.cages.length) S.goals.push({ kind: 'firewall', need: L.cages.length, got: 0 });
   // a template level with only a few blockers always gets a tile goal too, so it is never near free (drops are work enough)
   if (tileGoal) {
-    // goals ignore fails: size from the fails-0 colour count, colours from those that survive easing
+    // goals ignore fails: size from the fails-0 colour count, colours from those that survive easing; 999 at most (validSave)
     const kBase = paramsFor(level, 0, drop).k, kGoal = Math.max(2, kBase - 1), base = effort * GOAL * (15 + 25 * p.d) * KGOAL[kBase];
-    const need = Math.round(p.over ? effort * S.grid.filter(Boolean).length * OVER_GOAL[kBase] : base), t = Math.floor(gr() * kGoal);
+    const need = Math.min(999, Math.round(p.over ? effort * S.grid.filter(Boolean).length * OVER_GOAL[kBase] : base)), t = Math.floor(gr() * kGoal);
     if (!p.over && p.d > .5 && S.goals.length < 2 && !kinds.length && !field && gr() < .4) {
       const u = (t + 1 + Math.floor(gr() * (kGoal - 1))) % kGoal;
       S.goals.push({ kind: 'tiles', t, need: Math.round(need * .6), got: 0 }, { kind: 'tiles', t: u, need: Math.round(need * .6), got: 0 });

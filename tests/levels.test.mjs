@@ -87,6 +87,11 @@ test('no overload on a debut level', () => {
   for (const l of [TP_FROM, DROP_FROM, FIELD_FROM]) assert.equal(overload(l), false, `level ${l}`);
 });
 
+test('every attempt is a valid save, fallbacks and eased colours too', () => {
+  // a 3-kind drop board with cracks once gave 4 goals; a 2-colour overload square a 1755-tile goal
+  for (let l = 1; l <= 400; l++) for (const fails of [0, 6]) for (const fb of [0, 1, 2]) assert.ok(validSave(makeAttempt(l, fails, 0, 0, 0, fb)), `level ${l} fails ${fails} fb ${fb}`);
+});
+
 test('attempts are deterministic, valid and playable', () => {
   for (const l of [1, 2, 3, 4, 7, 12, 25, 30, 31, 58]) {
     const a = makeAttempt(l), b = makeAttempt(l);

@@ -226,7 +226,7 @@ const idAt = new Map();   // cell -> sprite id during animation
 // speed: a factor on every wait and on tile motion (the finale plays faster). skip stops at the next step.
 let pace = 1, skip = false, shown = null;   // shown: the HUD's score, moves and goal progress while a move animates
 async function animate(steps, speed = 1){
-  let fast = speed, waves = 0;   // past 5 waves in one move every wait and the tile motion speed up, so a capped move stays a few seconds
+  let fast = speed, waves = 0;   // from the 4th wave in one move every wait and the tile motion speed up, so a capped move (30 waves) stays about 4 s
   const wait = ms => sleep(ms / fast); pace = speed;
   idAt.clear(); for (const [id, p] of sprites) idAt.set(p.ty * S.n + p.tx, id);
   let inFinale = false;   // in the finale each convert step spends s.spent spare moves
@@ -250,8 +250,8 @@ async function animate(steps, speed = 1){
           sprites.set(p.tile.id, { ...p.tile, x, y: y - k, tx: x, ty: y, top: y, vy: 0, falling: true }); idAt.set(p.i, p.tile.id);
         }
       }
-      // in the finale the next step starts while tiles still drop (chaotic on purpose)
-      j--; await (inFinale ? Promise.race([settle(), wait(150)]) : settle()); continue;
+      // in the finale and deep in a long cascade (fast 8 and up) the next step starts while tiles still drop
+      j--; await (inFinale || fast >= 8 ? Promise.race([settle(), wait(150)]) : settle()); continue;
     }
     if (s.k === 'swap' || s.k === 'back') {
       const A = idAt.get(s.a), B = idAt.get(s.b);
@@ -263,7 +263,7 @@ async function animate(steps, speed = 1){
     if (s.k === 'convert') { if (inFinale && shown) { shown.moves = Math.max(0, shown.moves - (s.spent ?? 1)); hud() } if (inFinale) for (const c of s.cells) { sprites.get(idAt.get(c.i)).s = c.s; await wait(50) }   // they light up one by one
       else { for (const c of s.cells) sprites.get(idAt.get(c.i)).s = c.s; if (s.cells.length) await wait(450) } }
     if (s.k === 'wave') {
-      fast = speed * Math.min(8, 1 + Math.max(0, ++waves - 5) / 1.5); pace = fast;
+      fast = speed * Math.min(16, 1 + Math.max(0, ++waves - 3) * 1.5); pace = fast;   // measured: a 30-wave 2-colour move took 9 s with 1 + (w - 5) / 1.5, max 8
       const colOf = i => { const q = sprites.get(idAt.get(i)); return q && q.t >= 0 ? PAL.t[S.types[q.t]] : undefined };
       const cols = new Map(s.fired.map(f => [f.i, colOf(f.i)]));   // taken now: a special's own tile may pop before it fires
       const fire = f => flash(f.i, f.s, cols.get(f.i));
