@@ -10,7 +10,7 @@ import { paramsFor } from '../src/levels.js';
 import { generate, distance, deadMask, toRows } from './boardgen.mjs';
 
 // Provisional band and effort per kind ([dMin, dMax, effort]); tuning replaces them.
-const BAND = { interior: [0, 1, 1], shape: [0.1, 0.9, 0.9], teleport: [0.4, 1, 0.8], drop: [0.4, 1, 0.8], journey: [0.3, 1, 0.6] };
+export const BAND = { interior: [0, 1, 1], shape: [0.1, 0.9, 0.9], teleport: [0.4, 1, 0.8], drop: [0.4, 1, 0.8], journey: [0.3, 1, 0.6] };
 const PER_BIN = 3;   // boards kept per bin (sig plus size)
 
 // Interior boards in every plain-board size of levels 11 to 400, as often as it occurs; the others in the hand-made sizes,

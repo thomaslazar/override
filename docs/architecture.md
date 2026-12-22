@@ -117,7 +117,8 @@ save with `drops` but no `entry` (from before drop entries) every spawner as an 
   A guarantee, not luck: tiles still in a line after the passes are set to parity colours `(r + c) % 2` (no line of 3 or square of 4),
   first those in a line, then every recolourable tile on the board (firewalled tiles, zero-days and drops stay). The finale's
   calm cascades are capped the same way, and one finale burst stops after `FINALE_WAVES` (120) waves. The UI plays waves past the
-  5th faster (`animate`: speed factor `1 + (wave - 5) / 1.5`, at most 8), so a capped move stays about 4 s.
+  3rd faster (`animate`: speed factor `1 + 1.5 (wave - 3)`, at most 16, on waits and tile motion), so a capped move stays
+  about 4 to 5 s in desktop Chromium (the earlier `1 + (wave - 5) / 1.5`, at most 8, took 9 s for 30 waves on a 2-colour 8 x 8).
 - **refill** (here, not in `levels.js`, to avoid an import cycle): `REFILL = { A: 1.5, B: 0.5, M: 2, S: 2 }`.
   `pressure(S)` is 0 when goal progress keeps pace with moves used, up to 1 when far behind (0
   without a limit). `setsUp(S, i, t)` is true when colour t at i makes a near pair without a
@@ -177,7 +178,9 @@ save with `drops` but no `entry` (from before drop entries) every spawner as an 
     every 5th level), picked in band from its own `fresh` window. Fields are never forced by tags and never an
     `fb` 1 fallback (that keeps the template the slot would have had). The pure checker fields (sig shape `full`,
     texture `checker`) are a pool of their own: a further draw appended to the stream takes them 1 in 3 when any
-    is in band (always when no other field is), each pool with its own `fresh` window (about a third of the field
+    is in band (always when no other field is), each pool with its own `fresh` window; a field already among the last
+    `WINDOW` picks of its pool is never picked (a pool is one or two fields at some `d`, which `fresh` would repeat), and
+    with none left the slot keeps its template (about a third of the field
     levels in 26 to 500). The template a field replaced still counts:
     `boardFor` caches it in `base` next to `picks`, and the template and interior windows and the flip history
     read `base`, so every non-field level keeps the board it had before fields (`tests/fixtures/boards-before-fields.json`).
@@ -204,7 +207,7 @@ save with `drops` but no `entry` (from before drop entries) every spawner as an 
   `every`, so the first drop comes with the first refill, or 0 when the template places starting drops,
   which replace the dealt tiles on their cells), and one drop goal per kind, first in `goals`: the kinds its
   kind-limited spawners and starting drops name, else one kind (two from d 0.7) chosen by level. Their
-  `need` comes from `dropPlan(d, effort, kinds, over)`: 3 to 8 drops in all by difficulty and effort (8 to 12 on an overload level), at least 2 per kind with two or more kinds. With two drop kinds there is no firewall goal,
+  `need` comes from `dropPlan(d, effort, kinds, over)`: 3 to 8 drops in all by difficulty and effort (8 to 12 on an overload level), at least 2 per kind with two or more kinds. With two drop kinds there is no firewall goal, with three no encrypted cells,
   and a tile goal comes only when fewer than three goals stand (with chance .5, one colour), so a level keeps
   at most three goals. `S.board` is the template name,
   `square`, `tall` or `wide` for a plain board (`<shape>:<pattern>` with blockers). Blockers (encrypted cells, firewall
@@ -228,7 +231,7 @@ save with `drops` but no `entry` (from before drop entries) every spawner as an 
   `effort * (15 + 25 d)`, times `KGOAL[k]` for the fails-0 colour count (fewer colours cascade more; 5 is 1, calibrated with
   the sim so 4-colour levels keep the median ratio). An overload level (`S.over`, never on `TP_FROM`, `DROP_FROM` or `FIELD_FROM`) places no
   blockers; its goal is one tile goal of `effort * live cells * OVER_GOAL[k]` (tiles per live cell by colour count:
-  2 colours 15, 3 colours 3.2, 4 colours 0.8, so the bot needs about 5 to 10 moves), on a box field that plus the whole
+  2 colours 15, 3 colours 3.2, 4 colours 0.8, so the bot needs about 5 to 10 moves; 999 at most, the save's limit), on a box field that plus the whole
   field (crack and cage goals), on a drop board the drops only. Its move limit is the bot's plus `OVER_SPARE` (3, `bot.js`). Goal kinds: `crack` (all encrypted cells), `firewall`, `tiles` (one
   colour, or two at 60% each on harder levels). Tile goals show in `goalColours(level)` (`levels.js`): the colour
   slots in `S.types` are remapped (the deal is unchanged) so neighbouring levels never share a goal colour; odd
@@ -270,12 +273,18 @@ save with `drops` but no `entry` (from before drop entries) every spawner as an 
   90 / mean ratio for up to 3 rounds, and drops a board whose mean ratio is outside 70 to 130 %, whose
   `prepare` takes over 3000 ms, or that reshuffles in 2 of 3 bot games. In difficulty order, the longest run of
   samples within 60 to 140 % sets the band: an end keeps its provisional value when the run reaches the outermost
-  sample, else it is cut at the run's last passing sample, so a failing side moves the band away from it. Progress lives in
+  sample, else it is cut at the run's last passing sample, so a failing side moves the band away from it. A generated board starts each tuning from its
+  kind's provisional band (`BAND` in `tools/gen-boards.mjs`; a field from 0 to 1), not its tuned one: before 2026-12-22 a
+  retune started from the tuned band and could only narrow it. Even so, a full retune on the 2026-12-22 rules cut most
+  bands (the samples fail at high `d`), so fewer generated boards are in band, hand-made boards fill the slots, and the sim
+  got worse (74 levels of 1 to 300 outside 70 to 140 % instead of 51); that retune was not applied. Progress lives in
   `tools/.tune-state.json` (gitignored); `--resume` continues it and skips names already in it, so remove a
   name from the file to retune it. Always pass `--resume`: a run without it rewrites the state file with only
-  the names it tunes. A full run takes hours. `tools/tune-all.sh [--fields] [--names a,b] [N=8]` runs N shards in parallel and merges them;
-  shards share the cores, so their prepare times run 2 to 6 times long, and a board a shard dropped only for its
-  prepare time is tuned again alone before the merge. `--fields` tunes the box fields instead and writes
+  the names it tunes. A full run takes hours. `tools/tune-all.sh [--fields] [--names a,b] [N=4]` runs N shards in parallel and merges them;
+  shards share the cores, so their prepare times run long, and a board a shard dropped only for its
+  prepare time (and not already in the merged state) is tuned again alone before the merge. On the 4-core, 8-thread
+  laptop (2026-12-22) 4 shards beat 8: the 154 fields took 11 min with 4 (1 board re-tuned alone) and 28 min with 8
+  (55 re-tuned alone); the 738 boards took 80 min with 4 (55 min in shards, 49 re-tuned alone in 25 min). `--fields` tunes the box fields instead and writes
   `src/generated-fields.js` with `tools/gen-fields.mjs`'s renderer (same header and `last:`): their levels start at
   `FIELD_FROM` and their band starts at 0 to 1 instead of the provisional .3 to 1, so a field the bot balances at
   low `d` also reaches chapter openings. A field's `effort` only scales its tile goal (the teardown goals come

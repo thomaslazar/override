@@ -32,9 +32,10 @@ Read before changing behaviour:
   that will not balance (hours for the whole library; progress in `tools/.tune-state.json`, gitignored; to retune a
   name, delete its entry first; always pass `--resume`, a run without it rewrites the state file with only the new
   names). `--fields` tunes the box fields in `src/generated-fields.js` instead.
-  `tools/tune-all.sh [--fields] [--names a,b] [N=8]` runs the tuner in N parallel shards (`--shard i/N`, state in
-  `tools/.tune-state-<i>.json`, no library writes), then merges them (`--merge N`) into the state file and the library;
-  all 154 fields take about 6 min on 8 cores.
+  `tools/tune-all.sh [--fields] [--names a,b] [N=4]` runs the tuner in N parallel shards (`--shard i/N`, state in
+  `tools/.tune-state-<i>.json`, no library writes), re-tunes alone any board a shard dropped only for prepare time, then
+  merges them (`--merge N`) into the state file and the library. On this laptop (4 cores, 8 threads) 4 shards beat 8:
+  all 154 fields take about 11 min (28 with 8), all 738 boards about 80 min. A full retune: delete the names' state entries first.
 - Drop entry audit: `node tools/drop-audit.mjs [-v]` lists drop templates that fail `check` (a drop kind without a drop entry),
   and with `-v` each board's entries / spawners (both mirrors).
 - Box field library: `node tools/gen-fields.mjs [--seed N] [--count N | --checker N]` fills `src/generated-fields.js` up to `count`
@@ -54,7 +55,8 @@ Read before changing behaviour:
   `tests/score.test.mjs`, `tests/finale.test.mjs`, `tests/layout-core.test.mjs` (holes, blocks, spawners, teleporters)
   and `tests/drops.test.mjs` (drop tiles and drop goals).
 - `src/levels.js`: chapters, difficulty, `paramsFor`, `boardFor` (square pattern or template), `makeAttempt`, pure. Tested in `tests/levels.test.mjs`.
-- `src/layouts.js`: board templates (shapes, teleporters, drops), `parse`, `check`, `exitDistance`, pure. Tested in `tests/layouts.test.mjs`.
+- `src/layouts.js`: board templates (shapes, teleporters, drops, journeys), `parse`, `check`, `exitDistance`, pure; boards are 5 to `MAX_W` (9) wide
+  and 5 to `MAX_H` (13) tall. Tested in `tests/layouts.test.mjs`.
 - `src/generated-boards.js`: the generated board library (`g-<n>`, tuned data, append-only; in `SHELL`). Built by `tools/gen-boards.mjs`, tuned by `tools/tune-boards.mjs`.
 - `src/generated-fields.js`: the generated box field library (`f-<n>`, tag `field`, append-only; in `SHELL`). Built by `tools/gen-fields.mjs`
   (parts in `tools/fieldgen.mjs`, tested in `tests/fieldgen.test.mjs`).

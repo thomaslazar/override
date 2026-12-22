@@ -14,7 +14,7 @@ import { difficulty, paramsFor, forceBoard, FIELD_FROM } from '../src/levels.js'
 import { TEMPLATES, parse } from '../src/layouts.js';
 import { GENERATED } from '../src/generated-boards.js';
 import { FIELDS } from '../src/generated-fields.js';
-import { render as renderBoards } from './gen-boards.mjs';
+import { render as renderBoards, BAND } from './gen-boards.mjs';
 import { render as renderFields } from './gen-fields.mjs';
 
 const args = process.argv.slice(2), has = k => args.includes(k), val = k => args[args.indexOf(k) + 1];
@@ -82,11 +82,13 @@ function passingRun(rows){
 }
 
 function tune(t){
-  const before = { effort: t.effort, dMin: t.dMin, dMax: t.dMax };
-  if (fields) t.dMin = 0;   // the provisional .3 would keep fields out of chapter openings; the samples decide
+  const before = { effort: t.effort, dMin: t.dMin, dMax: t.dMax }, hand = !LIST.some(e => e[0] === t.name);
+  // a generated board starts from its kind's provisional band (a field from 0 to 1: the provisional .3 would keep fields
+  // out of chapter openings), so a retune can widen a band again instead of narrowing it each time; the samples decide
+  const kind = ['interior', 'journey', 'teleport', 'drop'].find(k => t.tags.includes(k)) ?? 'shape';
+  if (!hand) [t.dMin, t.dMax] = fields ? [0, 1] : BAND[kind];
   const levels = levelsFor(t);
   if (!levels.length) return { ...before, drop: 'no levels' };
-  const hand = !LIST.some(e => e[0] === t.name);
   let rows, m;
   try {
     for (let round = 0; ; round++) {

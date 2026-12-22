@@ -64,6 +64,12 @@ Box fields: 154 tuned fields (150 generated plus 36 pure checker fields, 32 drop
 
 ## Done
 
+- **Level variety** (2026-12-22, issue #8). Spec: `docs/superpowers/specs/2026-12-21-level-variety-design.md`. Drops
+  enter only at drop entries (spawners whose straight fall reaches an exit), 3 to 8 drops a level, up to 2 or 3 on the
+  board at once, on about 1 level in 8; teleporters on about 1 in 5, many of them journeys (sections joined only by
+  teleporters); boards up to 13 rows, 11 to 13 rows on about 1 level in 4; 4-colour levels; overload breathers (2 to 4
+  colours, a huge goal, easy); every cascade ends (`WAVE_CAP`). 20 hand-drawn boards and generated journeys and tall
+  boards; the tuner runs in parallel shards (`tools/tune-all.sh`).
 - **New player experience** (2026-12-19). Spec: `docs/superpowers/specs/2026-12-19-npe-design.md`. A short skippable
   tutorial on a first start (match, make a worm, combine specials, goals and moves), replayable from Menu, Run, and first-time cards that
   explain a goal, board feature, tool, gear item, the continue and cred the first time each matters. The comms tips are
@@ -119,9 +125,10 @@ Box fields: 154 tuned fields (150 generated plus 36 pure checker fields, 32 drop
 - **Statistics:** levels won, best scores, specials made.
 - **Drop point per kind:** a drop point that takes only one drop kind, so two kinds must reach
   different exits.
+- **Belts:** conveyors that move tiles each move, possibly as chaos on normal levels (parked in the level variety spec).
 - **Blocks stop blasts:** blocks that stop worm and bomb blasts instead of letting them pass over,
   so a wall shields what is behind it.
-- **Layered generation (B):** done. A generator and a tuning tool built a library of 648 boards (`src/generated-boards.js`: 383 interior boards for plain slots, 265 for template slots); see `docs/architecture.md`.
+- **Layered generation (B):** done. A generator and a tuning tool built a library of 738 boards (`src/generated-boards.js`: 423 interior boards for plain slots, 315 for template slots); see `docs/architecture.md`.
 
 ## Not doing
 
