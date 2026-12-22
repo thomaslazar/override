@@ -226,7 +226,8 @@ const idAt = new Map();   // cell -> sprite id during animation
 // speed: a factor on every wait and on tile motion (the finale plays faster). skip stops at the next step.
 let pace = 1, skip = false, shown = null;   // shown: the HUD's score, moves and goal progress while a move animates
 async function animate(steps, speed = 1){
-  const wait = ms => sleep(ms / speed); pace = speed;
+  let fast = speed, waves = 0;   // from the 4th wave in one move every wait and the tile motion speed up, so a capped move (30 waves) stays about 4 s
+  const wait = ms => sleep(ms / fast); pace = speed;
   idAt.clear(); for (const [id, p] of sprites) idAt.set(p.ty * S.n + p.tx, id);
   let inFinale = false;   // in the finale each convert step spends s.spent spare moves
   try { for (let j = 0; j < steps.length && !skip; j++) {
@@ -249,8 +250,8 @@ async function animate(steps, speed = 1){
           sprites.set(p.tile.id, { ...p.tile, x, y: y - k, tx: x, ty: y, top: y, vy: 0, falling: true }); idAt.set(p.i, p.tile.id);
         }
       }
-      // in the finale the next step starts while tiles still drop (chaotic on purpose)
-      j--; await (inFinale ? Promise.race([settle(), wait(150)]) : settle()); continue;
+      // in the finale and deep in a long cascade (fast 8 and up) the next step starts while tiles still drop
+      j--; await (inFinale || fast >= 8 ? Promise.race([settle(), wait(150)]) : settle()); continue;
     }
     if (s.k === 'swap' || s.k === 'back') {
       const A = idAt.get(s.a), B = idAt.get(s.b);
@@ -262,6 +263,7 @@ async function animate(steps, speed = 1){
     if (s.k === 'convert') { if (inFinale && shown) { shown.moves = Math.max(0, shown.moves - (s.spent ?? 1)); hud() } if (inFinale) for (const c of s.cells) { sprites.get(idAt.get(c.i)).s = c.s; await wait(50) }   // they light up one by one
       else { for (const c of s.cells) sprites.get(idAt.get(c.i)).s = c.s; if (s.cells.length) await wait(450) } }
     if (s.k === 'wave') {
+      fast = speed * Math.min(16, 1 + Math.max(0, ++waves - 3) * 1.5); pace = fast;   // measured: a 30-wave 2-colour move took 9 s with 1 + (w - 5) / 1.5, max 8
       const colOf = i => { const q = sprites.get(idAt.get(i)); return q && q.t >= 0 ? PAL.t[S.types[q.t]] : undefined };
       const cols = new Map(s.fired.map(f => [f.i, colOf(f.i)]));   // taken now: a special's own tile may pop before it fires
       const fire = f => flash(f.i, f.s, cols.get(f.i));
@@ -304,6 +306,7 @@ async function animate(steps, speed = 1){
       if (shown) { shown.score += s.points ?? 0; shown.got = s.got }
       hud(); await wait(inFinale ? 120 : 190);
     }
+    if (s.k === 'recolour') for (const x of s.tiles) sprites.get(x.id).t = x.t;   // late cascade: old tiles in a line change colour
     if (s.k === 'shuffle') {
       toast(t('noMoves')); await wait(600)   // a shuffle step is always the dead-board reshuffle
       for (const x of s.tiles) { const p = sprites.get(x.id); p.t = x.t; delete p.top; place(p, x.i); idAt.set(x.i, x.id) }
@@ -594,8 +597,9 @@ function drawBlock(cx, cy){
   g.fillStyle = '#69737e'; for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { g.beginPath(); g.arc(cx + x * a * .72, cy + y * a * .72, cs * .045, 0, 7); g.fill() }
   g.restore();
 }
-// spawner mark: a small down chevron on the cell's top edge of every spawning cell, top row included
-const spawnMark = (cx, y) => { const w = cs * .12; g.save(); g.fillStyle = PAL.dim; g.beginPath(); g.moveTo(cx - w, y); g.lineTo(cx + w, y); g.lineTo(cx, y + w * .8); g.fill(); g.restore() };
+// spawner mark: a small down chevron on the cell's top edge of every spawning cell, top row included; a drop entry
+// (S.entry) gets a larger one in the accent colour, like the exit marks
+const spawnMark = (cx, y, entry) => { const w = cs * (entry ? .19 : .12); g.save(); g.fillStyle = entry ? PAL.acc : PAL.dim; g.beginPath(); g.moveTo(cx - w, y); g.lineTo(cx + w, y); g.lineTo(cx, y + w * .8); g.fill(); g.restore() };
 const marked = i => !!isSpawner(S, i);
 // teleporter mark: a port bracket with the pair's letter, open to the cell's bottom edge on the ingress and to
 // its top edge on the egress; both ends of a pair share letter and colour (letters are marks, not text)
@@ -693,7 +697,7 @@ function frame(ts){
       if (d === 2) { drawBlock(c * cs + cs / 2, r * cs + cs / 2); continue }
       g.fillStyle = PAL.cell; g.beginPath(); g.roundRect(c * cs + cs * .04, r * cs + cs * .04, cs * .92, cs * .92, cs * .1); g.fill();
       if (vEnc[i]) drawEnc(c * cs + cs / 2, r * cs + cs / 2, vEnc[i]);
-      if (marked(i)) spawnMark(c * cs + cs / 2, r * cs + cs * .04);
+      if (marked(i)) spawnMark(c * cs + cs / 2, r * cs + cs * .04, S.entry?.includes(i));
     }
     S.tp?.forEach(([a, b], k) => { tpMark(a, k, false); tpMark(b, k, true) });
     S.exit?.forEach(exitMark);

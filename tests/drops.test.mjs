@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findGroups, move, swapLegal, gravity, reshuffle, finale, validMoves, hasMove, validSave, toSave, tile, SCORE, DROP_KINDS } from '../src/core.js';
+import { findGroups, move, swapLegal, gravity, reshuffle, finale, validMoves, hasMove, validSave, toSave, fromSave, tile, SCORE, DROP_KINDS } from '../src/core.js';
 import { mk } from './helpers.mjs';
 
 // Rows of a match-free n x n board (colours A..E), with tokens replaced: edits = { 'r,c': token }.
@@ -242,6 +242,7 @@ test('validSave accepts drops, drop points, schedule and drop goals', () => {
     { grid: g.map((x, i) => i ? x : { ...x, s: 'h' }) }, { grid: g.map((x, i) => i ? x : { ...x, lock: true }) },
     { grid: g.map((x, i) => i !== 1 ? x : { ...x, d: 0 }) },
     { exit: [49] }, { exit: [3, 3] }, { exit: 'x' }, { exit: [3], cell: Array(49).fill(0).map((_, i) => i === 3 ? 1 : 0), grid: g.map((x, i) => i === 3 ? null : x) },
+    { entry: [49] }, { entry: 3 },
     { drops: { every: -1, wait: 0 } }, { drops: { every: 3 } }, { drops: 3 },
     { goals: [dropGoal(3, 1)] }, { goals: [{ kind: 'drop', need: 1, got: 0 }] }])
     assert.equal(validSave({ ...o, ...bad }), false, JSON.stringify(bad).slice(0, 80));
@@ -260,9 +261,42 @@ test('a drop leaves as soon as it lands on a drop point, while the rest still fa
 test('a due drop lands on any of the empty spawners, not always the leftmost', () => {
   const cols = new Set();
   for (let seed = 1; seed <= 40; seed++) {
-    const S = mk(['. . . . .', 'A B C D E', 'B C D E A', 'C D E A B', 'D E A B CX'], { seed, goals: [dropGoal(0, 1)], drops: { every: 0, wait: 0 } });
+    const S = mk(['. . . . .', 'A B C D E', 'B C D E A', 'C D E A B', 'DX EX AX BX CX'], { seed, goals: [dropGoal(0, 1)], drops: { every: 0, wait: 0 } });
     gravity(S, []);
     cols.add(S.grid.findIndex(isDrop) % 5);
   }
   assert.ok(cols.size >= 4, 'drop columns seen: ' + [...cols]);
+});
+
+test('drops only at entries', () => {
+  // 7 x 7, top row empty spawners, the middle bottom cell the only drop point: only the middle column is an entry
+  const rows = Array.from({ length: 7 }, (_, r) => r ? board(7)[r] : '.S .S .S .S .S .S .S');
+  rows[6] = rows[6].split(' ').map((x, c) => c === 3 ? x + 'X' : x).join(' ');
+  const S = mk(rows, { goals: [dropGoal(0, 999)], drops: { every: 0, wait: 0 } });
+  assert.deepEqual(S.entry, [3]);
+  let seen = 0;
+  for (let seed = 1; seed <= 200; seed++) {
+    S.seed = seed;
+    for (let c = 0; c < 7; c++) S.grid[c] = null;
+    gravity(S, []);
+    for (let c = 0; c < 7; c++) if (isDrop(S.grid[c])) { assert.equal(c, 3, 'seed ' + seed); seen++; S.grid[c] = tile(S, 0) }
+  }
+  assert.ok(seen > 0);
+});
+
+test('a save from before drop entries keeps its spawners as entries', () => {
+  const S = mk(board(5, { '4,2': 'AX' }), { goals: [dropGoal(0, 1)], drops: { every: 0, wait: 0 } });
+  assert.deepEqual(fromSave(toSave(S)).entry, [2]);
+  delete S.entry;
+  assert.deepEqual(fromSave(toSave(S)).entry, [0, 1, 2, 3, 4]);
+});
+
+test('several drops at once: with max 3, three drops are on the board together', () => {
+  const S = mk(easy({}), { goals: goals(dropGoal(0, 6)), drops: { every: 1, wait: 0, max: 3 } });
+  const counts = Array.from({ length: 8 }, () => play(S));
+  assert.equal(Math.max(...counts), 3);
+  assert.ok(counts.every(c => c <= 3));
+  const T = mk(easy({}), { goals: goals(dropGoal(0, 6)), drops: { every: 0, wait: 0, max: 2 } });
+  assert.equal(Math.max(...Array.from({ length: 8 }, () => play(T))), 2);
+  assert.ok(validSave(S));
 });

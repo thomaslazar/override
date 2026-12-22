@@ -193,18 +193,23 @@ export function spawnColour(S, i){
 
 // Fills every free cell without a match, retrying until a move exists. Encrypted cells stay empty.
 export function fillBoard(S, rnd){
-  do {
+  for (;;) {
+    let stuck = false;
     for (let i = 0; i < S.n * S.n; i++) {
       S.grid[i] = null;
       if (S.enc[i] || dead(S, i)) continue;
       const [r, c] = rc(S, i);
+      const bad = t => (colourAt(S, r, c - 1) === t && colourAt(S, r, c - 2) === t) || (colourAt(S, r - 1, c) === t && colourAt(S, r - 2, c) === t)
+        || (colourAt(S, r - 1, c - 1) === t && colourAt(S, r - 1, c) === t && colourAt(S, r, c - 1) === t);
+      // with 2 colours both can be ruled out (a line of each to the left and above): start the fill over
+      if (S.k === 2 && Array.from({ length: S.k }, (_, t) => t).every(bad)) { stuck = true; break }
       let t;
       do t = Math.floor(rnd() * S.k);
-      while ((colourAt(S, r, c - 1) === t && colourAt(S, r, c - 2) === t) || (colourAt(S, r - 1, c) === t && colourAt(S, r - 2, c) === t)
-        || (colourAt(S, r - 1, c - 1) === t && colourAt(S, r - 1, c) === t && colourAt(S, r, c - 1) === t));
+      while (bad(t));
       S.grid[i] = tile(S, t);
     }
-  } while (!hasMove(S));
+    if (!stuck && hasMove(S)) return;
+  }
 }
 
 /* ---------- clearing ---------- */
@@ -373,26 +378,27 @@ export function gravity(S, steps, calm = false){
     }
     if (!step.moves.length && !step.spawns.length) {
       if (!calm && exits(S, steps)) continue;   // a drop swapped onto a drop point leaves too, then its cell refills
-      return calm ? undefined : damp(S, spawned);
+      return calm && !S.late ? undefined : damp(S, spawned, steps);
     }
     steps.push(step);
     if (!calm) exits(S, steps);   // a drop leaves as soon as it lands on a drop point
   }
-  return calm ? undefined : damp(S, spawned);
+  return calm && !S.late ? undefined : damp(S, spawned, steps);
 }
 
-// The drop kind spawner i spawns now, or -1. Due every S.drops.every moves (S.drops.wait counts them), or with
-// every 0 once no drop is on the board; only a kind the spawner allows and the goals still need beyond the drops on the board.
-// The drop lands on one of the empty spawners that allow its kind, evenly: each in turn takes it with chance
+// The drop kind spawner i spawns now, or -1. Only drop entries (S.entry) take drops. Due every S.drops.every moves (S.drops.wait counts them), or with
+// every 0 once fewer than max drops are on the board; only a kind the spawner allows and the goals still need beyond the drops on the board.
+// The drop lands on one of the empty entries that allow its kind, evenly: each in turn takes it with chance
 // 1 / (those still empty), so a row-clearing worm does not always hand it to the leftmost spawner.
 function dropDue(S, i){
-  if (!S.drops) return -1;
+  if (!S.drops || !S.entry?.includes(i)) return -1;
   const on = S.grid.filter(isDrop);
-  if (S.drops.every ? S.drops.wait < S.drops.every : on.length) return -1;
+  // up to S.drops.max drops on the board (default: one with every 0, unlimited otherwise, as before max existed)
+  if (on.length >= (S.drops.max ?? (S.drops.every ? 99 : 1)) || S.drops.every && S.drops.wait < S.drops.every) return -1;
   const { d } = isSpawner(S, i);
   for (const g of S.goals) if (g.kind === 'drop' && (d < 0 || d === g.d) && g.got + on.filter(x => x.d === g.d).length < g.need) {
     let free = 0;
-    for (let j = 0; j < S.n * S.n; j++) { const sp = !S.grid[j] && isSpawner(S, j); if (sp && (sp.d < 0 || sp.d === g.d)) free++ }
+    for (const j of S.entry) { const sp = !S.grid[j] && isSpawner(S, j); if (sp && (sp.d < 0 || sp.d === g.d)) free++ }
     if (free > 1 && rngFor(S.seed, 17, S.spawns, i)() * free >= 1) return -1;
     S.drops.wait = 0;
     return g.d;
@@ -412,18 +418,42 @@ function exits(S, steps){
 }
 // Settled board: a refilled plain tile that sits in a line survives with chance DAMP, else it takes a
 // colour that makes no line. The spawn record is patched so the animation shows the final colour.
-function damp(S, spawned){
-  for (const [x, rec] of spawned) {
-    const j = S.grid.indexOf(x);
-    if (j < 0 || x.s || !lineAt(S, j)) continue;
-    const rnd = rngFor(S.seed, 9, S.spawns, j);
-    if (rnd() < DAMP) continue;
-    const ok = [];
-    for (let t = 0; t < S.k; t++) { x.t = t; if (!lineAt(S, j)) ok.push(t) }
-    if (ok.length) x.t = ok[Math.floor(rnd() * ok.length)];
-    else x.t = rec.tile.t;
-    rec.tile.t = x.t;
+// Late (past WAVE_CAP waves): no survival chance, and any plain tile in a line may be recoloured, in repeated
+// passes so a boxed-in tile frees up when its neighbours change; recoloured old tiles go in one 'recolour' step.
+function damp(S, spawned, steps){
+  const rec = new Map(spawned), seen = new Map();
+  for (let pass = 0; pass < (S.late ? 20 : 1); pass++) {
+    const todo = S.late ? findGroups(S).flatMap(g => [...g.cells]).map(i => S.grid[i]).filter(x => x && x.s !== 'z' && !x.lock && !isDrop(x)) : spawned.map(([x]) => x);
+    let stuck = false;
+    for (const x of new Set(todo)) {
+      const j = S.grid.indexOf(x);
+      if (j < 0 || (x.s && !S.late) || !lineAt(S, j)) continue;
+      const rnd = rngFor(S.seed, 9, S.spawns, j, ...(pass ? [pass] : []));
+      if (!S.late && rnd() < DAMP) continue;
+      const was = x.t, ok = [];
+      for (let t = 0; t < S.k; t++) { x.t = t; if (!lineAt(S, j)) ok.push(t) }
+      if (ok.length) x.t = ok[Math.floor(rnd() * ok.length)];
+      else { x.t = S.late ? Math.floor(rnd() * S.k) : was; stuck = true }
+      if (rec.has(x)) rec.get(x).tile.t = x.t; else seen.set(x.id, x.t);
+    }
+    if (!stuck) break;
   }
+  // Guarantee: lines that survive the passes are broken by parity colouring (r + c) % 2, which has no line of 3 or square of 4.
+  // First the plain tiles in a line, then, if fixed tiles still make a line with them, every recolourable tile on the board.
+  if (S.late) for (const all of [false, true]) {
+    const gs = findGroups(S);
+    if (!gs.length) break;
+    const cells = all ? S.grid.map((_, i) => i) : gs.flatMap(g => [...g.cells]);
+    for (const j of cells) {
+      const x = S.grid[j];
+      if (!x || x.s === 'z' || x.lock || isDrop(x)) continue;
+      const [r, c] = rc(S, j), t = (r + c) % 2;
+      if (x.t === t) continue;
+      x.t = t;
+      if (rec.has(x)) rec.get(x).tile.t = t; else seen.set(x.id, t);
+    }
+  }
+  if (seen.size) steps.push({ k: 'recolour', tiles: [...seen].map(([id, t]) => ({ id, t })) });
 }
 
 /* ---------- moves ---------- */
@@ -432,8 +462,10 @@ export const won = S => S.goals.every(g => g.got >= g.need);
 export const lost = S => !won(S) && S.moves <= 0;
 
 // `fire` holds cells that join the first wave even without a match (a swapped special).
+// After WAVE_CAP waves in one resolve, settle-time damping always recolours (no survival chance), so few-colour boards stop matching.
+export const WAVE_CAP = 30;
 function cascade(S, steps, prefer = [], swipe = null, fire = [], chain = 1, calm = false){
-  for (;;) {
+  for (let waves = 0;; waves++) {
     const gs = findGroups(S);
     if (!gs.length) return;
     const cells = new Set(fire), matched = new Set(), creates = [];
@@ -443,11 +475,14 @@ function cascade(S, steps, prefer = [], swipe = null, fire = [], chain = 1, calm
       if (s) { const i = spotOf(g, s, prefer); creates.push({ i, s, t: s === 'z' ? -1 : S.grid[i].t }) }
     }
     steps.push(wave(S, cells, matched, creates, new Set(), chain++));
+    S.late = waves + 1 >= WAVE_CAP;
     gravity(S, steps, calm);
+    S.late = false;
     prefer = []; swipe = null; fire = [];
   }
 }
 /* ---------- finale ---------- */
+export const FINALE_WAVES = 4 * WAVE_CAP;   // waves one finale burst may play
 export const FINALE_BATCH = 5;   // spare moves turned special and fired together per round
 // After a win: fire every special left, then turn spare moves into random specials, up to FINALE_BATCH at a time, and fire them.
 // Refills are not damped (calm), so lucky lines are allowed. Precondition: won(S).
@@ -455,9 +490,11 @@ export function finale(S){
   const spare = S.moves; S.spare = spare; S.moves = 0;
   const steps = [{ k: 'finale' }];
   const burst = () => {
-    for (let n = 0; n < 500; n++) {   // cap: a pathological board cannot loop forever
+    // cap: a pathological board cannot loop forever; nor can a few-colour board where cascades keep making specials
+    // (a burst stops after FINALE_WAVES waves, leaving any specials that are left)
+    for (let n = 0, w0 = steps.length; n < 500; n++) {
       const cells = new Set(); S.grid.forEach((x, i) => { if (x && x.s) cells.add(i) });
-      if (!cells.size) return;
+      if (!cells.size || steps.slice(w0).filter(x => x.k === 'wave').length >= FINALE_WAVES) return;
       steps.push(wave(S, cells, new Set(), [], new Set(), 1)); gravity(S, steps, true);
       cascade(S, steps, [], null, [], 2, true);
     }
@@ -640,7 +677,7 @@ const validTile = (x, k) => x === null || (x && typeof x === 'object' && Number.
     : (x.s === 'z' && x.t === -1) || ([null, 'h', 'v', 'b', 'r'].includes(x.s) && int(x.t, 0, k - 1))));
 export function validSave(o){
   if (!o || typeof o !== 'object' || o.v !== 1) return false;
-  if (!int(o.level, 1, 1e6) || !int(o.fails, 0, 1e6) || !int(o.n, 5, 11) || !int(o.k, 2, TYPES)) return false;
+  if (!int(o.level, 1, 1e6) || !int(o.fails, 0, 1e6) || !int(o.n, 5, 13) || !int(o.k, 2, TYPES)) return false;
   if (!int(o.moves, 0, 999) || !int(o.limit, 0, 999) || !int(o.seed, 0, 2 ** 32) || !int(o.ids, 0, 1e9)) return false;
   if (!int(o.spawns, 0, 1e9) || !int(o.shuffles, 0, 1e9) || typeof o.nice !== 'boolean') return false;
   if (o.score !== undefined && !int(o.score, 0, 1e9)) return false;
@@ -649,7 +686,7 @@ export function validSave(o){
   if (o.base !== undefined && !int(o.base, 0, 999)) return false;
   if (o.cont !== undefined && !int(o.cont, 0, 99)) return false;
   if (!Array.isArray(o.types) || o.types.length < o.k || !o.types.every(x => int(x, 0, TYPES - 1))) return false;
-  const w = o.w ?? o.n, h = o.h ?? o.n;   // sides: MIN_SIDE..MAX in layouts.js; missing means square
+  const w = o.w ?? o.n, h = o.h ?? o.n;   // sides: MIN_SIDE..MAX in layouts.js (13 tall at most); missing means square
   if (!int(w, 5, o.n) || !int(h, 5, o.n) || Math.max(w, h) !== o.n) return false;
   const nn = o.n * o.n;
   if (!Array.isArray(o.grid) || o.grid.length !== nn || !o.grid.every(x => validTile(x, o.k))) return false;
@@ -662,10 +699,13 @@ export function validSave(o){
   if (o.tp !== undefined && (!Array.isArray(o.tp) || !o.tp.every(p => Array.isArray(p) && p.length === 2 && p.every(liveCell))
     || new Set(o.tp.flat()).size !== o.tp.length * 2)) return false;
   if (o.exit !== undefined && (!Array.isArray(o.exit) || !o.exit.every(liveCell) || new Set(o.exit).size !== o.exit.length)) return false;
-  if (o.drops !== undefined && !(o.drops && int(o.drops.every, 0, 999) && int(o.drops.wait, 0, 1e9))) return false;
+  if (o.entry !== undefined && (!Array.isArray(o.entry) || !o.entry.every(liveCell))) return false;
+  if (o.drops !== undefined && !(o.drops && int(o.drops.every, 0, 999) && int(o.drops.wait, 0, 1e9) && (o.drops.max === undefined || int(o.drops.max, 1, 9)))) return false;
   if (!Array.isArray(o.goals) || !o.goals.length || o.goals.length > 3) return false;
   return o.goals.every(g => g && ['tiles', 'crack', 'firewall', 'drop'].includes(g.kind) && int(g.need, 1, 999) && int(g.got, 0, 1e9)
     && (g.kind !== 'tiles' || int(g.t, 0, o.k - 1)) && (g.kind !== 'drop' || int(g.d, 0, DROP_KINDS - 1)));
 }
 export const toSave = S => JSON.parse(JSON.stringify(S));
-export const fromSave = o => validSave(o) ? { ...JSON.parse(JSON.stringify(o)), score: o.score ?? 0 } : null;
+// a save from before drop entries (drops but no S.entry) keeps every spawner as an entry, so its drops still come
+export const fromSave = o => validSave(o) ? { ...JSON.parse(JSON.stringify(o)), score: o.score ?? 0,
+  ...(o.drops && !o.entry ? { entry: Array.from({ length: o.n * o.n }, (_, i) => i).filter(i => isSpawner(o, i)) } : {}) } : null;

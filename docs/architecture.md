@@ -24,8 +24,9 @@ diagonal slides, matches and blasts keep to board adjacency. `validSave` checks 
 (a dead cell must be empty; spawners and teleporter cells are live, a spawner cell appears once, a
 teleporter cell once across all pairs, pairs are complete). `exit` (drop point cells, live, each once) and
 `drops` (`{ every, wait }`: a drop every `every` moves, `wait` counting moves since the last one; `every: 0`
-means the next comes once no drop is on the board) are optional too; `validSave` checks them, drop tiles
-and drop goals `{ kind: 'drop', d, need, got }`.
+means the next comes once no drop is on the board) are optional too, and so is `entry` (drop entry cells, live;
+set with `drops`); `validSave` checks them, drop tiles and drop goals `{ kind: 'drop', d, need, got }`. `fromSave` gives a
+save with `drops` but no `entry` (from before drop entries) every spawner as an entry.
 
 - **random**: `mulberry32`, `hash`, `rngFor`. No `Math.random` anywhere in `src/`.
 - **matching**: `findGroups` merges horizontal and vertical runs of 3+ and 2 x 2 squares of one colour
@@ -34,7 +35,7 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   horizontal and a vertical run) a bomb, a run of 4 a worm along the swipe (or its own direction); else a group
   with a square makes a rocket. `spotOf` puts it on a swapped cell, else the crossing (bomb), else the square's
   top-left cell (rocket), else the middle of the longest line. `lineAt` (used by `swapLegal`, `setsUp` and
-  damping) also counts a square; `fillBoard` deals no square. `swapLegal(S, a, b, free = true)` needs a match, or a special.
+  damping) also counts a square; `fillBoard` deals no square; with 2 colours a cell can rule out both (a line of each to the left and above), and the fill then starts over. `swapLegal(S, a, b, free = true)` needs a match, or a special.
   A swap with a drop is legal when the other tile lands in a line, or is a worm or bomb (it fires); a zero-day
   needs the line; drop with drop never. With `free` (default) a drop swapped with a plain tile is always legal and,
   without a match, settles (gravity runs, then the cascade) for a move. `validMoves(S, free = false)` passes it on:
@@ -42,7 +43,7 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   board with only drop swaps left still reshuffles.
 - **move**: `move(S, a, b)` returns `{ ok, steps }`. `a === b` taps a worm, bomb or rocket: it fires in place for one
   move (a `wave` from that cell, gravity, cascade at chain 2); a zero-day, a locked or a plain tile is not ok. Steps are `swap`, `back`, `combo`,
-  `convert`, `wave`, `fall`, `exit`, `shuffle` (contract in the plan). Flow: swap; a drop swapped with a plain tile is always legal and, without a match, settles (gravity) for a move; a drop swap
+  `convert`, `wave`, `fall`, `recolour` (late cascade: `tiles: [{ id, t }]`), `exit`, `shuffle` (contract in the plan). Flow: swap; a drop swapped with a plain tile is always legal and, without a match, settles (gravity) for a move; a drop swap
   with a match resolves as the other tile's match (no combo), or fires the worm or bomb like a lone special swap; a lone special (worm, bomb or
   zero-day; the zero-day takes the other tile's colour) swapped into a match joins that match's first wave (so the
   special it makes survives); any
@@ -102,13 +103,22 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   drop point leaves, so a drop goes the moment it lands: an
   `{ k: 'exit', i, id, d, points, got }` step, its goal counts, `SCORE.exit` added flat (no chain factor),
   then gravity goes on and refills the cell. A spawner spawns a drop instead of a tile when one is due
-  (`dropDue`: by `S.drops`, of a kind the spawner allows, the first drop goal that still needs more than
-  the drops of its kind on the board); the drop goes to one of the empty spawners allowing its kind, evenly (each in
+  (`dropDue`: only on a drop entry (`S.entry`), by `S.drops` (a drop only while fewer than `S.drops.max` are on the board; `max` absent: 1 with `every` 0, unlimited otherwise, for old saves), of a kind the spawner allows, the first drop goal that still needs more than
+  the drops of its kind on the board); the drop goes to one of the empty entries allowing its kind, evenly (each in
   turn takes it with chance 1 / those still empty); a spawned drop resets `wait`. `move` adds 1 to `wait` per spent move.
   Roofed pockets stay empty. Encrypted cells and firewalled tiles never move. Damping at settle time:
   each tile spawned in a gravity call that ends up in a line keeps its colour with chance `DAMP` (0.2),
   else is recoloured (seeded) to a colour that makes no line (kept if none exists), and their spawn records are patched. Player and
   bot share it, so the bot-set limits cover it.
+  Cascades always end: `WAVE_CAP` (30). From the 30th wave of one resolve on, `S.late` is set during gravity and damping
+  never lets a line survive, may also recolour old plain tiles and specials that sit in a line (in up to 20 passes, so a boxed-in
+  tile frees up when its neighbours change), and reports those in one `recolour` step (`tiles: [{ id, t }]`, the UI sets the
+  sprite colour). Spawn records are patched as before. Normal 5-colour play never gets there (sim unchanged); it is for 2 and 3 colours.
+  A guarantee, not luck: tiles still in a line after the passes are set to parity colours `(r + c) % 2` (no line of 3 or square of 4),
+  first those in a line, then every recolourable tile on the board (firewalled tiles, zero-days and drops stay). The finale's
+  calm cascades are capped the same way, and one finale burst stops after `FINALE_WAVES` (120) waves. The UI plays waves past the
+  3rd faster (`animate`: speed factor `1 + 1.5 (wave - 3)`, at most 16, on waits and tile motion), so a capped move stays
+  about 4 to 5 s in desktop Chromium (the earlier `1 + (wave - 5) / 1.5`, at most 8, took 9 s for 30 waves on a 2-colour 8 x 8).
 - **refill** (here, not in `levels.js`, to avoid an import cycle): `REFILL = { A: 1.5, B: 0.5, M: 2, S: 2 }`.
   `pressure(S)` is 0 when goal progress keeps pace with moves used, up to 1 when far behind (0
   without a limit). `setsUp(S, i, t)` is true when colour t at i makes a near pair without a
@@ -138,16 +148,24 @@ and drop goals `{ kind: 'drop', d, need, got }`.
 - Chapters of `CHAPTER` = 30 levels. `difficulty(level)` ramps over the chapter from a base
   (`min(.25, .05 * (chapter - 1))`) to .85, +.1 on every 5th level, -.1 on the level after
   (`breather`). Encrypted cells from `ENC_FROM` (4), firewalls from `FW_FROM` (7).
-- `paramsFor(level, fails, drop)` gives `{ d, k, w, h, n, enc, hp, fw }`: colours 5, or 6 (d > .8), minus
-  one from the 6th fail (min 4, so 4 only by retry easing); plain board a rectangle `w` x `h` (5 to `MAX_W`, `MAX_H`; `n` = max) (tall ones about the old square's area, 7..9 by difficulty and `hash(level, 1)`), shaped by `hash(level, 1, 7)`: 30 % square, 45 % tall,
-  25 % wide (always 9 wide, 5 to 7 high, 45 to 63 cells; `hash(level, 1, 10)`), tall 1 or 2 off the side (`hash(level, 1, 8)`); encrypted cell count, hits and firewall count scale with `d`.
+- `overload(level)`: about 1 breather in 3 from `SHAPES_FROM` (`hash(level, 41) % 3 === 0`) is an overload level.
+- `paramsFor(level, fails, drop)` gives `{ d, k, over, w, h, n, enc, hp, fw }`: colours (stream `hash(level, 1, 11)`, so the
+  other draws stay) on an overload level 2 (1 in 5), 3 (3 in 5) or 4; else 6 when d > .8, else 4 on 1 level in 3 in
+  chapters 1 and 2 and 1 in 5 later, else 5; from the 6th fail one fewer, at least 2 (fails 1 to 5 never change it); plain board a rectangle `w` x `h` (5 to `MAX_W`, `MAX_H`; `n` = max) (tall ones about the old square's area, 7..9 by difficulty and `hash(level, 1)`), shaped by `hash(level, 1, 7)`: 30 % square, 45 % tall,
+  25 % wide (always 9 wide, 5 to 7 high, 45 to 63 cells; `hash(level, 1, 10)`), tall 1 or 2 off the side (`hash(level, 1, 8)`); from level 11 (`SHAPES_FROM`) 1 plain board in 4 (`hash(level, 1, 12)`) is very tall instead: 7 to 9 wide, 11 to 13 high (`hash(level, 1, 13)`, `(…, 14)`), with 12 or 13 rows counting as effort w * h / `TALL_CELLS` for tile goals (not overload, which scales by cells already) and 1.4 x the encrypted cells; encrypted cell count, hits and firewall count scale with `d`.
   `drop` lowers `d` (the bot's easing). Tune by playtest.
 - `boardFor(level, fb, tags)` picks the board from `level` only (stream `rngFor(level, 31)`, so the
   older streams keep their draws): `{ kind: 'square', pattern }` or `{ kind: 'template', name, mirror }`.
   Square only before `SHAPES_FROM` (11, a breather, always a template); after it a template with
   chance .5 rising to .8 over the chapter, from those whose band holds `difficulty(level)`.
   Templates tagged `teleport` wait for `TP_FROM` (16, a breather, always a teleporter template), `drop` for `DROP_FROM` (21, a breather, always a drop template). Every 5th level
-  prefers the tags `walled`, `split`, `funnel` (or the given `tags`). `fb` 1: a template of a lower
+  prefers the tags `walled`, `split`, `funnel` (or the given `tags`). Before that, on an own pick (no `tags`): a drop slot
+  (`DROP_SHARE`, stream `rngFor(level, 32)`) prefers `drop`; else, from after `TP_FROM`, a teleporter slot (`TP_SHARE` .5,
+  stream `rngFor(level, 33)`) prefers `teleport` without drop boards (overload levels keep them), so the drop share stays.
+  Then a tall slot (`TALL_SHARE` .2, stream `rngFor(level, 34)`) keeps only boards of 11 to 13 rows when the pool has
+  any. Priority: overload, box field (replaces the template afterwards), drop, teleporter, the rest. Measured over
+  levels 1 to 300 (2026-12-21): teleporter boards 21 % of levels from 16, boards of 11 to 13 rows 25 %, drop boards
+  13 % of levels from 21. `fb` 1: a template of a lower
   band (smaller `dMin`), or the easiest one, among templates with the same drop-ness (a fallback never
   adds or removes a drop goal); `fb` 2: square.
 - Pick rules (`pickBoard`), from `SHAPES_FROM` on:
@@ -160,7 +178,9 @@ and drop goals `{ kind: 'drop', d, need, got }`.
     every 5th level), picked in band from its own `fresh` window. Fields are never forced by tags and never an
     `fb` 1 fallback (that keeps the template the slot would have had). The pure checker fields (sig shape `full`,
     texture `checker`) are a pool of their own: a further draw appended to the stream takes them 1 in 3 when any
-    is in band (always when no other field is), each pool with its own `fresh` window (about a third of the field
+    is in band (always when no other field is), each pool with its own `fresh` window; a field already among the last
+    `WINDOW` picks of its pool is never picked (a pool is one or two fields at some `d`, which `fresh` would repeat), and
+    with none left the slot keeps its template (about a third of the field
     levels in 26 to 500). The template a field replaced still counts:
     `boardFor` caches it in `base` next to `picks`, and the template and interior windows and the flip history
     read `base`, so every non-field level keeps the board it had before fields (`tests/fixtures/boards-before-fields.json`).
@@ -183,11 +203,11 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   template sets `n`, `w`, `h` (over `paramsFor`'s), `S.cell`, `S.spawn` and `S.tp` (when it has pairs). A plain
   rectangle gets `S.cell` with padding holes (right of `w`, below `h`); a plain square gets none. Plain patterns,
   pairs, firewall spots and the at most `w - 2` encrypted cells per row stay inside `w` x `h`. A template with
-  drop points also sets `S.exit`, `S.drops = { every, wait }` (`every` from the template; `wait` starts at
+  drop points also sets `S.exit`, `S.entry` (the layout's drop entries), `S.drops = { every, wait, max }` (`every` is the larger of the template's and `dropPlan`'s 2, `max` 2, or 3 from d 0.5; `wait` starts at
   `every`, so the first drop comes with the first refill, or 0 when the template places starting drops,
   which replace the dealt tiles on their cells), and one drop goal per kind, first in `goals`: the kinds its
   kind-limited spawners and starting drops name, else one kind (two from d 0.7) chosen by level. Their
-  `need` is `round(effort * (1 + 3 d) / kinds)`, 1 to 4 each. With two drop kinds there is no firewall goal,
+  `need` comes from `dropPlan(d, effort, kinds, over)`: 3 to 8 drops in all by difficulty and effort (8 to 12 on an overload level), at least 2 per kind with two or more kinds. With two drop kinds there is no firewall goal, with three no encrypted cells,
   and a tile goal comes only when fewer than three goals stand (with chance .5, one colour), so a level keeps
   at most three goals. `S.board` is the template name,
   `square`, `tall` or `wide` for a plain board (`<shape>:<pattern>` with blockers). Blockers (encrypted cells, firewall
@@ -205,9 +225,14 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   In a small zone (under `2n` cells, a walled pocket) encrypted cells take one
   hit: few matches reach such a zone, and the bot only values a crack once it breaks. Goals use the
   fails-0 colour count for their size, and goal colours never include the colour that easing
-  drops from the 6th fail. Goal kinds are decided first and blockers are placed only with their goal
+  drops from the 6th fail (goal slots below `max(2, k - 1)`). Goal kinds are decided first and blockers are placed only with their goal
   (no crack goal, no encrypted cells; no firewall goal, no firewalls); level `FW_FROM` always gets a
-  firewall goal. Tile goals are `GOAL` (1.8, raised from 1.2 when rockets made goals faster) times the base size. Goal kinds: `crack` (all encrypted cells), `firewall`, `tiles` (one
+  firewall goal. Tile goals are `GOAL` (1.8, raised from 1.2 when rockets made goals faster) times the base size
+  `effort * (15 + 25 d)`, times `KGOAL[k]` for the fails-0 colour count (fewer colours cascade more; 5 is 1, calibrated with
+  the sim so 4-colour levels keep the median ratio). An overload level (`S.over`, never on `TP_FROM`, `DROP_FROM` or `FIELD_FROM`) places no
+  blockers; its goal is one tile goal of `effort * live cells * OVER_GOAL[k]` (tiles per live cell by colour count:
+  2 colours 15, 3 colours 3.2, 4 colours 0.8, so the bot needs about 5 to 10 moves; 999 at most, the save's limit), on a box field that plus the whole
+  field (crack and cage goals), on a drop board the drops only. Its move limit is the bot's plus `OVER_SPARE` (3, `bot.js`). Goal kinds: `crack` (all encrypted cells), `firewall`, `tiles` (one
   colour, or two at 60% each on harder levels). Tile goals show in `goalColours(level)` (`levels.js`): the colour
   slots in `S.types` are remapped (the deal is unchanged) so neighbouring levels never share a goal colour; odd
   levels draw two colours freely, even levels draw from what both odd neighbours leave.
@@ -224,24 +249,42 @@ and drop goals `{ kind: 'drop', d, need, got }`.
 
 ## Generated boards (`src/generated-boards.js`, `tools/`)
 
-- `src/generated-boards.js` is data: 648 boards named `g-<number>`, tag `gen` (also `interior`, `teleport` or
-  `drop`), in the `T(name, dMin, dMax, tags, mirror, effort, ...rows)` format as an array of entries that
+- `src/generated-boards.js` is data: 738 boards named `g-<number>`, tag `gen` (also `interior`, `shape`, `teleport`,
+  `drop`, `journey`, `tall`), in the `T(name, dMin, dMax, tags, mirror, effort, ...rows)` format as an array of entries that
   `layouts.js` turns into templates. The header line `// last: N` is the highest number ever issued.
   The file is append-only: a rerun keeps every entry and only adds new ones; a dropped board's name is never
   reused. It is in `SHELL` and under about 250 KB.
 - `node tools/gen-boards.mjs [--seed N] [--stop-after N]` runs the generator (`tools/boardgen.mjs`) into a
   distinct, binned library (check both mirrors, fill rule, every live cell in a run of 3, at most 2 motif kinds
   and 4 motif instances, interior dead share 4 to 20 %, Hamming distance to every other board above a threshold)
-  and rewrites the file with provisional bands and efforts.
+  and rewrites the file with provisional bands and efforts. Kinds: half interior, then shape, teleport, drop and
+  journey; half of the non-interior boards take a tall size (11 rows or more) of the hand-made boards. Journeys
+  and tall boards never wait for the interior share (about 60 % for the others). Boards of 11 rows or more get tag
+  `tall`.
+- A journey (kind `journey`, tags `gen teleport journey`, plus `drop` with drop points) cuts the canvas with 1-wide
+  hole lines (guillotine cuts, each section at least 3 x 3) into 2 to 4 sections (4 only from 11 rows). The first
+  section touches the top edge and has the spawners; each later one, in a random order, is fed from the floor of
+  the one before by 2 to 4 teleporter pairs on its top row (its whole top row when 4 wide or less, else spawners
+  beside them), 8 pairs at most. With drops the next link's ingresses sit over the columns the last egresses fall
+  down, the drop points sit on the last section's floor under its egresses, and a board whose drop entries are not
+  all in the first section is redrawn. Sig `journey:<cuts>:<sections>:<drop|plain>`.
 - `node tools/tune-boards.mjs [--fields] [--names a,b] [--resume] [--dry]` sets each board's `effort`, `dMin` and `dMax`
   with the bot: it forces the board onto up to 15 levels of its band (`forceBoard`), scales `effort` by
   90 / mean ratio for up to 3 rounds, and drops a board whose mean ratio is outside 70 to 130 %, whose
   `prepare` takes over 3000 ms, or that reshuffles in 2 of 3 bot games. In difficulty order, the longest run of
   samples within 60 to 140 % sets the band: an end keeps its provisional value when the run reaches the outermost
-  sample, else it is cut at the run's last passing sample, so a failing side moves the band away from it. Progress lives in
+  sample, else it is cut at the run's last passing sample, so a failing side moves the band away from it. A generated board starts each tuning from its
+  kind's provisional band (`BAND` in `tools/gen-boards.mjs`; a field from 0 to 1), not its tuned one: before 2026-12-22 a
+  retune started from the tuned band and could only narrow it. Even so, a full retune on the 2026-12-22 rules cut most
+  bands (the samples fail at high `d`), so fewer generated boards are in band, hand-made boards fill the slots, and the sim
+  got worse (74 levels of 1 to 300 outside 70 to 140 % instead of 51); that retune was not applied. Progress lives in
   `tools/.tune-state.json` (gitignored); `--resume` continues it and skips names already in it, so remove a
   name from the file to retune it. Always pass `--resume`: a run without it rewrites the state file with only
-  the names it tunes. A full run takes hours. `--fields` tunes the box fields instead and writes
+  the names it tunes. A full run takes hours. `tools/tune-all.sh [--fields] [--names a,b] [N=4]` runs N shards in parallel and merges them;
+  shards share the cores, so their prepare times run long, and a board a shard dropped only for its
+  prepare time (and not already in the merged state) is tuned again alone before the merge. On the 4-core, 8-thread
+  laptop (2026-12-22) 4 shards beat 8: the 154 fields took 11 min with 4 (1 board re-tuned alone) and 28 min with 8
+  (55 re-tuned alone); the 738 boards took 80 min with 4 (55 min in shards, 49 re-tuned alone in 25 min). `--fields` tunes the box fields instead and writes
   `src/generated-fields.js` with `tools/gen-fields.mjs`'s renderer (same header and `last:`): their levels start at
   `FIELD_FROM` and their band starts at 0 to 1 instead of the provisional .3 to 1, so a field the bot balances at
   low `d` also reaches chapter openings. A field's `effort` only scales its tile goal (the teardown goals come
@@ -317,7 +360,13 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   `tower`, `letter`, `lanes`, `snake` are descriptive only (singular, one spelling each). Each was tuned by forcing it onto up to seven levels in its band
   (effort about effort x 90 / average ratio), then checked with `tools/sim.mjs 1-150`.
   Fourth library (30 boards from `docs/research/2026-11-25-board-generator-research.md`, tuned with `tune-boards --dry`):
-  offcut, flight, breach and others. 183 hand-made templates in all, then `checker`, the first box field (a
+  offcut, flight, breach and others. Fifth library (2026-12-21, level variety): 20 boards. Journeys (tag `journey`,
+  descriptive only, for measuring; with `teleport`): sections joined only by teleporters, holes or walls between them;
+  barge, junction, cloister, bells without drops, tiers, orbit, ladder, shaft, twin with drops (entries in the first
+  section, drop points in the last). Sorting boards: wishbone, tributary, prongs, trident (and twin): 2 or 3 drop
+  kinds, each kind's `S0`..`S2` entries in its own section, so it falls to its own drop points. Tall boards of 11 to
+  13 rows: lantern, monolith, spindle, colonnade, eaves, stovepipe, portal (a teleporter hole), with most journeys and
+  sorting boards also 11 to 13 rows. 203 hand-made templates in all, then `checker`, the first box field (a
   checker of 1- and 2-layer boxes under a free top row, beside three free columns; flippable).
   `TEMPLATES` is `HAND_MADE` followed by `GENERATED` (see Generated boards); `HAND` is the number of hand-made ones.
 - `parse(t, mirror)` gives `{ n, w, h, cell, spawn, tp, exit, zone, drops, boxes, cages }` (`boxes`: `[{ i, hp }]`,
@@ -325,17 +374,24 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   (all rows equal, else it throws), `n = max(w, h)`; cells right of `w` and below `h` are holes in `cell`
   (padding, top left anchor); mirror flips within `w`. `cell` and `spawn` are left
   out when the template needs none (square, no holes). `S.w`, `S.h` are the visible rectangle, `S.n` the grid;
-  missing in a save means square. `validSave` takes n 5..11 and w, h in 5..n with max(w, h) = n. `zone` is the `z` cells, or every live
+  missing in a save means square. `validSave` takes n 5..13 and w, h in 5..n with max(w, h) = n. `zone` is the `z` cells, or every live
   cell without a feature. A pair letter used twice on one side throws.
-- `check(layout)` lists problems: a side outside `MIN_SIDE..MAX_W` / `MAX_H` (5..9 wide, 5..11 tall), a spawner on a dead cell, a teleporter pair that is
+- `check(layout)` lists problems: a side outside `MIN_SIDE..MAX_W` / `MAX_H` (5..9 wide, 5..13 tall), a spawner on a dead cell, a teleporter pair that is
   incomplete, on a dead cell or shares a cell with another pair, an egress that also spawns (it must be
   fed by its ingress only), an egress in a gravity loop (walking `above` up from it comes back to it;
   filling an empty board does not show a loop), a live cell that an
   empty board never fills by `gravity` (straight, through teleporters, or diagonal), no legal move after `fillBoard`,
-  on a board with drop points a spawner or starting drop with no path to one (`exitDistance`), and a box or cage
+  on a board with drop points a spawner or starting drop with no path to one (`exitDistance`) or a drop kind with no
+  drop entry that allows it (`no drop entry for kind <d>`; the kinds are those of `S0..S2` and `D0..D2`, else `any`), and a box or cage
   that can never be reached (`box r,c can never be reached`: a flood from every other live cell through live
   orthogonal neighbours, teleporters ignored, misses it; checked before the other checks can return early). The dummy
   board has no `drops` schedule, so nothing spawns drops while it settles.
+- `entries(layout)`: the drop entries, the spawner cells (marked or implicit, per `isSpawner`) whose straight fall
+  reaches a drop point: from a cell to the cell below that pulls from it (`above`), or from an ingress to its egress; no
+  swaps, no diagonals; it stops at a dead cell or the board edge. `parse` sets `entry` on a layout with drop points and
+  `makeAttempt` copies it to `S.entry`, so a funnel's side columns never get a fresh drop. It takes a layout or a
+  state (both have `n`, `cell`, `spawn`, `tp`, `exit`). `tools/drop-audit.mjs` lists each drop template's entries
+  and the ones that fail `check`.
 - `exitDistance(layout, swap = 1)`: cost from each cell to the nearest drop point (`Infinity`: none), cheapest
   paths back from the drop points: 1 per cell a drop falls (through teleporters), `swap` per swap with a
   live neighbour (any side).
@@ -365,8 +421,14 @@ and drop goals `{ kind: 'drop', d, need, got }`.
   (`fb` 2).
 - `prepare(level, fails, pick)`: the first call for a level runs `search`. Then the bot plays `DEALS` (12) seeded tile boards
   (deals) of that layout once each; the easiest and the hardest are dropped, the median sets `need` for every attempt
-  of the level, and up to `KEEP` (10) deals are kept. `{salt, drop, fb, need, deals}` is memoised (last 8 levels). An
-  attempt plays `deals[pick % deals.length]` on board `fb` with `limitFor(need, fails, difficulty(level))`, so the move count only changes by the fail
+  of the level, and up to `KEEP` (10) deals are kept. Work budget: `work` counts the steps of every candidate move
+  `pick` simulates (seeded, no clock). A pick stops trying candidates past `PICK_WORK` (3000, above any normal pick,
+  measured max about 2400) and keeps the best so far. A preparation starts another game (search run or deal) only
+  while its work plus its costliest game so far stays within `PREP_WORK` (150000, about 2 to 3 s in node); the first
+  game always plays, a salt then takes the finished runs it has, a template stops trying salts, and fewer deals set
+  `need`. Cascade-heavy levels (2-colour overload on big boards: up to 110 s before) stay under about 3 s; on levels
+  1 to 300 six needs moved by one move. `{salt, drop, fb, need, deals}` is memoised (last 8 levels). An
+  attempt plays `deals[pick % deals.length]` on board `fb` with `limitFor(need, fails, difficulty(level))` (plus `OVER_SPARE` on an overload level), so the move count only changes by the fail
   easing. The bot plays with `nice` off.
 
 
@@ -485,7 +547,7 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   payout, best score or play log. Jack in or Skip (`tutEnd`) stores `override-tutorial` = `'1'` and calls `back()`.
 - First-time cards (`src/seen.js`, `override-seen`: JSON list of card ids, filtered to strings on load). `cardsFor(S, items, offers)`
   returns the `CARD_IDS` that apply to a level start: goal kinds (`tiles`, `crack`, `firewall`, `drop`), `exit`, `teleport`, visible
-  holes only (inside `w` x `h`), `wall`, `spawn`, `field` (board `f-*`), tools in stock (`hammer`, `swap`, `cut`) and the gear offered
+  holes only (inside `w` x `h`), `wall`, `spawn`, `field` (board `f-*`), `overload` (`S.over`), tools in stock (`hammer`, `swap`, `cut`) and the gear offered
   (`worm`, `bomb`, `rocket`, `zero`, `moves`). `fresh(ids, won)` drops ids whose `INTRO` level (the first level
   that card can show on, checked against `makeAttempt` by a test) is at or below `won`, the highest level in `override-best`: a player
   who has won past it has met the thing. `unseen(ids, seen, max = 3)` drops seen ids and caps at 3; `markSeen` adds ids.
@@ -524,7 +586,7 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   canvas and copied each frame. Dead cells: a hole is not drawn at all (the canvas stays transparent and the
   screen's dots show through); a block is `drawBlock` (a dark riveted steel plate with faint hatching, no
   glow). `spawnMark` draws a small down chevron on the top edge of every spawning cell (`isSpawner`), top row
-  included. `tpMark` draws a
+  included; a drop entry (`S.entry`) gets a larger one in the accent colour. `tpMark` draws a
   teleporter end as a small port bracket with the pair's letter (A, B, ... by pair order), open to the
   bottom edge on the ingress and to the top edge on the egress, in the pair's colour (`TP_COL`), under the tiles.
   `exitMark` draws a drop point as an amber slot along the cell's bottom edge with two chevrons pointing out of
@@ -636,3 +698,7 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   falling to .12). Bus levels: bass .32 dry, grind send `1.2 bassDrive` and return .14, sub .2, lead .32 into the
   section filter (not ducked; voice peak `.3 sqrt(2 / voices)`); noir's lead is muted: .2, `leadCut` 1000 to
   1800 Hz, `leadEnv` at most .3.
+
+Drop share: `pickBoard` makes a template slot from `DROP_FROM` a drop slot with chance `DROP_SHARE` (own rng stream
+`rngFor(level, 32)`, not on an overload level), forcing the `drop` tag; other template slots draw no drop board, so drop levels
+are about 13 % of levels 21 to 300 (0.10 to 0.16, tested). A box field slot still wins over a drop slot.

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { solve, pick, limitFor, prepare, search, CAP } from '../src/bot.js';
-import { makeAttempt, boardFor, difficulty } from '../src/levels.js';
+import { solve, pick, limitFor, prepare, search, forget, workDone, CAP, OVER_SPARE, PREP_WORK } from '../src/bot.js';
+import { makeAttempt, boardFor, difficulty, forceBoard } from '../src/levels.js';
 import { validSave, rngFor } from '../src/core.js';
 import { TEMPLATES } from '../src/layouts.js';
 
@@ -49,6 +49,12 @@ test('a retry never gets fewer moves than the first try, and easing adds', () =>
     for (let f = 1; f <= 6; f++) assert.ok(prepare(l, f).limit >= base, `level ${l} fails ${f}`);
     assert.ok(prepare(l, 4).limit > base, `level ${l} easing`);
   }
+});
+
+test('an overload level gets OVER_SPARE moves on top', () => {
+  const S = prepare(11, 0);
+  assert.equal(S.over, true);
+  assert.equal(S.limit, limitFor(S.need, 0, difficulty(11)) + OVER_SPARE);
 });
 
 test('a retry keeps the level layout and goals', () => {
@@ -106,4 +112,15 @@ test('bot finishes drop levels on their own template', () => {
     assert.ok(S.goals.some(g => g.kind === 'drop'), `level ${l}`);
     assert.ok(Number.isFinite(S.need) && S.need < CAP, `level ${l} need ${S.need}`);
   }
+});
+
+test('prepare stays within the work budget on a cascade-heavy board', () => {
+  // canal on level 266 (a 2-colour overload breather): every candidate move cascades long; it took about 110 s unbounded
+  forceBoard({ kind: 'template', name: 'canal', mirror: false });
+  try {
+    forget();
+    const w = workDone(), S = prepare(266), spent = workDone() - w;
+    assert.ok(spent <= 1.25 * PREP_WORK, `work ${spent}`);   // the budget, plus at most part of one game past it
+    assert.ok(S.over && S.need > 0 && S.need < CAP && S.limit > S.need);
+  } finally { forceBoard(null); forget() }
 });

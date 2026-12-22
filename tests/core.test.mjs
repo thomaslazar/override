@@ -78,6 +78,15 @@ test('fillBoard leaves no match and at least one move', () => {
     assert.ok(S.grid.filter(Boolean).every(x => x.t >= 0 && x.t < 5));
   }
 });
+test('fillBoard ends with 2 and 3 colours, where a cell can rule out every colour', () => {
+  for (const k of [2, 3]) for (let seed = 1; seed <= 30; seed++) {
+    const S = mk(Array(9).fill('. . . . . . . . .'), { k });
+    fillBoard(S, rngFor(seed));
+    assert.equal(findGroups(S).length, 0);
+    assert.ok(hasMove(S));
+    assert.ok(S.grid.every(x => x && x.t >= 0 && x.t < k));
+  }
+});
 
 import { move, reshuffle, won, lost, validMoves as vm, findGroups as fg, hasMove as hm } from '../src/core.js';
 import { ids } from './helpers.mjs';
@@ -350,4 +359,78 @@ test('a rocket does not target a box the wave already cracks open', () => {
   const S = mk(['B C D E', 'C #2 E F', 'A Av B C', 'E Fr A D']);
   const w = move(S, 10, 14).steps.find(s => s.k === 'wave');
   assert.ok(!w.rockets.some(f => f.to === 5));
+});
+
+import { WAVE_CAP } from '../src/core.js';
+import { makeAttempt } from '../src/levels.js';
+
+const waves = steps => steps.filter(s => s.k === 'wave').length;
+const randomMoves = (S, count, seed) => {
+  const r = mulberry32(seed), out = [];
+  for (let i = 0; i < count && S.moves > 0 && !won(S); i++) {
+    const ms = vm(S);
+    if (!ms.length) break;
+    const [a, b] = ms[Math.floor(r() * ms.length)];
+    out.push(move(S, a, b).steps);
+  }
+  return out;
+};
+
+test('a 2-colour board ends every move within WAVE_CAP + a few waves', () => {
+  for (const nice of [false, true]) {
+    const r = mulberry32(2);
+    const S = mk(Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => 'AB'[r() < .5 ? 0 : 1]).join(' ')), { k: 2, moves: 60, nice, seed: 5, goals: [{ kind: 'tiles', t: 0, need: 1e9, got: 0 }] });
+    const all = randomMoves(S, 50, 11);
+    assert.ok(all.length > 10);
+    for (const steps of all) assert.ok(waves(steps) <= WAVE_CAP + 3, `${waves(steps)} waves`);
+  }
+});
+
+test('a normal 5-colour game never reaches WAVE_CAP waves', () => {
+  const S = makeAttempt(20);
+  S.moves = 30;
+  const all = randomMoves(S, 20, 3);
+  assert.ok(all.length > 5);
+  for (const steps of all) assert.ok(waves(steps) < WAVE_CAP);
+});
+
+import { tool, finale } from '../src/core.js';
+
+const row9 = tok => Array.from({ length: 9 }, () => tok).join(' ');
+const worst = (o, tok = 'A') => mk(Array.from({ length: 9 }, () => row9(tok)), { k: 2, moves: 5, goals: [{ kind: 'tiles', t: 0, need: 1e9, got: 0 }], ...o });
+
+test('worst case: an all-one-colour 2-colour board ends within WAVE_CAP + 1 waves, every seed and both refills', () => {
+  for (const nice of [false, true]) for (let seed = 1; seed <= 40; seed++) {
+    const S = worst({ seed, nice }), r = tool(S, 'hammer', 40);
+    assert.ok(waves(r.steps) <= WAVE_CAP + 1, `seed ${seed}: ${waves(r.steps)} waves`);
+    assert.equal(fg(S).length, 0, 'board settles without a match');
+  }
+});
+
+test('worst case with firewalled tiles in the way still ends', () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const S = mk(Array.from({ length: 9 }, (_, r) => Array.from({ length: 9 }, (_, c) => (r + c) % 4 === 0 ? 'A!' : 'A').join(' ')), { k: 2, moves: 5, seed, goals: [{ kind: 'tiles', t: 0, need: 1e9, got: 0 }] });
+    const r = tool(S, 'hammer', 40);
+    assert.ok(waves(r.steps) <= WAVE_CAP + 1, `seed ${seed}: ${waves(r.steps)} waves`);
+  }
+});
+
+test('a late recolour step names live tiles and changes their colour', () => {
+  let seen = 0;
+  for (let seed = 1; seed <= 40 && !seen; seed++) {
+    const S = worst({ seed }), before = new Map(S.grid.map(x => [x.id, x.t])), r = tool(S, 'hammer', 40);
+    for (const st of r.steps.filter(s => s.k === 'recolour')) {
+      seen++;
+      for (const x of st.tiles) { const live = S.grid.find(g => g?.id === x.id); if (live) assert.equal(live.t, x.t) }
+    }
+  }
+  assert.ok(seen, 'a recolour step shows up in the worst case');
+});
+
+test('the finale of a 2-colour board ends and leaves no match', () => {
+  for (let seed = 1; seed <= 10; seed++) {
+    const S = mk(Array.from({ length: 9 }, (_, r) => Array.from({ length: 9 }, (_, c) => 'AB'[(r * 3 + c) % 2] + ((r + c) % 5 === 0 ? 'h' : '')).join(' ')), { k: 2, moves: 9, seed, goals: [{ kind: 'tiles', t: 0, need: 0, got: 0 }] });
+    const r = finale(S);
+    assert.equal(fg(S).length, 0);
+  }
 });

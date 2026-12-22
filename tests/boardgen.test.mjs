@@ -183,6 +183,61 @@ test('teleport and drop boards', () => {
   assert.ok(single < 30, `${single} single-exit boards`);
 });
 
+test('journey boards pass check and have 2 to 4 sections joined only by teleporters', () => {
+  const rnd = mulberry32(31), sizes = [[9, 9], [9, 11], [9, 12], [9, 13], [7, 13], [8, 12], [7, 11]], out = [];
+  for (let i = 0; i < 140; i++) { const [w, h] = sizes[i % sizes.length], b = generate(rnd, { w, h, kind: 'journey' }); if (b) out.push(b) }
+  assert.ok(out.length >= 100, `only ${out.length} of 140`);
+  let drops = 0;
+  for (const b of out) {
+    const t = { name: 'g', rows: toRows(b.grid) }, L = parse(t), g = b.grid, h = g.length, w = g[0].length;
+    assert.deepEqual(check(L), [], show(b));
+    assert.deepEqual(check(parse(t, true)), [], show(b));
+    assert.ok(runsOf3(g), show(b));
+    // sections: connected live regions through orthogonal neighbours, teleporters ignored
+    const sec = g.map(row => row.map(() => -1));
+    let n = 0;
+    g.forEach((row, r) => row.forEach((tok, c) => {
+      if (dead(tok) || sec[r][c] >= 0) return;
+      const todo = [[r, c]]; sec[r][c] = n;
+      while (todo.length) { const [y, x] = todo.pop(); for (const [v, u] of [[y - 1, x], [y + 1, x], [y, x - 1], [y, x + 1]]) if (g[v]?.[u] !== undefined && !dead(g[v][u]) && sec[v][u] < 0) { sec[v][u] = n; todo.push([v, u]) } }
+      n++;
+    }));
+    assert.ok(n >= 2 && n <= 4, `${n} sections\n` + show(b));
+    // the teleporters join them into one
+    const at = i => [Math.floor(i / L.n), i % L.n], root = [...Array(n).keys()], find = x => root[x] === x ? x : (root[x] = find(root[x]));
+    for (const [a, e] of L.tp) { const [ar, ac] = at(a), [er, ec] = at(e); root[find(sec[ar][ac])] = find(sec[er][ec]) }
+    assert.equal(new Set(root.map(find)).size, 1, show(b));
+    assert.ok(['gen', 'teleport', 'journey'].every(x => b.tags.includes(x)), show(b));
+    assert.equal(b.tags.includes('tall'), h >= 11, show(b));
+    const xs = g.flat().filter(x => x === 'X').length;
+    assert.equal(b.tags.includes('drop'), xs > 0, show(b));
+    if (xs) {
+      drops++;
+      assert.equal(b.every, xs === 1 ? 0 : 3, show(b));
+      // drops enter only in the first section (the one with the spawners)
+      const first = new Set(L.spawn.map(s => sec[at(s.i)[0]][at(s.i)[1]]).filter(x => x >= 0));
+      assert.ok(L.entry.length && L.entry.every(i => first.has(sec[at(i)[0]][at(i)[1]])), show(b));
+    } else assert.equal(b.every, undefined, show(b));
+    assert.ok(w <= 9 && h <= 13);
+  }
+  assert.ok(drops >= out.length / 4 && drops <= out.length * 3 / 4, `${drops} of ${out.length} with drops`);
+});
+
+test('tall generated boards reach 13 rows', () => {
+  for (const kind of ['shape', 'teleport', 'drop', 'journey']) {
+    const rnd = mulberry32(41), out = [];
+    for (let i = 0; i < 40; i++) { const b = generate(rnd, { w: 9, h: 13, kind }); if (b) out.push(b) }
+    assert.ok(out.length >= 10, `${kind}: only ${out.length} of 40`);
+    for (const b of out) {
+      assert.equal(b.grid.length, 13);
+      assert.ok(b.tags.includes('tall'), show(b));
+      assert.deepEqual(check(parse({ name: 'g', rows: toRows(b.grid) })), [], show(b));
+    }
+  }
+  const rnd = mulberry32(2), b = generate(rnd, { w: 9, h: 9, kind: 'shape' });
+  assert.ok(b && !b.tags.includes('tall'));
+});
+
 const KINDS = ['interior', 'shape', 'teleport', 'drop'];
 const deadAt = (g, r, c) => g[r]?.[c] !== undefined && dead(g[r][c]);
 const around = (r, c) => [-1, 0, 1].flatMap(y => [-1, 0, 1].flatMap(x => y || x ? [[r + y, c + x]] : []));

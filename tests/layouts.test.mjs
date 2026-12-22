@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TEMPLATES, parse, check, exitDistance, MIN_SIDE, MAX_W, MAX_H, outline } from '../src/layouts.js';
+import { TEMPLATES, parse, check, exitDistance, entries, MIN_SIDE, MAX_W, MAX_H, outline } from '../src/layouts.js';
 
 test('every template parses, both mirrors, and check() is empty', () => {
   assert.ok(TEMPLATES.length >= 7);
@@ -98,6 +98,32 @@ test('check finds a drop spawner with no path', () => {
   assert.ok(check(parse({ rows })).some(e => /drop \d+ never reaches/.test(e)));
 });
 
+// 7 x 7, top row all spawners, the middle bottom cell the only drop point
+const funnelRows = () => { const rows = Array(7).fill('. . . . . . .'); rows[0] = 'S S S S S S S'; rows[6] = '. . . X . . .'; return rows };
+
+test('entries on a funnel', () => {
+  const L = parse({ rows: funnelRows() });
+  assert.deepEqual(entries(L), [3]);
+  assert.deepEqual(L.entry, [3]);
+});
+
+test('entries through a teleporter', () => {
+  // column 0 ends in an ingress; its egress heads column 6 below row 3, which ends on the drop point
+  const rows = funnelRows();
+  rows[3] = 'iA . . . . . .'; rows[4] = 'o . . . . . eA'; rows[5] = 'o . . . . . .'; rows[6] = 'o . . . . . X';
+  assert.deepEqual(entries(parse({ rows })), [0]);
+});
+
+test('check rejects a drop board without an entry', () => {
+  // the drop point sits under a hole column no spawner feeds; drops could only be swapped there
+  const rows = Array(7).fill('. . . o . . .');
+  rows[0] = 'S S S o S S S'; rows[3] = rows[4] = rows[5] = '. . . . . . .'; rows[6] = '. . . X . . .';
+  const out = check(parse({ rows }));
+  assert.ok(out.includes('no drop entry for kind any'), out.join('; '));
+  rows[0] = 'S0 S S o S S S1'; rows[6] = 'X . . X . . .';
+  assert.deepEqual(check(parse({ rows })).filter(e => /no drop entry/.test(e)), ['no drop entry for kind 1']);
+});
+
 test('drop templates: drop points, a schedule, the corner run and the mirrored funnel', () => {
   const drop = TEMPLATES.filter(t => t.tags.includes('drop'));
   assert.ok(drop.length >= 3);
@@ -137,8 +163,9 @@ test('parse mirrors within the width', () => {
 });
 
 test('check: size per side', () => {
-  for (const [w, h] of [[4, 9], [10, 9], [9, 12]]) assert.match(check(parse(rect(w, h)))[0], /^size /);
-  for (const [w, h] of [[5, 11], [9, 11]]) assert.deepEqual(check(parse(rect(w, h))), []);
+  for (const [w, h] of [[4, 9], [10, 9], [9, 14]]) assert.match(check(parse(rect(w, h)))[0], /^size /);
+  for (const [w, h] of [[5, 11], [9, 13]]) assert.deepEqual(check(parse(rect(w, h))), []);
+  assert.ok(check(parse(rect(9, 14))).length);
 });
 
 // shoelace area of a loop in cell units (clockwise on screen, y down, counts positive)
