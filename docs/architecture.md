@@ -116,7 +116,7 @@ save with `drops` but no `entry` (from before drop entries) every spawner as an 
   sprite colour). Spawn records are patched as before. Normal 5-colour play never gets there (sim unchanged); it is for 2 and 3 colours.
   A guarantee, not luck: tiles still in a line after the passes are set to parity colours `(r + c) % 2` (no line of 3 or square of 4),
   first those in a line, then every recolourable tile on the board (firewalled tiles, zero-days and drops stay). The finale's
-  calm cascades are capped the same way, and one finale burst stops after `FINALE_WAVES` (120) waves. The UI plays waves past the
+  calm cascades are capped the same way, and one finale burst stops after `FINALE_WAVES` (120) waves (20 on 2 colours). The UI plays waves past the
   3rd faster (`animate`: speed factor `1 + 1.5 (wave - 3)`, at most 16, on waits and tile motion), so a capped move stays
   about 4 to 5 s in desktop Chromium (the earlier `1 + (wave - 5) / 1.5`, at most 8, took 9 s for 30 waves on a 2-colour 8 x 8).
 - **refill** (here, not in `levels.js`, to avoid an import cycle): `REFILL = { A: 1.5, B: 0.5, M: 2, S: 2 }`.
@@ -128,18 +128,23 @@ save with `drops` but no `entry` (from before drop entries) every spawner as an 
   ever add; the only thing against the player is the shared settle-time damping (see gravity). `spawnColour` draws from `rngFor(S.seed, 7, S.spawns++)`.
 - **reshuffle**: seeded shuffle of movable tiles (drops stay put) until there is no match and a move exists;
   after 200 tries it also redraws plain colours (400 max).
-- **score**: `SCORE = { exit: 200, tile: 10, crack: 20, unlock: 30, create: 50, fire: 50, zero: 100, chainCap: 5 }`.
-  `pointsOf(step, chain)` sums a wave's cleared tiles, cracks, unlocks, created and fired specials
+- **score**: `SCORE = { exit: 200, tile: 10, crack: 20, unlock: 30, create: 50, fire: 50, zero: 100 }`.
+  `pointsOf(step, chain, k = 5)` sums a wave's cleared tiles, cracks, unlocks, created and fired specials
   (a fired zero-day at `zero`), times the chain factor: the wave's place in the cascade (1 for the
-  move's first wave), capped at `chainCap`. Each wave step carries `points`; `S.score` is the total
+  move's first wave), capped by colour count, times a colour score factor, rounded. `BY_COLOURS` gives
+  `[cap, factor]`: 2 colours `[1, .15]`, 3 `[2, .4]`, 4 `[3, .6]`, 5 `[5, 1]`, 6 `[5, 2]`, so few-colour
+  (overload) levels, which cascade far more, score and pay about like normal ones and 6-colour levels the most.
+  Exits stay a flat `SCORE.exit`. Each wave step carries `points`; `S.score` is the total
   (a save without it loads as 0). The score never decides win or loss.
 - **finale**: `finale(S)` (precondition `won(S)`) sets `S.spare` to the moves left and `S.moves` to 0,
   then returns `{ steps }` starting with a `{ k: 'finale' }` marker: every special on the board fires
   (a wave, then gravity and cascade, repeated until none is left, 500 rounds max), then the spare
   moves go in rounds of up to `FINALE_BATCH` (5): each round turns that many distinct seeded random
   plain, unlocked tiles (never drops) into bombs (1/3) or worms (h or v) with one `convert` step (`spent` = the
-  moves it uses) and fires the board again. Its gravity is calm (no settle-time damping), so lucky
-  lines are allowed; drops stay (no exits, none due once won). All of it scores; the result is fixed when the level is won.
+  moves it uses) and fires the board again. From 5 colours its gravity is calm (no settle-time damping), so lucky
+  lines are allowed, and its matches make specials. With 4 or fewer colours its gravity is damped and its matches
+  make no specials (`cascade`'s `make` false), so a round settles in a few waves; on 2 colours a burst also
+  stops after 20 waves; drops stay (no exits, none due once won). All of it scores; the result is fixed when the level is won.
 - **saves**: `validSave` (version `v: 1`), `toSave`, `fromSave`; an invalid save is dropped.
 
 

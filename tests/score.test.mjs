@@ -9,11 +9,20 @@ test('pointsOf counts each part and the chain factor, capped at 5', () => {
   assert.equal(pointsOf(step, 2), 2 * 280);
   assert.equal(pointsOf(step, 9), 5 * 280);
 });
+test('pointsOf scales by colours: fewer colours cap the chain lower and score less, 6 scores double', () => {
+  const step = { fired: [], cleared: [{}, {}, {}], cracked: [], unlocked: [], created: [] };
+  assert.equal(pointsOf(step, 9, 6), 2 * 5 * 30);
+  assert.equal(pointsOf(step, 9, 5), 5 * 30);
+  assert.equal(pointsOf(step, 9, 4), Math.round(.6 * 3 * 30));
+  assert.equal(pointsOf(step, 9, 3), Math.round(.4 * 2 * 30));
+  assert.equal(pointsOf(step, 9, 2), Math.round(.15 * 30));
+});
 test('a move adds its waves\' points to S.score, first wave at chain 1', () => {
   const S = mk(['A B A C', 'C A D E', 'D E F C', 'E F C D']);
   const r = move(S, 1, 5);
   const waves = r.steps.filter(s => s.k === 'wave');
-  assert.equal(waves[0].points, 30);
+  assert.equal(waves[0].points, pointsOf(waves[0], 1, 6));
+  assert.equal(waves[0].points, 60);   // 3 tiles, 6 colours score double
   assert.equal(S.score, waves.reduce((a, w) => a + w.points, 0));
 });
 test('a combo is chain 1 and the cascade after it continues at 2', () => {
