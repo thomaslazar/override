@@ -246,15 +246,25 @@ save with `drops` but no `entry` (from before drop entries) every spawner as an 
 
 ## Generated boards (`src/generated-boards.js`, `tools/`)
 
-- `src/generated-boards.js` is data: 648 boards named `g-<number>`, tag `gen` (also `interior`, `teleport` or
-  `drop`), in the `T(name, dMin, dMax, tags, mirror, effort, ...rows)` format as an array of entries that
+- `src/generated-boards.js` is data: 738 boards named `g-<number>`, tag `gen` (also `interior`, `shape`, `teleport`,
+  `drop`, `journey`, `tall`), in the `T(name, dMin, dMax, tags, mirror, effort, ...rows)` format as an array of entries that
   `layouts.js` turns into templates. The header line `// last: N` is the highest number ever issued.
   The file is append-only: a rerun keeps every entry and only adds new ones; a dropped board's name is never
   reused. It is in `SHELL` and under about 250 KB.
 - `node tools/gen-boards.mjs [--seed N] [--stop-after N]` runs the generator (`tools/boardgen.mjs`) into a
   distinct, binned library (check both mirrors, fill rule, every live cell in a run of 3, at most 2 motif kinds
   and 4 motif instances, interior dead share 4 to 20 %, Hamming distance to every other board above a threshold)
-  and rewrites the file with provisional bands and efforts.
+  and rewrites the file with provisional bands and efforts. Kinds: half interior, then shape, teleport, drop and
+  journey; half of the non-interior boards take a tall size (11 rows or more) of the hand-made boards. Journeys
+  and tall boards never wait for the interior share (about 60 % for the others). Boards of 11 rows or more get tag
+  `tall`.
+- A journey (kind `journey`, tags `gen teleport journey`, plus `drop` with drop points) cuts the canvas with 1-wide
+  hole lines (guillotine cuts, each section at least 3 x 3) into 2 to 4 sections (4 only from 11 rows). The first
+  section touches the top edge and has the spawners; each later one, in a random order, is fed from the floor of
+  the one before by 2 to 4 teleporter pairs on its top row (its whole top row when 4 wide or less, else spawners
+  beside them), 8 pairs at most. With drops the next link's ingresses sit over the columns the last egresses fall
+  down, the drop points sit on the last section's floor under its egresses, and a board whose drop entries are not
+  all in the first section is redrawn. Sig `journey:<cuts>:<sections>:<drop|plain>`.
 - `node tools/tune-boards.mjs [--fields] [--names a,b] [--resume] [--dry]` sets each board's `effort`, `dMin` and `dMax`
   with the bot: it forces the board onto up to 15 levels of its band (`forceBoard`), scales `effort` by
   90 / mean ratio for up to 3 rounds, and drops a board whose mean ratio is outside 70 to 130 %, whose
@@ -263,7 +273,9 @@ save with `drops` but no `entry` (from before drop entries) every spawner as an 
   sample, else it is cut at the run's last passing sample, so a failing side moves the band away from it. Progress lives in
   `tools/.tune-state.json` (gitignored); `--resume` continues it and skips names already in it, so remove a
   name from the file to retune it. Always pass `--resume`: a run without it rewrites the state file with only
-  the names it tunes. A full run takes hours. `--fields` tunes the box fields instead and writes
+  the names it tunes. A full run takes hours. `tools/tune-all.sh [--fields] [--names a,b] [N=8]` runs N shards in parallel and merges them;
+  shards share the cores, so their prepare times run 2 to 6 times long, and a board a shard dropped only for its
+  prepare time is tuned again alone before the merge. `--fields` tunes the box fields instead and writes
   `src/generated-fields.js` with `tools/gen-fields.mjs`'s renderer (same header and `last:`): their levels start at
   `FIELD_FROM` and their band starts at 0 to 1 instead of the provisional .3 to 1, so a field the bot balances at
   low `d` also reaches chapter openings. A field's `effort` only scales its tile goal (the teardown goals come

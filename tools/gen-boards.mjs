@@ -10,10 +10,11 @@ import { paramsFor } from '../src/levels.js';
 import { generate, distance, deadMask, toRows } from './boardgen.mjs';
 
 // Provisional band and effort per kind ([dMin, dMax, effort]); tuning replaces them.
-const BAND = { interior: [0, 1, 1], shape: [0.1, 0.9, 0.9], teleport: [0.4, 1, 0.8], drop: [0.4, 1, 0.8] };
+const BAND = { interior: [0, 1, 1], shape: [0.1, 0.9, 0.9], teleport: [0.4, 1, 0.8], drop: [0.4, 1, 0.8], journey: [0.3, 1, 0.6] };
 const PER_BIN = 3;   // boards kept per bin (sig plus size)
 
-// Interior boards in every plain-board size of levels 11 to 400, as often as it occurs; the others in the hand-made sizes.
+// Interior boards in every plain-board size of levels 11 to 400, as often as it occurs; the others in the hand-made sizes,
+// half of them in the tall ones (11 rows or more).
 // Hand-made boards as shape seeds: box fields (tag 'field') are not shapes.
 const HAND_SHAPES = TEMPLATES.slice(0, HAND).filter(t => !t.tags.includes('field'));
 export const SIZES = {
@@ -25,7 +26,7 @@ export const DEFAULTS = { seed: 1, sizes: SIZES, budgetBytes: 240000, minDistanc
 // The distance a w x h board keeps from every other of its size: `minDistance` is for 81 cells, scaled by area,
 // so small boards (few dead cells) are not held to the 9 x 9 bar.
 export const apart = (size, minDistance) => { const [w, h] = size.split('x'); return Math.max(2, Math.round(minDistance * w * h / 81)) };
-const kindOf = x => x < 0.6 ? 'interior' : x < 0.75 ? 'shape' : x < 0.875 ? 'teleport' : 'drop';
+const kindOf = x => x < 0.5 ? 'interior' : x < 0.625 ? 'shape' : x < 0.725 ? 'teleport' : x < 0.825 ? 'drop' : 'journey';
 const mask = e => deadMask({ name: e[0], rows: e[6].split('|') });
 export const binOf = (e, m = mask(e)) => `${e[8]}:${m.split(':')[0]}`;
 
@@ -43,12 +44,14 @@ export function extend(existing, opts = {}){
   for (const e of existing) { const m = mask(e); keep(m, binOf(e, m)) }
   let inner = out.filter(e => e[3].split(' ').includes('interior')).length;
   let n = Math.max(last, ...existing.map(e => +e[0].slice(2))), bytes = JSON.stringify(out).length, miss = 0;
+  const tall = sizes.tall ?? sizes.other.filter(([, h]) => h >= 11);
   while (miss < stopAfter) {
     miss++;
-    const kind = kindOf(rnd()), pool = kind === 'interior' ? sizes.interior : sizes.other;
+    const kind = kindOf(rnd()), pool = kind === 'interior' ? sizes.interior : tall.length && rnd() < 0.5 ? tall : sizes.other;
     const [w, h] = pool[Math.floor(rnd() * pool.length)], b = generate(rnd, { w, h, kind });
-    // about 60 % interior: interior boards run out of variety first, so the others wait for them
-    if (!b || (kind !== 'interior' && 3 * (out.length - inner) >= 2 * inner)) continue;
+    // about 60 % interior: interior boards run out of variety first, so the others wait for them; journeys and
+    // tall boards (wanted more) do not wait
+    if (!b || (kind !== 'interior' && kind !== 'journey' && h < 11 && 3 * (out.length - inner) >= 2 * inner)) continue;
     const rows = toRows(b.grid), m = deadMask({ name: 'gen', rows }), bin = `${b.sig}:${m.split(':')[0]}`;
     const k = m.split(':')[0], d = apart(k, minDistance);
     if ((bins.get(bin) ?? 0) >= PER_BIN || (masks.get(k) ?? []).some(x => distance(m, x) < d)) continue;

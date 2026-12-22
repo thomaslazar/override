@@ -26,12 +26,13 @@ Read before changing behaviour:
   `fails = r`. Per level it prints board name (`S.board`), size (`WxH`), colours, goals, need, limit, margin, salt, drop and time, plus target (8 + 14 d),
   ratio (need / target), w/m (waves per move) and 4+ (share of moves with 4+ waves), and a summary line.
   `--refill nice` also re-solves with the helpful refill on and prints what it saves.
-- Board library: `node tools/gen-boards.mjs [--seed N] [--stop-after N]` adds generated boards (append-only);
+- Board library: `node tools/gen-boards.mjs [--seed N] [--stop-after N]` adds generated boards (append-only; kinds interior, shape,
+  teleport, drop and journey, half of the non-interior ones in the tall sizes; `--stop-after 30` adds about 100);
   `node tools/tune-boards.mjs [--fields] [--names a,b] [--resume] [--dry]` tunes effort and band with the bot and drops boards
   that will not balance (hours for the whole library; progress in `tools/.tune-state.json`, gitignored; to retune a
   name, delete its entry first; always pass `--resume`, a run without it rewrites the state file with only the new
   names). `--fields` tunes the box fields in `src/generated-fields.js` instead.
-  `tools/tune-all.sh [--fields] [N=8]` runs the tuner in N parallel shards (`--shard i/N`, state in
+  `tools/tune-all.sh [--fields] [--names a,b] [N=8]` runs the tuner in N parallel shards (`--shard i/N`, state in
   `tools/.tune-state-<i>.json`, no library writes), then merges them (`--merge N`) into the state file and the library;
   all 154 fields take about 6 min on 8 cores.
 - Drop entry audit: `node tools/drop-audit.mjs [-v]` lists drop templates that fail `check` (a drop kind without a drop entry),

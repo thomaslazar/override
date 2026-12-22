@@ -244,6 +244,76 @@ function dropPoints(g, rnd, sym){
   return n;
 }
 
+/* ---------- journeys ---------- */
+// Sections: the canvas cut by 1-wide hole lines (guillotine cuts) into n rectangles, each at least 3 x 3.
+// Returns [{ r, c, w, h }] and the cut directions ('h' a hole row, 'v' a hole column), or null.
+function sections(rnd, R, n, cuts = []){
+  if (n === 1) return R.w >= 3 && R.h >= 3 ? [R] : null;
+  const a = 1 + Math.floor(rnd() * (n - 1)), across = rnd() < R.h / (R.w + R.h), len = across ? R.h : R.w;
+  if (len < 7) return null;
+  const k = 3 + Math.floor(rnd() * (len - 6));   // the cut line, 3 or more from either end
+  const [A, B] = across ? [{ ...R, h: k }, { ...R, r: R.r + k + 1, h: R.h - k - 1 }] : [{ ...R, w: k }, { ...R, c: R.c + k + 1, w: R.w - k - 1 }];
+  cuts.push(across ? 'h' : 'v');
+  const x = sections(rnd, A, a, cuts), y = x && sections(rnd, B, n - a, cuts);
+  return y ? [...x, ...y] : null;
+}
+
+// A journey: 2 to 4 sections joined only by teleporters. The first section (on the top edge) has the spawners; each
+// later one is fed from the floor of the one before through 2 to 4 pairs on its top row (all of it when narrow, else
+// spawners beside them). With drops, drop points sit on the last section's floor under its egresses, so a drop's
+// straight fall runs through every section. Returns { g, secs, cuts, xs } or null.
+function journey(rnd, w, h, drops){
+  const n = 2 + Math.floor(rnd() * (h >= 11 ? 3 : 2)), cuts = [], secs = sections(rnd, { r: 0, c: 0, w, h }, n, cuts);
+  if (!secs) return null;
+  const tops = secs.filter(s => s.r === 0), first = pick(rnd, tops), rest = secs.filter(s => s !== first);
+  for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]] }
+  const order = [first, ...rest], g = Array.from({ length: h }, () => Array(w).fill('o'));
+  for (const s of order) for (let r = s.r; r < s.r + s.h; r++) for (let c = s.c; c < s.c + s.w; c++) g[r][c] = '.';
+  for (let c = first.c; c < first.c + first.w; c++) g[first.r][c] = 'S';
+  let letter = 0, prev = null;   // prev: the egress columns of the last link, in the section it feeds
+  for (let i = 1; i < order.length; i++) {
+    const src = order[i - 1], dst = order[i], left = 8 - letter - 2 * (order.length - 1 - i);   // keep 2 pairs per later link
+    const full = dst.w <= Math.min(4, left) && rnd() < 0.7, k = full ? dst.w : Math.min(left, 2 + Math.floor(rnd() * 3), dst.w - 1, src.w);
+    if (k < 2 || k > src.w) return null;
+    // the ingresses on the source's floor; with drops over the columns the last egresses fall down, so the path goes on
+    let a = Math.floor(rnd() * (src.w - k + 1));
+    if (drops && prev) a = Math.min(src.w - k, Math.max(0, prev[0] - src.c - Math.floor(rnd() * k)));
+    const e = full ? 0 : Math.floor(rnd() * (dst.w - k + 1)), rev = rnd() < 0.3;
+    for (let j = 0; j < k; j++) {
+      const L = 'ABCDEFGH'[letter + (rev ? k - 1 - j : j)];
+      g[src.r + src.h - 1][src.c + a + j] = 'i' + L;
+      g[dst.r][dst.c + e + j] = 'e' + L;
+    }
+    for (let c = dst.c; c < dst.c + dst.w; c++) if (g[dst.r][c] === '.') g[dst.r][c] = 'S';
+    letter += k; prev = Array.from({ length: k }, (_, j) => dst.c + e + j);
+  }
+  let xs = 0;
+  if (drops) {
+    // under every egress of 2, else every second one (both ends of an odd run)
+    const last = order.at(-1), y = last.r + last.h - 1, odd = prev.length % 2 === 0 && rnd() < 0.5;
+    for (const c of prev) if (prev.length < 3 || (c - prev[0]) % 2 === (odd ? 1 : 0)) { g[y][c] = 'X'; xs++ }
+  }
+  return { g, secs: order, cuts, xs };
+}
+
+function makeJourney(rnd, w, h){
+  const drops = rnd() < 0.5;
+  for (let t = 0; t < TRIES; t++) {
+    const b = journey(rnd, w, h, drops);
+    if (!b || !runsOf3(b.g) || !noLanes(b.g)) continue;
+    const tpl = { name: 'gen', rows: toRows(b.g) }, L = parse(tpl);
+    if (check(L).length || check(parse(tpl, true)).length) continue;
+    // drops enter only in the first section
+    const f = b.secs[0], inFirst = i => { const r = Math.floor(i / L.n), c = i % L.n; return r >= f.r && r < f.r + f.h && c >= f.c && c < f.c + f.w };
+    if (b.xs && !L.entry.every(inFirst)) continue;
+    const sym = symmetry(b.g);
+    return { grid: b.g, sig: `journey:${b.cuts.join('')}:${b.secs.length}:${b.xs ? 'drop' : 'plain'}`,
+      tags: ['gen', 'teleport', 'journey', ...(b.xs ? ['drop'] : []), ...(h >= 11 ? ['tall'] : [])], lead: 0, mirror: sym < 1,
+      ...(b.xs ? { every: b.xs === 1 ? 0 : 3 } : {}) };
+  }
+  return null;
+}
+
 /* ---------- generate ---------- */
 const live = t => t !== undefined && !isDead(t);
 // rule 10: no 1-wide lane 3 or more cells tall
@@ -252,9 +322,11 @@ const mean = cells => [0, 1].map(k => cells.reduce((s, x) => s + x[k], 0) / cell
 const SHARE = { interior: [0.04, 0.2], shape: [0.06, 0.3], drop: [0.04, 0.3], teleport: [0, 0.3] };
 const TRIES = 120;
 
-// One board of `kind` (interior, shape, teleport, drop) on a w x h canvas, or null after TRIES failed tries.
+// One board of `kind` (interior, shape, teleport, drop, journey) on a w x h canvas, or null after TRIES failed tries.
 // { grid, sig, tags, lead (dead cells of the dominant motif), mirror, every }: fair by `check` both ways, the fill rule, runs of 3 and the limits.
+// Tag 'tall' on boards of 11 rows or more.
 export function generate(rnd, { w, h, kind }){
+  if (kind === 'journey') return makeJourney(rnd, w, h);
   const x = rnd(), want = x < 0.25 ? 'mirror' : x < 0.75 ? 'balanced' : 'onesided';
   for (let t = 0; t < TRIES; t++) {
     const b = kind === 'teleport' ? awning(rnd, w, h) : compose(rnd, w, h, POOL[kind], want, LEAD[kind]);
@@ -285,7 +357,7 @@ export function generate(rnd, { w, h, kind }){
     }
     const [qy, qx] = mean(parts.filter(p => p.m === b.D).flatMap(p => p.cells)), q = (m, n, a, z) => m * 2 < n - 1 ? a : m * 2 > n - 1 ? z : 'c';
     return { grid: g, sig: `${kind}:${names.join('+')}:${q(qy, h, 'n', 's')}${q(qx, w, 'w', 'e')}:${style}`,
-      tags: ['gen', kind], lead: b.lead, mirror: sym < 1, ...(xs ? { every: xs === 1 ? 0 : 3 } : {}) };
+      tags: ['gen', kind, ...(h >= 11 ? ['tall'] : [])], lead: b.lead, mirror: sym < 1, ...(xs ? { every: xs === 1 ? 0 : 3 } : {}) };
   }
   return null;
 }
