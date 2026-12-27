@@ -9,8 +9,7 @@
 // passage (default both), &leave checks leave() and stay() instead. &post also sends the text to /result, the end to
 // /result?end, for browsers that can only be driven by an address.
 import { STYLES, compose, events, sectionAt } from '../src/compose.js';
-import { kitHits } from '../src/drums.js';
-import { instruments } from '../src/instruments.js';
+import { prepare, instruments } from '../src/instruments.js';
 
 const Q = new URLSearchParams(location.search), RATE = 44100, out = document.querySelector('#out');
 const post = (text, end = '') => Q.has('post') && fetch('/result' + end, { method: 'POST', body: text + '\n' });
@@ -19,7 +18,7 @@ const db = x => 10 * Math.log10(x + 1e-12), BUS = { kick: 'drums', snare: 'drums
 
 const led = (song, bar) => sectionAt(song, bar).X.on.lead;
 async function render(song, from, bars, solo, only, under) {   // under: only the bars that have the melody
-  const step = 15 / song.bpm, ctx = new OfflineAudioContext(2, Math.ceil((bars * 16 * step + .3) * RATE), RATE), hits = await kitHits(song, ctx), play = instruments(ctx, song, hits, ctx.destination, { solo });
+  const step = 15 / song.bpm, ctx = new OfflineAudioContext(2, Math.ceil((bars * 16 * step + .3) * RATE), RATE), play = instruments(ctx, song, await prepare(ctx, song), ctx.destination, { solo });
   const feed = (b, s) => {
     const t = .1 + b * 16 * step;
     if (!s) play.cut(t, sectionAt(song, from + b));
@@ -83,7 +82,7 @@ async function probe(style, n, where) {
 // leave() and stay() on a held low note, against the same note left alone: the level must follow the plan without a jump
 async function walk(name, plan, calls) {
   const song = compose('noir', 1), run = async go => {
-    const c = new OfflineAudioContext(2, RATE * 5, RATE), play = instruments(c, song, {}, c.destination, { solo: 'bass', dry: true });
+    const c = new OfflineAudioContext(2, RATE * 5, RATE), play = instruments(c, song, await prepare(c, song), c.destination, { solo: 'bass', dry: true });
     play.play({ i: 'bass', s: 0, len: 6 * song.bpm / 15, n: 33, v: 1 }, .01);
     if (go) for (const [at, what, ...args] of calls) {
       if (at && c.suspend) c.suspend(at).then(() => { play[what](...args); c.resume(); }); else play[what](...args);   // Firefox cannot stop halfway: all calls come first

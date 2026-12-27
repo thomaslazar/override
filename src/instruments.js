@@ -1,7 +1,8 @@
-// The instruments: instruments(ctx, song, hits, out) builds a fresh node graph for one song of compose.js, with the drum
-// hits of drums.js, and plays its events. Works on a live or an offline context. Two graphs run at once at a song change,
-// so nothing here is shared between them.
+// The instruments: prepare(ctx, song) computes what a song needs before it can sound, in short steps; instruments(ctx, song,
+// prepared, out) then builds a fresh node graph for that song of compose.js and plays its events. Works on a live or an
+// offline context. Two graphs run at once at a song change, so nothing here is shared between them.
 import { mulberry32 } from './core.js';
+import { kitHits } from './drums.js';
 import { voice } from './voice.js';
 
 const hz = m => 440 * 2 ** ((m - 69) / 12);
@@ -69,7 +70,7 @@ const HIT_LV = {   // the computed hits all come equally loud
 
 // A parameter that moves in ramps which may be redirected at any time. cancelScheduledValues alone would drop the ramp
 // that is running and jump back to its start, so the ramp is first ended where it stands, worked out from its own numbers.
-function redirectable(param, value, ramp, between) {
+export function redirectable(param, value, ramp, between) {
   let points = [[0, value]];
   param.setValueAtTime(value, 0);
   const at = t => {
@@ -85,9 +86,31 @@ function redirectable(param, value, ramp, between) {
   };
 }
 
+// Everything slow, each piece in a task of its own so that no animation waits for it: the drum hits and the graph's two
+// reverbs, not connected to anything yet. The result is good for one graph: it owns its reverbs, and the noise goes on from r.
+export async function prepare(ctx, song) {
+  const r = mulberry32(song.seed + 99), rest = () => new Promise(go => setTimeout(go));
+  const reverb = async (sec, low) => {
+    const n = Math.floor(ctx.sampleRate * sec), b = ctx.createBuffer(2, n, ctx.sampleRate), cv = ctx.createConvolver();
+    for (let c = 0; c < 2; c++) {
+      const d = b.getChannelData(c); let y = 0;
+      await rest();
+      for (let i = 0; i < n; i++) { const x = 1 - i / n; y += low * (r() * 2 - 1 - y); d[i] = y * x * x * x; }
+    }
+    await rest();
+    cv.buffer = b;
+    await rest();
+    return cv;
+  };
+  const hits = await kitHits(song, ctx), verb = await reverb(['darkelectro', 'noir'].includes(song.style) ? 3.4 : 2.2, .5);
+  const hiss = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), h = hiss.getChannelData(0);
+  for (let i = 0; i < h.length; i++) h[i] = r() * 2 - 1;
+  return { hits, verb, hiss, leadVerb: await reverb(SPACE[song.style][0], .75), r };
+}
+
 // The last argument is for measuring. solo: only this bus, past the limiter ('-bass': all but the bass, through it); dry: no reverb, no echo.
-export function instruments(ctx, song, hits, out, { solo, dry } = {}) {
-  const { style, knob } = song, mix = MIX[style], step = 15 / song.bpm, r = mulberry32(song.seed + 99);
+export function instruments(ctx, song, { hits, verb, hiss, leadVerb, r }, out, { solo, dry } = {}) {
+  const { style, knob } = song, mix = MIX[style], step = 15 / song.bpm;
   const all = [], live = new Set();   // every shared node, every running source
   const gain = v => { const n = ctx.createGain(); n.gain.value = v; return n; };
   const filt = (type, f, Q = .7, g = 0) => { const n = ctx.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = Q; n.gain.value = g; return n; };
@@ -98,11 +121,6 @@ export function instruments(ctx, song, hits, out, { solo, dry } = {}) {
   // starting or dying away), Firefox restarts the limiter and filters behind it empty, which cuts a few ms of silence into everything.
   const share = n => { n.channelCount = 2; n.channelCountMode = 'explicit'; all.push(n); return n; };
   const chain = (...nodes) => nodes.reduce((a, b) => a.connect(b));
-  const reverb = (sec, low) => {
-    const n = Math.floor(ctx.sampleRate * sec), b = ctx.createBuffer(2, n, ctx.sampleRate), cv = share(ctx.createConvolver());
-    for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let y = 0; for (let i = 0; i < n; i++) { y += low * (r() * 2 - 1 - y); d[i] = y * (1 - i / n) ** 3; } }
-    cv.buffer = b; return cv;
-  };
   const wet = v => share(gain(dry ? 0 : v));
 
   /* ---------- the way out ---------- */
@@ -118,8 +136,7 @@ export function instruments(ctx, song, hits, out, { solo, dry } = {}) {
   /* ---------- buses ---------- */
   const tone = share(filt('lowpass', 18000, .6)), duck = share(gain(1)), bassTone = share(filt('lowpass', 18000, .6)), bassDuck = share(gain(1)), pump = share(gain(1));
   chain(duck, tone, top); chain(bassDuck, bassTone, top); pump.connect(tone);
-  const verb = reverb(['darkelectro', 'noir'].includes(style) ? 3.4 : 2.2, .5);
-  chain(verb, share(filt('highpass', 220)), wet(mix.verb * knob.verb), top);
+  chain(share(verb), share(filt('highpass', 220)), wet(mix.verb * knob.verb), top);
   // echoes go left and right in turn, each repeat darker
   const pingPong = (into, sec, dark, back, amount, to) => {
     const l = share(delay(sec)), q = share(delay(sec));
@@ -144,11 +161,9 @@ export function instruments(ctx, song, hits, out, { solo, dry } = {}) {
   const mouth = share(gain(1));
   for (const [f, q, g] of [[620, 6, 1.6], [1080, 8, 1], [2650, 9, .5], [3400, 9, .25]]) chain(mouth, share(filt('bandpass', f, q)), share(gain(g * 1.6)), pad);
   chain(mouth, share(filt('lowpass', 350)), share(gain(.35)), pad);
-  const hiss = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), h = hiss.getChannelData(0);
-  for (let i = 0; i < h.length; i++) h[i] = r() * 2 - 1;
   // the lead has a space of its own, and all of it pumps with the kick
-  const [revS, revV, echoSteps, echoV, back, low, rise, leadV] = SPACE[style], lead = bus('lead', pump, mix.lead);
-  chain(lead, share(delay(.025, .1)), reverb(revS, .75), share(filt('highpass', 350)), share(filt('lowpass', 7000)), wet(revV), pump);
+  const [, revV, echoSteps, echoV, back, low, rise, leadV] = SPACE[style], lead = bus('lead', pump, mix.lead);
+  chain(lead, share(delay(.025, .1)), share(leadVerb), share(filt('highpass', 350)), share(filt('lowpass', 7000)), wet(revV), pump);
   pingPong(lead.connect(share(filt('highpass', 400))), echoSteps * step, 4500, back, echoV, pump);
 
   /* ---------- single sounds ---------- */
@@ -243,8 +258,10 @@ export function instruments(ctx, song, hits, out, { solo, dry } = {}) {
   const trim = { ...TRIM[style], bass: (1.12 - .3 * knob.drive) * Math.sqrt(usual / busy) };
   const late = s => s % 2 === 1 ? 2 * song.swing - 1 : 0;   // swing: how much later a step comes, in 16ths
 
+  let closed = false;
   return {
     play(e, time) {   // time: where the step would be without swing
+      if (closed) return;
       for (let i = over.length; i--;) if (over[i][0] < ctx.currentTime) { over[i][1].disconnect(); over.splice(i, 1); }
       // the end swings too, or a tied note would let go after the next one has started
       PLAY[e.i](time + late(e.s) * step, e.v * (trim[e.i] ?? 1), (e.len + late(e.s + e.len) - late(e.s)) * step, e.n);
@@ -256,6 +273,6 @@ export function instruments(ctx, song, hits, out, { solo, dry } = {}) {
     },
     leave(from, to) { away(from, to, 0, 300); },   // walks off: quieter and duller
     stay(at) { away(at, at + .3, 1, 18000); },     // and comes back
-    close() { for (const n of live) { n.stop(); n.disconnect(); } for (const n of all) n.disconnect(); },
+    close() { closed = true; for (const n of live) { n.stop(); n.disconnect(); } for (const n of all) n.disconnect(); },
   };
 }

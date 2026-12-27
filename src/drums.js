@@ -80,7 +80,9 @@ function hitOf(song, kind, id, ctx) {
 }
 export async function kitHits(song, ctx) {
   const k = song.kit, want = { kick: k.kick, snare: k.snare, hat: k.hat, open: k.hat, tom: 'tom', ...song.P.metal && { metal: k.metal } };
-  return Object.fromEntries(await Promise.all(Object.entries(want).map(async ([kind, id]) => [kind, await hitOf(song, kind, id, ctx)])));
+  const hits = {};
+  for (const kind in want) hits[kind] = await hitOf(song, kind, want[kind], ctx);   // in turn: setting all up at once blocks the page for 40 ms
+  return hits;
 }
 
 /* ---------- computing one hit ---------- */
