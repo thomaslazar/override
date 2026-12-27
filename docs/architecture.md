@@ -709,8 +709,8 @@ Player (`audio.js`):
 UI (`ui.js`):
 
 - Window capture listeners (pointerup, touchend, keydown, pointerdown) call `unlock`. `start()` calls `playLevel()`
-  (`playSong(songFor(trackOf(S.level)))` when music is on), so retries and the next level in the same block keep the
-  track looping. `visibilitychange` calls `setHidden`, `pageshow` too.
+  (`playSong` with the song of `trackOf(S.level)` when music is on; the song is kept and composed again only when the
+  track changes), so retries and the next level in the same block keep the track looping. `visibilitychange` calls `setHidden`, `pageshow` too.
 - Music tab (`musicTab`): track picker (up to the track of `run.best`, any when `DEV`; it moves a track playing from
   the tab), play and stop (works with music off), style, BPM, key, scale and levels, section and bar (and the context
   state when not running), and a grid of the nine `LANES` lit from `position()` on `requestAnimationFrame`. It is
