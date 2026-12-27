@@ -62,7 +62,7 @@ const TRIM = {
   darkelectro: { snare: 1.45, hat: 3.4, open: 2.2, metal: 2.9, arp: 1.15, pad: .85, lead: .68, lead2: .55 },
 };
 const CYMBALS = { hat: .12, open: .27, metal: .13 };
-const FILL_METAL = 1.75;   // a fill's metal hits carry the bar instead of colouring it: 2 dB under the snare, the pattern's are 11
+const FILL_METAL = 1.75;   // a fill's metal hits carry the bar instead of colouring it: 2 dB under the snare, the pattern's are 11 (plate: 3 dB less in both)
 const HIT_LV = {   // the computed hits all come equally loud
   futurepop: { ...CYMBALS, kick: 1.15, snare: .37 }, ebm: { ...CYMBALS, kick: 1.22, snare: .54 }, darkelectro: { ...CYMBALS, kick: 1.5, snare: .78, tom: .82 },
   darksynth: { ...CYMBALS, kick: 1.1, snare: .45, tom: .4 }, industrial: { ...CYMBALS, kick: 1.45, snare: .7 }, noir: { ...CYMBALS, kick: 1.15, snare: .32 },
@@ -235,7 +235,7 @@ export function instruments(ctx, song, { hits, verb, hiss, leadVerb, r }, out, {
     },
     hat(t, v) { strike('hat', t, v); },
     open(t, v) { strike('open', t, v); },
-    metal(t, v) { chain(strike('metal', t, v * (v > .75 * trim.metal ? FILL_METAL : 1)), gain(.2), verb); },   // patterns stay at .7 and under, fills start at .8
+    metal(t, v) { chain(strike('metal', t, v * (v > .75 * trim.metal ? FILL_METAL : 1) * (song.kit.metal === 'plate' ? .7 : 1)), gain(.2), verb); },   // patterns stay at .7 and under, fills start at .8
     tom(t, v, len, m) { strike('tom', t, v, hz(m - 12) / 130); },
     crash(t, v) { const f = filt('highpass', 4500), g = fade(t, v * .5, .002, 1.6, fx); noise(t, 1.8, f); f.connect(g); unplug(t + 1.8, g); },
     impact(t, v, len, m) { const o = osc('sine', hz(m) * 2, t, t + 1), g = fade(t, 1, .002, .9, fx); o.frequency.exponentialRampToValueAtTime(hz(m) / 2, t + .5); o.connect(g); unplug(t + 1, g); },
