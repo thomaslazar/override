@@ -110,12 +110,12 @@ const FILLS = {
 // which lead sounds (src/voice.js) and drum hits (src/drums.js) each style deals to its songs
 export const LEADS = { futurepop: ['trance', 'octave', 'tight'], ebm: ['tight', 'driven', 'trance'], darkelectro: ['dusk', 'driven', 'tight'], darksynth: ['trance', 'hard', 'driven'], industrial: ['hard', 'driven', 'tight'], noir: ['dusk', 'trance', 'driven'] };
 export const KITS = {
-  futurepop: { kick: ['clean', 'punchy'], snare: ['clap', 'gated'], hat: ['metallic'], metal: ['anvil'] },
-  ebm: { kick: ['hard', 'punchy', 'crunch'], snare: ['crack', 'gated', 'clap'], hat: ['metallic', 'gritty'], metal: ['anvil'] },
-  darkelectro: { kick: ['cellar', 'tunnel', 'crunch'], snare: ['burst', 'trash'], hat: ['gritty'], metal: ['anvil', 'sheet'] },
-  darksynth: { kick: ['punchy', 'hard'], snare: ['gated', 'clap'], hat: ['metallic'], metal: ['anvil'] },
-  industrial: { kick: ['crunch', 'growl', 'cellar'], snare: ['trash', 'burst', 'crack'], hat: ['gritty', 'metallic'], metal: ['steam', 'anvil', 'sheet'] },
-  noir: { kick: ['thump', 'clean'], snare: ['snap'], hat: ['tick'], metal: ['anvil'] },
+  futurepop: { kick: ['clean', 'punchy'], snare: ['clap', 'gated'], hat: ['metallic'], metal: ['plate'] },
+  ebm: { kick: ['hard', 'punchy', 'crunch'], snare: ['crack', 'gated', 'clap'], hat: ['metallic', 'gritty'], metal: ['plate'] },
+  darkelectro: { kick: ['cellar', 'tunnel', 'crunch'], snare: ['burst', 'trash'], hat: ['gritty'], metal: ['plate', 'sheet'] },
+  darksynth: { kick: ['punchy', 'hard'], snare: ['gated', 'clap'], hat: ['metallic'], metal: ['plate'] },
+  industrial: { kick: ['crunch', 'growl', 'cellar'], snare: ['trash', 'burst', 'crack'], hat: ['gritty', 'metallic'], metal: ['steam', 'plate', 'sheet'] },
+  noir: { kick: ['thump', 'clean'], snare: ['snap'], hat: ['tick'], metal: ['plate'] },
 };
 
 // Dealt like cards: every choice comes up once before any repeats, so neighbours differ; each list has its own order.

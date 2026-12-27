@@ -43,7 +43,7 @@ export const HITS = {
     tick: { len: .4, noise: [[6000, .8, .8, .05]], eq: [hp(3500), lp(9000)] },
   },
   metal: {
-    anvil: { len: .9, tones: [1250, 1640, 2290, 3010, 3450, 4250].map((f, i) => [f, f, .01, [.5, .4, .4, .3, .25, .2][i], 0, [.07, .06, .05, .04, .03, .025][i]]), noise: [[4000, 1, .6, .004]], curve: ['asym', 3, .2], pg: .6, eq: [hp(900), lp(8000)], roomPost: [.45, 2, .5, 900, 6000] },
+    plate: { len: .35, noise: [[900, 2, .9, .014], [1900, 2.5, .6, .012], [3800, 2, .3, .006]], curve: ['asym', 3, .2], pg: .7, eq: [hp(350), lp(5200)], crush: [2, 8], roomPost: [.2, .3, .35, 300, 4500] },   // a dull blow on scrap: noise only, because struck sines ring over everything
     steam: { len: .4, noise: [[3200, .8, 1, .012, 0, .07]], curve: ['soft', 4], eq: [hp(1200), lp(7000)], crush: [3, 8] },
     sheet: { len: .4, noise: [[1750, 5, .6, .012], [3100, 7, .8, .012], [5200, 6, .6, .012]], roomPost: [.22, 0, .35, 300, 8000] },   // resonant noise, no pitch: sines near 540 and 800 Hz are a cowbell
   },
