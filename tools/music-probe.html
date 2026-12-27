@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Music probe</title>
+<pre id="out"></pre>
+<script type="module">
+// Renders songs offline with the game's own modules and prints levels and faults; nothing plays. Serve the repo and open
+// tools/music-probe.html. ?style=ebm picks styles (a comma list, default all), &n=1-3 songs, &where=start or chorus one
+// passage (default both), &leave checks leave() and stay() instead. &post also sends the text to /result, the end to
+// /result?end, for browsers that can only be driven by an address.
+import { STYLES, compose, events, sectionAt } from '../src/compose.js';
+import { prepare, instruments } from '../src/instruments.js';
+
+const Q = new URLSearchParams(location.search), RATE = 44100, out = document.querySelector('#out');
+const post = (text, end = '') => Q.has('post') && fetch('/result' + end, { method: 'POST', body: text + '\n' });
+const print = async text => { out.textContent += text + '\n'; await post(text); };
+const db = x => 10 * Math.log10(x + 1e-12), BUS = { kick: 'drums', snare: 'drums', hat: 'drums', open: 'drums', metal: 'drums', tom: 'drums', lead2: 'lead', soft: 'lead', choir: 'pad', crash: 'fx', impact: 'fx', riser: 'fx' };
+
+const led = (song, bar) => sectionAt(song, bar).X.on.lead;
+async function render(song, from, bars, solo, only, under) {   // under: only the bars that have the melody
+  const step = 15 / song.bpm, ctx = new OfflineAudioContext(2, Math.ceil((bars * 16 * step + .3) * RATE), RATE), play = instruments(ctx, song, await prepare(ctx, song), ctx.destination, { solo });
+  const feed = (b, s) => {
+    const t = .1 + b * 16 * step;
+    if (!s) play.cut(t, sectionAt(song, from + b));
+    if (!under || led(song, from + b)) for (const e of events(song, from + b)) if (e.s === s && (!only || e.i === only)) play.play(e, t + s * step);
+  };
+  for (let b = 0; b < bars; b++) for (let s = 0; s < 16; s++) {
+    const at = .1 + (b * 16 + s) * step - .2;   // .2 s ahead as in the game: with every note made at once the load comes out about twice as high
+    if (at > 0 && ctx.suspend) ctx.suspend(at).then(() => { feed(b, s); ctx.resume(); }); else feed(b, s);   // Firefox cannot stop halfway
+  }
+  const t = performance.now(), buf = await ctx.startRendering();
+  return { buf, load: (performance.now() - t) / buf.duration / 10 };   // load: percent of real time
+}
+async function filtered(buf, list) {
+  const c = new OfflineAudioContext(2, buf.length, RATE), s = c.createBufferSource(); s.buffer = buf;
+  let n = s; for (const [type, f, q, g] of list) { const x = c.createBiquadFilter(); x.type = type; x.frequency.value = f; x.Q.value = q; x.gain.value = g; n = n.connect(x); }
+  n.connect(c.destination); s.start(); return c.startRendering();
+}
+// Perceived loudness (K-weighting, 400 ms blocks, quiet blocks gated out) and the loudest block
+async function loud(buf) {
+  const b = await filtered(buf, [['highshelf', 1500, 1, 4], ['highpass', 38, -6, 0]]), L = b.getChannelData(0), R = b.getChannelData(1), w = RATE * .4, P = [];
+  for (let i = 0; i + w <= L.length; i += w / 4) { let e = 0; for (let j = i; j < i + w; j++) e += L[j] ** 2 + R[j] ** 2; P.push(e / w); }
+  const avg = a => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length), heard = P.filter(x => db(x) > -70), gate = db(avg(heard)) - 10;
+  return { mean: db(avg(heard.filter(x => db(x) > gate))) - .7, max: db(Math.max(...P)) - .7 };
+}
+// Loudest moment of one part, full range and above 250 Hz (what a phone plays)
+async function twoWay(song, from, bars, part) {
+  const under = ['arp', 'pad', 'stab'].includes(part) && Array.from({ length: bars }, (_, b) => led(song, from + b)).some(Boolean);   // chords and figures only have to stay under a melody that plays
+  const { buf } = await render(song, from, bars, BUS[part] ?? part, part, under);
+  return [(await loud(buf)).max, (await loud(await filtered(buf, [['highpass', 250, .7, 0], ['highpass', 250, .7, 0]]))).max];
+}
+function faults(buf) {
+  const ch = [buf.getChannelData(0), buf.getChannelData(1)], w = 44, L = [];
+  let peak = 0, bad = 0, drops = 0;
+  for (const d of ch) for (const v of d) { if (!Number.isFinite(v)) bad++; peak = Math.max(peak, Math.abs(v)); }
+  // dropouts: near silence for 2 to 14 ms with sound right before and after (rests between notes are longer or fade)
+  for (let i = 0; i + w < ch[0].length; i += w) { let m = 0; for (let j = i; j < i + w; j++) m = Math.max(m, Math.abs(ch[0][j])); L.push(m); }
+  for (let i = 6; i < L.length - 20; i++) if (L[i] < .0015 && L[i - 1] >= .0015) {
+    let n = 0; while (L[i + n] < .0015 && n < 16) n++;
+    if (n >= 2 && n <= 14 && Math.max(...L.slice(i - 6, i)) > .02 && Math.max(...L.slice(i + n, i + n + 4)) > .02) drops++;
+  }
+  return { peak, bad, drops };
+}
+async function inTurn(list, wide, job) {   // at most `wide` heavy renders at once
+  const todo = [...list.entries()], res = [];
+  await Promise.all(Array.from({ length: wide }, async () => { for (let x; x = todo.shift();) res[x[0]] = await job(x[1]); }));
+  return res;
+}
+
+async function probe(style, n, where) {
+  const song = compose(style, n), from = where === 'start' ? 0 : song.bars - song.sections.at(-1).bars, bars = where === 'start' ? 8 : song.sections.at(-1).bars;
+  const { buf, load } = await render(song, from, bars), f = faults(buf), all = await loud(buf), used = new Set();
+  for (let b = 0; b < bars; b++) for (const e of events(song, from + b)) used.add(e.i);
+  const parts = [...used], lv = await inTurn(parts, 4, p => twoWay(song, from, bars, p)), at = Object.fromEntries(parts.map((p, i) => [p, lv[i]])), hi = p => at[p]?.[1];
+  const notes = [];
+  if (f.bad) notes.push('BAD SAMPLES'); if (f.drops) notes.push('DROPOUTS'); if (f.peak > .98) notes.push('PEAK');
+  for (const p of ['arp', 'pad', 'stab']) if (hi('lead') - hi(p) < 3) notes.push(`MELODY ONLY ${(hi('lead') - hi(p)).toFixed(1)} OVER ${p}`);
+  if (hi('kick') - hi('snare') > 3) notes.push(`KICK ${(hi('kick') - hi('snare')).toFixed(1)} OVER SNARE`);
+  await print(`${style} ${n} ${where}: peak ${f.peak.toFixed(2)}, loudness ${all.mean.toFixed(1)}, bad ${f.bad}, dropouts ${f.drops}, load ${load.toFixed(1)}% | ${parts.map((p, i) => `${p} ${lv[i].map(x => x.toFixed(1)).join('/')}`).join(', ')}${notes.length ? ' <<< ' + notes.join(', ') : ''}`);
+}
+
+// leave() and stay() on a held low note, against the same note left alone: the level must follow the plan without a jump
+async function walk(name, plan, calls) {
+  const song = compose('noir', 1), run = async go => {
+    const c = new OfflineAudioContext(2, RATE * 5, RATE), play = instruments(c, song, await prepare(c, song), c.destination, { solo: 'bass', dry: true });
+    play.play({ i: 'bass', s: 0, len: 6 * song.bpm / 15, n: 33, v: 1 }, .01);
+    if (go) for (const [at, what, ...args] of calls) {
+      if (at && c.suspend) c.suspend(at).then(() => { play[what](...args); c.resume(); }); else play[what](...args);   // Firefox cannot stop halfway: all calls come first
+    }
+    return (await c.startRendering()).getChannelData(0);
+  };
+  const [a, b] = [await run(false), await run(true)], w = 1764;
+  let off = 0, jump = 0, jumpA = 0;
+  for (let i = RATE * .5; i + w < RATE * 4.8; i += w) {
+    let xy = 0, xx = 0; for (let j = i; j < i + w; j++) { xy += a[j] * b[j]; xx += a[j] ** 2; }
+    off = Math.max(off, Math.abs(xy / xx - plan((i + w / 2) / RATE)));
+  }
+  for (let i = RATE * .5 | 0; i < RATE * 4.8; i++) { jump = Math.max(jump, Math.abs(b[i] - b[i - 1])); jumpA = Math.max(jumpA, Math.abs(a[i] - a[i - 1])); }
+  await print(`${name}: off the plan by at most ${off.toFixed(3)}, steepest step ${(jump / jumpA).toFixed(2)} of the untouched note${off > .06 || jump > jumpA * 1.05 ? ' <<< WRONG' : ''}`);
+}
+const line = (...pts) => t => { const k = pts.findIndex(p => p[0] > t); if (k < 0) return pts.at(-1)[1]; if (!k) return pts[0][1]; const [[a, x], [b, y]] = [pts[k - 1], pts[k]]; return x + (y - x) * (t - a) / (b - a); };
+async function walks() {
+  await walk('leave', line([1, 1], [3, 0]), [[0, 'leave', 1, 3]]);
+  await walk('leave twice', line([1, 1], [2, .5], [4, 0]), [[0, 'leave', 1, 3], [1.5, 'leave', 2, 4]]);
+  await walk('leave twice alike', line([1, 1], [3, 0]), [[0, 'leave', 1, 3], [0, 'leave', 1, 3]]);
+  await walk('stay in the middle', line([1, 1], [2, .5], [2.3, 1]), [[0, 'leave', 1, 3], [1.5, 'stay', 2]]);
+  await walk('stay twice', line([1, 1], [2, .5], [2.3, 1]), [[0, 'leave', 1, 3], [1.5, 'stay', 2], [1.6, 'stay', 2]]);
+  await walk('stay twice, the second halfway back', line([1, 1], [2, .5], [2.15, .75], [2.45, 1]), [[0, 'leave', 1, 3], [1.5, 'stay', 2], [1.6, 'stay', 2.15]]);
+  await walk('stay before it began', line([1, 1]), [[0, 'leave', 1, 3], [.6, 'stay', .8]]);
+  await walk('leave, stay, leave', line([1, 1], [2, .5], [2.3, 1], [3, 1], [4, 0]), [[0, 'leave', 1, 3], [1.5, 'stay', 2], [2.5, 'leave', 3, 4]]);
+}
+
+try {
+  await print(navigator.userAgent);
+  if (Q.has('leave')) await walks();
+  else {
+    const [a, b = a] = (Q.get('n') ?? '1').split('-').map(Number), jobs = [];
+    for (const style of Q.get('style')?.split(',') ?? STYLES) for (let n = a; n <= b; n++) for (const where of Q.get('where')?.split(',') ?? ['start', 'chorus']) jobs.push([style, n, where]);
+    for (const j of jobs) await probe(...j);
+  }
+  await print('finished');
+} catch (e) { await print('ERROR ' + e.message + '\n' + e.stack); }
+document.title = 'Music probe: done';
+await post('', '?end');
+</script>
+</html>

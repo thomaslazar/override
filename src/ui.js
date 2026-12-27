@@ -3,7 +3,7 @@ import { move, tool, finale, won, lost, fromSave, toSave, hash, mulberry32, vali
 import { outline } from './layouts.js';
 import { ITEMS, CONTINUE_MOVES, continuePrice, deckFrom, payout, lootFor, gearFor, buy, take, add } from './deck.js';
 import { paletteFor } from './palette.js';
-import { songFor, trackOf, BLOCK, STEPS, GUITAR, barPlan } from './music.js';
+import { songFor, trackOf, BLOCK, LANES, lanes } from './music.js';
 import * as SND from './audio.js';
 import { PLAYS_MAX, logFrom, attemptOf, startAttempt, resume, logMove, logShop, logWallet, logPayout, logContinue, entryOf, close, setOn, trim, fileOf } from './plays.js';
 import { cardsFor, cellsFor, unseen, markSeen, fresh } from './seen.js';
@@ -82,7 +82,12 @@ let music = store.get('override-music') !== '0', volume = 100;   // volume: perc
 { const v = parseInt(store.get('override-volume'), 10); if (v >= 0 && v <= 100) volume = v }
 SND.setOn(music); SND.setVolume(volume / 100);
 for (const ev of ['pointerup', 'touchend', 'keydown', 'pointerdown']) addEventListener(ev, SND.unlock, { capture: true, passive: true });
-const playLevel = () => { if (music && S) SND.playSong(songFor(trackOf(S.level))) };   // one track per block: the next level in it keeps the song
+let tune = null;   // the level's song, composed again only when the track changes
+const playLevel = () => {   // one track per block: the next level in it keeps the song
+  if (!music || !S) return;
+  const n = trackOf(S.level); if (tune?.id !== n) tune = songFor(n);
+  SND.playSong(tune);
+};
 let plog; try { plog = logFrom(JSON.parse(store.get('override-plays'))) } catch { plog = logFrom(null) }
 let t0 = Date.now(), base = 0;   // seconds played: base from before a reload, plus time since t0 (page visible)
 const secs = () => Math.round(base + (document.hidden ? 0 : (Date.now() - t0) / 1000));
@@ -896,41 +901,48 @@ const confirmSheet = (text, fn) => showSheet(text, '', [[t('yes'), fn, true], [t
 // It plays even with music off; closing the menu goes back to the level's own track (or silence).
 let juked = false;
 const MNAME = {
+  futurepop: () => t('style_futurepop'), ebm: () => t('style_ebm'), darkelectro: () => t('style_darkelectro'),
   darksynth: () => t('style_darksynth'), industrial: () => t('style_industrial'), noir: () => t('style_noir'),
-  bass: () => t('lane_bass'), lead: () => t('lane_lead'), pad: () => t('lane_pad'), sub: () => t('lane_sub'),
   minor: () => t('scale_minor'), phrygian: () => t('scale_phrygian'), dorian: () => t('scale_dorian'), harmonic: () => t('scale_harmonic'),
-  kick: () => t('lane_kick'), snare: () => t('lane_snare'), hat: () => t('lane_hat'), open: () => t('lane_open'), metal: () => t('lane_metal'), guitar: () => t('lane_guitar'),
-  intro: () => t('sec_intro'), groove: () => t('sec_groove'), theme: () => t('sec_theme'), drive: () => t('sec_drive'),
-  break: () => t('sec_break'), build: () => t('sec_build'), peak: () => t('sec_peak'),
+  kick: () => t('lane_kick'), snare: () => t('lane_snare'), hat: () => t('lane_hat'), open: () => t('lane_open'), metal: () => t('lane_metal'),
+  bass: () => t('lane_bass'), arp: () => t('lane_arp'), chords: () => t('lane_chords'), lead: () => t('lane_lead'),
+  intro: () => t('sec_intro'), verse: () => t('sec_verse'), lift: () => t('sec_lift'), chorus: () => t('sec_chorus'), 'chorus 2': () => t('sec_chorus2'),
+  teaser: () => t('sec_teaser'), march: () => t('sec_march'), command: () => t('sec_command'), drill: () => t('sec_drill'), crawl: () => t('sec_crawl'),
+  ritual: () => t('sec_ritual'), grind: () => t('sec_grind'), cruise: () => t('sec_cruise'), theme: () => t('sec_theme'), drive: () => t('sec_drive'),
+  machine: () => t('sec_machine'), pressure: () => t('sec_pressure'), street: () => t('sec_street'), break: () => t('sec_break'), build: () => t('sec_build'),
 };
 const mn = k => MNAME[k]();
-const MROWS = ['kick', 'snare', 'hat', 'open', 'metal', 'sub', 'bass', 'pad', 'lead', ...(GUITAR ? ['guitar'] : [])];
 function musicTab(body){
   const max = trackOf(DEV ? MAX_LEVEL : run.best), here = trackOf(S.level), inp = el('input'), facts = el('p'), where = el('p', null, 'where'), grid = el('div', null, 'mgrid');
   Object.assign(inp, { type: 'number', min: 1, max, value: juked && SND.position().song ? SND.position().song.level : here, inputMode: 'numeric' }); inp.setAttribute('aria-label', t('pickTrack'));
   const lv = () => clampLevel(inp.value, max, here), cached = [0, null], song = () => { const n = lv(); return cached[0] === n ? cached[1] : (cached[0] = n, cached[1] = songFor(n)) };
-  const live = () => { const p = SND.position(); return p.state === 'play' && p.song.id === song().id ? p : null };
-  const play = btn('', () => {
+  const mine = () => { const p = SND.position(); return p.state !== 'idle' && p.song.id === song().id ? p : null };   // the chosen track, playing or still being prepared
+  const live = () => { const p = mine(); return p?.state === 'play' ? p : null };
+  let pressed = null;   // what the button said when the finger came down: leaving the field starts a typed track before the click arrives
+  const play = btn('', e => {
+    const stop = (e.detail ? pressed : null) ?? !!mine(); pressed = null;   // detail 0: a key, not a pointer
     SND.unlock(); juked = true;
-    if (live()) SND.stopSong(); else { SND.setOn(true); SND.playSong(song(), true) }
+    if (stop) SND.stopSong(); else { SND.setOn(true); SND.playSong(song(), true) }
   });
-  let last, shown, quiet = new Set();   // quiet: lanes with nothing to play this bar (greyed); shown: the section and bar whose bass, riff and lead line the grid shows (as the player picks them)
-  const draw = (X = null, b = 0) => {
-    shown = X && X.name + b; inp.value = lv(); const g = song(), R = barPlan(g, X ?? g.sections.at(-1), b);   // idle: the peak's first bar
-    const sounds = (k, v) => k === 'bass' || k === 'lead' || k === 'guitar' ? v !== null : +v > 0;   // a bass note 0 is the root
-    quiet = new Set(MROWS.filter(k => !R[k].some(v => sounds(k, v))));
+  play.onpointerdown = () => { pressed = !!mine() };
+  play.onpointercancel = () => { pressed = null };
+  play.onpointerleave = e => { if (e.buttons) pressed = null };   // dragged off; a lifted finger also leaves, just before its click
+  let last, shown, quiet = new Set();   // quiet: lanes with nothing to play this bar (greyed); shown: the playing bar the grid shows
+  const draw = (bar = null) => {
+    shown = bar; const g = song(), R = lanes(g, bar ?? g.bars - g.sections.at(-1).bars);   // idle: the first bar of the last chorus
+    quiet = new Set(LANES.filter(k => !R[k].some(Boolean)));
     const notes = t('noteNames').split(','), bold = x => `<b>${x}</b>`;
     facts.innerHTML = bold(mn(g.style))
       + '<br>' + t('musicMeta', { bpm: bold(g.bpm), key: bold(notes[g.root % 12]), scale: bold(mn(g.scale)) })
       + '<br>' + t('musicLevels', { from: bold((g.level - 1) * BLOCK + 1), to: bold(g.level * BLOCK) });
     const cells = [];
-    for (const k of MROWS) {
-      const l = el('span', k === 'lead' && g.mix.gtrLead ? t('lane_guitar') : mn(k)); l.dataset.k = k; cells.push(l);   // a guitar playing the melody
-      (R[k] ?? g.pat[k]).forEach((v, i) => { const c = el('i'); c.dataset.k = k; c.dataset.i = i; if (sounds(k, v)) { c.className = 'on'; c.style.setProperty('--v', k === 'bass' || k === 'lead' || k === 'guitar' ? 1 : v) } cells.push(c) });
+    for (const k of LANES) {
+      const l = el('span', mn(k)); l.dataset.k = k; cells.push(l);
+      R[k].forEach((v, i) => { const c = el('i'); c.dataset.k = k; c.dataset.i = i; if (v) { c.className = 'on'; c.style.setProperty('--v', v) } cells.push(c) });
     }
     grid.replaceChildren(...cells); last = null;
   };
-  const follow = () => { draw(); if (juked && SND.position().state !== 'idle') SND.playSong(song(), true) };   // the picker moves the playing track
+  const follow = () => { inp.value = lv(); draw(); if (juked && SND.position().state !== 'idle') SND.playSong(song(), true) };   // the picker moves the playing track
   const step = d => { inp.value = clampLevel(+lv() + d, max, here); follow() };
   const dn = btn('−', () => step(-1)), up = btn('+', () => step(1));
   dn.setAttribute('aria-label', t('trackDown')); up.setAttribute('aria-label', t('trackUp'));
@@ -938,14 +950,14 @@ function musicTab(body){
   const row = el('div', null, 'seg pick'); row.append(dn, inp, up);
   const frame = () => {   // light the step that sounds now; stops with the tab or the menu
     if ($('#menu').hidden || !where.isConnected) return;
-    const p = live(), key = (p ? p.section.name + p.bar + ':' + p.step : '') + SND.audioState();
-    if (p && p.section.name + p.bar !== shown) draw(p.section, p.bar);   // the playing bar's own bass, riff and lead line
+    const p = live(), key = (p ? p.total + ':' + p.step : mine() ? 'load' : '') + SND.audioState();
+    if ((p?.total ?? null) !== shown) draw(p?.total);
     if (key !== last) {
       last = key; const X = p?.section;
       for (const c of grid.children) { c.classList.toggle('off', !!X && quiet.has(c.dataset.k)); if (c.tagName === 'I') c.classList.toggle('now', !!p && +c.dataset.i === p.step) }
       const a = SND.audioState();
       where.textContent = (p ? t('musicWhere', { part: mn(X.name), n: p.bar + 1, of: X.bars }) : t('musicIdle')) + (a !== 'running' && !a.startsWith('none') ? ' ' + t('musicAudio', { state: a }) : '');
-      play.textContent = p ? t('musicStop') : t('musicPlay');
+      play.textContent = mine() ? t('musicStop') : t('musicPlay');
     }
     requestAnimationFrame(frame);
   };

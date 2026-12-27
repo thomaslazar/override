@@ -84,9 +84,9 @@ Box fields: 154 tuned fields (150 generated plus 36 pure checker fields, 32 drop
   Prices five times higher, line cut (row or column, tap to turn) replaces shuffle, drop items swap with any plain
   neighbour for a move, rockets pick weighted targets that favour open goals, and a lost level can continue for
   +5 moves at 300 cred, doubling each time.
-- **Music** (2026-11-19). Spec: `docs/superpowers/specs/2026-11-19-music-design.md`. A generated cyberpunk track
-  per block of five levels, looping across the block (darksynth, industrial and noir; the code guitar is switched off, see Later), a Music tab to play any track and
-  see its patterns, and Music and Volume in Settings.
+- **Music** (2026-11-19, revamped 2026-12-27). Spec: `docs/superpowers/specs/2026-12-27-music-revamp-design.md`.
+  A generated track per block of five levels, looping across the block, in six styles (futurepop, EBM, dark electro,
+  darksynth, industrial, noir), a Music tab to play any track and see its patterns, and Music and Volume in Settings.
 - **Funds, gear and shop, and rockets** (2026-11-18). Spec:
   `docs/superpowers/specs/2026-11-18-cred-gear-rockets-design.md`. Cred from the level score (paid once per best),
   a shop with fixed prices, loot on first wins, gear on the level start screen (worm, bomb, rocket, zero-day, extra
@@ -116,8 +116,7 @@ Box fields: 154 tuned fields (150 generated plus 36 pure checker fields, 32 drop
   skipped or taken in full after a loss. Ideas so far, none decided: gear used from the tool bar during a
   level, buying straight from the tool bar, cred as a safety net only. Harder levels or less pay were judged
   unlikely to help. Gather ideas from other players before designing.
-- **Music guitar:** the code guitar (Karplus-Strong into an amp model) is built but switched off (`GUITAR` in
-  `src/music.js`): every way of placing it drowned out the rest. Revisit with recorded samples or a new mix idea.
+- **Music guitar:** a guitar made from recorded samples. The code guitar drowned out the rest and was removed.
 - **Casing levels:** lighter scouting levels before a run, whose results change the run.
 - **Runs with mechanical impact:** a finished small run gives the final run an edge (a starting
   special, fewer blockers), like intel in Splice.

@@ -562,7 +562,7 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   tutorial's line) with Got it, marked seen and saved when shown, while the draw loop outlines its cells (pulsing; reduced motion
   steady) and `blocked()` holds the board's input. `brief()` and `tutorial()` clear the queue. Copy is `card_<id>` and
   `card_<id>_text` in `lang/`. Start over clears `override-seen` with `override-tutorial`.
-  The NPE files `src/tutorial.js` and `src/seen.js` are in `SHELL`; `CACHE` is `override-12`.
+  The NPE files `src/tutorial.js` and `src/seen.js` are in `SHELL`; `CACHE` is `override-13`.
 - Patrol warnings: at 25 % of the limit or fewer the move count turns amber and larger and the board canvas
   glows amber (`#board.warn`); at 3 or fewer both turn red and pulse (`.low`; reduced motion: steady). Crossing
   the 25 % line during a move flashes `#alert` once, centred ("Patrol closing in"); from 3 left every move
@@ -613,98 +613,110 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   level fresh (keeping a valid `fails`). `?level=N` works off GitHub Pages only (`DEV`).
 - Text is `t(key, {placeholders})` over `lang/en.json`; never put visible text in code.
 
-## Music (`src/music.js`, `src/audio.js`)
+## Music (`src/music.js` to `src/audio.js`)
 
-- `trackOf(level)` is the level's track: one per block of `BLOCK` (5) levels, breather to spike (1 to 5 track 1,
-  6 to 10 track 2). `songFor(track)` (pure, seeded from the track number; `song.level` and `id` are that number) returns a Song: `id`, `style`, `parts` (drums, bass, lead, pad, all
-  the track's style; blends were dropped, only an industrial or darksynth track brings a guitar), `bpm`, `root`, `scale`, `feel`, `chords`, `prog` (chord roots as scale
-  degrees), `pat` (16-step patterns per instrument; `bass2` is the bass's answer bar, same first half), `sections` (`name`, `bars`, `layers`, `cut`, `fill`,
-  and `bass`, `lead`, `gtr`, `enter` where they apply), `loop` (always 1), `mix` (musical settings plus per-track instrument
-  colour from its own stream). `styleFor(level)` never repeats between neighbouring levels.
-- Lead: three bars (call, answer, peak) of `{ d, len }` at onsets; `d` counts scale steps above the bar's chord
-  root, `leadMidi(song, chord, d)` gives the note. Its rhythm sits on the 8ths the bass hits in both half bars (the
-  plain 8th grid when the bass is sparse), with a 1 or 2 beat motif, an answer in a new rhythm, chord tones on the
-  beat and at most one pushed (anticipated) beat, plus a pickup in the peak bar when its grid is full.
-- Guitar: `pat.guitar` holds riff variations of sustained power chords `{ k: 'chord', n }` (main: one or two a bar;
-  answer: a moved chord on beat 3), `n` semitones
-  above the bar's chord root, moved down into the key by `inKey(song, m)`; sections pick one with `gtr`. The bass
-  plays its own two-bar phrase (darksynth: one of offbeat 8ths, 8ths with octave, gallop, held notes,
-  rolling 16ths; industrial: beat 1 plus 3 to 5 Euclidean hits on the 8ths, a 16th lead-in on step 15 on half the tracks, some octaves, a turn on the
-  last hit); the guitar picks its hits from the bass's notes (their 8ths when the bass is busy, the 8th grid when
-  it only holds long notes), so the two lock together. The guitar plays E2 to D#3, above the bass.
-- Arrangement: a fixed form per style (`FORM`), one foreground at a time. Intro (2 bars: hat, pad, sub; half add a
-  kick from bar 2), groove (4 or 8: kick, snare, hat, bass thin, pad), theme (8: the groove plus the lead, bars 0
-  and 1 two bars each), then drive (8: open hat on darksynth, the metal clank on industrial, full bass, the
-  lead), break (4: hat, pad, sub, lead bar 1; no drums), build (4: kick,
-  hats, pad, bass thin, full in its last two bars, no lead) and peak (8: full bass, open hat, lead bar 2). The guitar is
-  on the backburner (`GUITAR` false in music.js): riffs are still generated, so no other draw moves, but no
-  section plays them and the Music tab hides the row. With `GUITAR` true a guitar track (industrial, a third of
-  darksynth) has its guitar in every section with drums, in place of the pad; the pad keeps the intro and break. Noir has no middle and keeps its sub
-  throughout. Half the darksynth and industrial tracks take the break before the middle. The song loops to the
-  groove. `bassEnv` is at most 2.5, industrial `bassDrive` at most .8.
-- `audio.js` is the player: `unlock` (first gesture builds the context), `playSong` (same id keeps playing; a new
-  one switches on a bar line about two bars on; `playSong(s, true)`, from the Music tab, switches at once with an
-  80 ms fade), `stopSong`, `setOn`, `setHidden`, `setVolume`, `position()` (state, song,
-  section, bar, step). Without a gesture the wanted track waits.
-- Guitar: Karplus-Strong open strings rendered after the first unlock at 24 kHz, three renders per pitch (seed, pick
-  position, darkness), 3 s long (60 dB down in 12 s). The excitation is low-passed noise and each render is
-  normalised by its RMS over .1 to .4 s (then clipped to ±1), so the amp stays saturated for seconds instead of
-  cleaning up after 300 ms. Every hit (a power chord, root, fifth, octave, strummed 0, 8, 16 ms) rings until the next
-  guitar hit chokes it (80 ms fade, before the amp). Two takes play the same render, two cents apart, with a few ms
-  of timing and a level of their own, each through its own amp: an 80 Hz high-pass, the track's mid push (`gtrMid`),
-  two tanh stages oversampled 4x (curves scaled by their larger side, so no DC; drive `6 + 10 gtrGain`, a -3 dB
-  shelf between them), a cabinet (90 Hz high-pass, 220 Hz body +3 dB, 420 Hz scoop, 2.4 kHz presence +3 dB, a
-  3.6 kHz notch -8 dB, an 8th-order Butterworth low-pass at `gtrTone`), optional chorus (`gtrChorus`), panned ±.7.
-  Both takes feed the reverb, the left one the delay. The guitar goes straight to the master, not
-  through the synths' section filter. In the bar before a guitar section one held chord swells in over the whole
-  bar; the last note before a section without it rings and fades over a beat. Under a lead the guitar steps back
-  from `GTR` .04 to .03 and the pad from .4 to .25 (at the bar line, .15 s).
-- The other instruments read the track's `mix`: bass cut, resonance, filter envelope (`bassEnv`) and drive
-  (`bassDrive`, a parallel drive bus); lead voices, detune, `leadCut`, `leadEnv`, `leadGlide`; pad wave, cut and
-  voices; kick pitch and decay, snare band-pass, closed hat length. The lead plays `leadMidi` notes held `len`
-  steps; `enter` holds a layer until that bar of the section.
-- Transitions: a new track takes over on the bar line 1.5 to 2.5 bars on; until then the old one's synth filter
-  closes and its master fades to silence. The new one starts with its two-bar intro.
-- In `ui.js`: window capture listeners (pointerup, touchend, keydown, pointerdown) call `unlock`. `start()` calls
-  `playLevel()` (`playSong(songFor(trackOf(S.level)))` when music is on), so retries and the next level in the same
-  block keep the track looping, and the first level of a new block switches on its Start. `visibilitychange` calls `setHidden`.
-- Music tab (`musicTab`): track picker (up to the track of `run.best`, any when `DEV`; shows the levels it plays on), play and stop (works with music
-  off), facts, and a pattern grid lit from `position()` on `requestAnimationFrame` (stops when the tab or menu
-  closes). `closeMenu` returns to the level's track, or stops it if music is off.
+Every sound is made in code. Design: `docs/superpowers/specs/2026-12-27-music-revamp-design.md`.
+
+Modules:
+
+- `music.js` (pure): the tracks. Exports `BLOCK` (5), `trackOf`, `styleFor`, `songFor`, `LANES`, `lanes(song, bar)`
+  (per lane, how loud each of 16 steps plays, for the Music tab), `STEPS`.
+- `compose.js` (pure): `compose(style, n)` makes a song, `events(song, bar)` its notes (`{ i, s, len, n, v }`),
+  `sectionAt`; `STYLES`, `SCALES`, `LEADS`, `KITS`, `STEPS`.
+- `melody.js` (pure): `melody(r, prog, shape, taste)`, eight bars of notes; `SHAPE_NAMES`.
+- `drums.js`: `HITS` (recipes) and `kitHits(song, ctx)` (a song's hits as AudioBuffers).
+- `voice.js`: `RECIPES` and `voice()`, the lead.
+- `instruments.js`: `prepare(ctx, song)`, `instruments(ctx, song, prepared, out)` (one song's node graph: `play`,
+  `cut`, `leave`, `stay`, `close`), `redirectable` (a ramp that can be redirected while it runs).
+- `audio.js`: the player: `unlock`, `playSong`, `stopSong`, `setOn`, `setHidden`, `setVolume`, `position`,
+  `needsTap`, `audioState`.
+
+Tracks:
+
+- One track per block of five levels, breather to spike. `songFor(track)` is `compose(styleFor(track),
+  ceil(track / 6))` with `level` and `id` set to the track.
+- Tracks 1 to 6 are futurepop, dark electro, darksynth, EBM, noir, industrial. Each later group of six is a seeded
+  shuffle of the six, adjusted so that neighbouring tracks never share a style. The n-th group holds song n of each.
+
+A song (same style and number, same song; adding or reordering a random draw changes songs tuned by ear):
+
+- Tempo, scale and root from the style's ranges. Chord sequence, drum patterns, form, melody type, lead, kit and
+  (ebm, dark electro) bass figure are dealt like cards: every choice comes up once before any repeats.
+- A form is a list of sections (name, 4 or 8 bars, layers, section filter); `lead!` doubles the melody an octave
+  away. Past the end it loops to the section after the intro.
+- Bass: a dealt pattern, or for ebm and dark electro a cell of notes on a regular figure. The second bar has the
+  same rhythm with other notes at its end. `low` picks each bar root's octave for the smallest leaps.
+- Melody: one of seven types (anthem, riff, call, long, stairs, pedal, run) over the four chords, the best of 40
+  drafts, plus a second tune of another type for breaks. A quiet preview starts four bars before a melody section.
+- Arp: a figure of 3 to 8 chord tones run against the 16ths.
+- Arrangement, in `events`: hats, metal, arp and pad fade across section borders, arp and chords step back under the
+  melody (per sound, `ASIDE`), a section without bass keeps a held note (except the intro, unless it has a pad),
+  and crash, impact and riser mark the way in.
+- Drums: another hat pattern under the melody. A section's last bar has the style's fill when the next one has a
+  kick (not after a melody section shorter than 8 bars); a build has a snare roll instead. Every second industrial
+  song is half-time. Noir swings (54 to 58%), its hats and snares vary in loudness, and it has no fills.
+
+Rules the tests guard (`tests/compose.test.mjs`, each a fault once heard):
+
+- The bass rhythm repeats every half bar and both bars have the same holes: a lone hole in a running bass sounds
+  like a dropped note. No leap over 7 semitones across a bar line, for the same reason.
+- Nothing in the bass jumps or gets louder on the 16th right after a beat, and an arp's top note does not always
+  fall there: an accent right after the beat sounds late.
+- The bass plays on an off-beat loud kick and never only between the beats; the arp never plunges.
+- A fill or roll is followed by a drum hit or crash on beat 1. Section borders keep two instruments.
+- Melodies stay on the chord on strong notes, do not sit on one note, and reach beat 1 often enough.
+- Neighbouring songs of a style share neither melody type nor chords; hooks rarely repeat; no square waves.
+
+Sound:
+
+- Before a song starts, `prepare` computes its drum hits (offline renders, with distortion, room and grit inside, so
+  one hit can never push another down) and its two reverbs, in short tasks with a break between them so animations
+  go on. Hits are varied a little per song, levelled to equal loudness (kicks mostly by what is above 250 Hz) and
+  cached, at most 60. Crash, impact and riser are made live.
+- The lead is one voice per song (a second for the octave double) whose oscillators never stop, so no two notes
+  start alike; a note directly after another leans in. It uses only `setTargetAtTime` chains, because Firefox has no
+  `cancelAndHoldAtTime`. Six recipes, three per style. It has its own reverb and echo.
+- A loud kick ducks pads, bass and lead. The section filter closes and opens bass, arp, chords and lead.
+- Balance: levels are tables in `instruments.js`, set from renders with `tools/music-probe.html`, by perceived
+  loudness and again above 250 Hz, which is what a phone plays: the melody leads arp and chords, and the kick does
+  not stick out.
+- No compressor over the mix (it turned the bass down on every snare), only a safety limiter.
+- Every node that several sounds share is held at two channels: when a mix flips between mono and stereo, Firefox
+  restarts the filters and limiter behind it and cuts a few ms of silence into the sound.
+
+Player (`audio.js`):
+
+- A scheduler looks .2 s ahead every 25 ms. Each song has its own graph; the songs share only the output gain
+  (on/off, volume, fade). Without a gesture the wanted track waits.
+- `playSong` with the playing id keeps it. Another one is prepared (one at a time, so tracks skipped in the picker
+  are not computed) and takes over on the bar line 1.5 to 2.5 bars on. Once it is ready, the old graph fades out and
+  closes its filter, silent 30 ms before the line, and is then closed with its echoes. The new one starts at full
+  level. Nothing is shared, so nothing can jump: there is no blip. Not ready .3 s before the line: the line moves on
+  a bar and the old track stays. `playSong(s, true)` (Music tab) fades the old one in 80 ms instead.
+- A failed `prepare` leaves the old track playing; the next request or gesture tries again.
+- iOS: the audio session is `ambient` (silent switch respected, mixes with other audio). A tab that was left can
+  report 'running' and stay silent, so on iOS (`IOS`) the first gesture after a hidden spell builds a fresh context;
+  the track goes on from the start of the bar it was in (a song about to take over starts right away). iOS lets
+  only a tap start audio (not a swipe, a scroll or pointerdown), so a swipe after returning cannot bring the music
+  back; the next tap does (a failed resume marks the context stuck and that tap rebuilds it). While it waits
+  (`needsTap()`), the log's last line reads "tap to resume music". The home-screen app (`navigator.standalone`)
+  comes back by itself and skips the rebuild.
+- Off or hidden: fade out, then suspend. Sleep: when a resume (on return to the page or on a gesture) has not
+  brought the context back within half a second (iOS can leave it 'interrupted' or 'suspended'), the next gesture
+  closes it, builds a new one and goes on with the track. Every gesture also re-reads `document.hidden` (Safari does
+  not always send the visibilitychange back), and the rebuild waits for a gesture other than pointerdown.
+
+UI (`ui.js`):
+
+- Window capture listeners (pointerup, touchend, keydown, pointerdown) call `unlock`. `start()` calls `playLevel()`
+  (`playSong` with the song of `trackOf(S.level)` when music is on; the song is kept and composed again only when the
+  track changes), so retries and the next level in the same block keep the track looping. `visibilitychange` calls `setHidden`, `pageshow` too.
+- Music tab (`musicTab`): track picker (up to the track of `run.best`, any when `DEV`; it moves a track playing from
+  the tab), play and stop (works with music off), style, BPM, key, scale and levels, section and bar (and the context
+  state when not running), and a grid of the nine `LANES` lit from `position()` on `requestAnimationFrame`. It is
+  redrawn every bar and shows the last chorus's first bar when idle; a lane with nothing in the playing bar greys out.
+  `closeMenu` returns to the level's track, or stops it if music is off.
 - Settings: Music off/on and Volume (0 to 100, step 5). Keys: `override-music` (`'0'` off), `override-volume`.
-- `barPlan(song, section, bar)` (music.js, pure) says what each lane plays in one bar: drums with the section's
-  layers, its intro `enter` and its last-bar fill (the fill takes the snare from its first hit, hats rest where it
-  hits), the bass (odd bars `bass2`, thinned where the section holds it back), the lead bar, the guitar riff, and
-  where pad and sub chords start (the pad's 8th pulses where it has them).
-  `play()` plays exactly that, and the Music tab draws it for the bar that is sounding (redrawn every bar; idle,
-  the peak's first bar), so the grid always shows what plays. A lane greys
-  out when it has nothing to play in that bar (a closing snare fill lights the snare even in a section without one).
-- Pad: the chord's triad (noir: with its seventh) two octaves up, each note `padVoices` voices `padSpread` cents
-  apart, levelled by note count (four notes as loud as three). Per track: `padWave` (sawtooth, triangle or sine),
-  `padAttack` .05 to 1.2 s, a filter drift (`padLfo` depth as a share of its cut, `padRate` Hz) and, on 30% of
-  darksynth and industrial tracks, `padPulse` (8th-note pulses). Its bus is .4 (.25 under a lead), noir 75% of that.
-- Guitar as lead: on half the industrial tracks (`mix.gtrLead`) the guitar plays the lead's notes in place of the
-  synth lead, single open strings (one take each; a bar whose top note is above E5 moves down an octave whole, so the line keeps
-  its shape) ringing for the note's length, at .8 `GTR`.
-  The Music tab labels that row "guitar". `GUITAR` (the riff bed) stays off.
-- iOS Safari tabs: a tab that was left can report 'running' and stay silent, so on iOS (`IOS`) the first gesture
-  after a hidden spell builds a fresh context; the track goes on from the start of the bar it was in (`from`).
-  iOS lets only a tap start audio (not a swipe, a scroll or pointerdown), so a swipe after returning cannot bring
-  the music back; the next tap does (a failed resume marks the context stuck and that tap rebuilds it).
-  While it waits (`needsTap()`), the log's last line reads "tap to resume music". The home-screen app
-  (`navigator.standalone`) comes back by itself and skips the rebuild.
-- Sleep and hidden tabs: when a resume (on return to the page or on a gesture) has not brought the context back
-  within half a second (iOS can leave it 'interrupted' or 'suspended'), the next gesture closes it, builds a new
-  one and starts the track again. Every gesture also re-reads `document.hidden` (Safari does not always send
-  the visibilitychange back; `pageshow` sets it too), and the rebuild waits for a gesture other than pointerdown,
-  which iOS does not count as one that may start audio. The Music tab shows the context state when it is not
-  running (`audioState()`, with ", hidden" while the player thinks the page is hidden).
-- Bass in the player: the bar's root folded to E2 (MIDI 43) or below, so octaves stay octaves, every note kept in
-  key by `inKey`; odd bars play `bass2`.
-  The section's `bass` sets its density ('thin': every other note of the pattern, `thinBass`; 'build': thin, full in the last two bars; noir is never thinned). Notes outside noir are short plucks (at most 2.5 steps, the amp
-  falling to .12). Bus levels: bass .32 dry, grind send `1.2 bassDrive` and return .14, sub .2, lead .32 into the
-  section filter (not ducked; voice peak `.3 sqrt(2 / voices)`); noir's lead is muted: .2, `leadCut` 1000 to
-  1800 Hz, `leadEnv` at most .3.
 
 Drop share: `pickBoard` makes a template slot from `DROP_FROM` a drop slot with chance `DROP_SHARE` (own rng stream
 `rngFor(level, 32)`, not on an overload level), forcing the `drop` tag; other template slots draw no drop board, so drop levels

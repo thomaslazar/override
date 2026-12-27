@@ -18,8 +18,8 @@ test('the workflow copies art', () => {
   assert.match(wf.split('\n').find(l => l.includes('cp -r')), / src /);   // src/generated-fields.js rides with src
 });
 
-test('cache name is override-12', () => {
-  assert.ok(sw.includes("const CACHE = 'override-12'"));
+test('cache name is override-13', () => {
+  assert.ok(sw.includes("const CACHE = 'override-13'"));
 });
 
 test('generated boards and fields files are in SHELL', () => {
