@@ -1,3 +1,5 @@
+Replaced by `2026-12-27-music-revamp-design.md`.
+
 # Music
 
 Status: for the owner's review. Branch: `feat/music`.

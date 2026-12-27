@@ -45,6 +45,10 @@ Read before changing behaviour:
   `node tools/shot.mjs <url> <out.png> [--size WxH] [--dpr N] [--won] [--lost] [--moves N] [--eval JS] [--reduced-motion]`
   screenshots a page (its Chromium profile lives under `$HOME/override-shots`, because snap
   Chromium cannot use `/tmp`). Check 402 x 706, 375 x 548 and 412 x 820 and look at enlarged crops.
+- Music probe: start the server and open http://localhost:8081/tools/music-probe.html. It renders songs offline and prints
+  levels and faults; nothing plays. `?style=ebm,noir` (default all), `&n=1-3` songs (default 1), `&where=start` or `chorus`
+  (default both), `?leave` checks `leave()` and `stay()` instead, `&post` also sends the text to `/result`.
+- Sound changes: check in Firefox too, not only in Chromium.
 - Link preview card: start the server, run `node tools/shot.mjs http://localhost:8081/tools/og.html icons/og.png --size 1200x630 --dpr 1`,
   then quantise to keep it near 200 KB: `python3 -c "from PIL import Image; Image.open('icons/og.png').convert('RGB').quantize(128).save('icons/og.png', optimize=True)"`.
 
@@ -69,8 +73,12 @@ Read before changing behaviour:
 - `src/seen.js`: first-time card rules (which board mechanics a level shows first, their cells to highlight, the seen list), pure. Tested in `tests/seen.test.mjs`.
 - `src/worker.js`: Web Worker that runs `prepare(level, fails, pick)` off the main thread.
 - `src/ui.js`: language, worker client, view model, step animation, drawing (canvas), effects, win art, input, sheets, menu, saving.
-- `src/music.js`: generated cyberpunk tracks, one per block of five levels (`trackOf`, `songFor`, `styleFor`), pure. Tested in `tests/music.test.mjs`.
-- `src/audio.js`: Web Audio player for those tracks (synth drums, bass, leads, pads, code guitar); not unit tested.
+- `src/music.js`: generated tracks, one per block of five levels (`trackOf`, `songFor`, `styleFor`, `lanes`), pure. Tested in `tests/music.test.mjs`.
+- `src/compose.js`: composer (`compose(style, n)`, `events(song, bar)`), pure; `src/melody.js`: its lead melodies. Tested in `tests/compose.test.mjs`.
+- `src/drums.js`: drum hit recipes, rendered offline per song (`HITS`, `kitHits`). `src/voice.js`: the lead voice (`RECIPES`). Tested in
+  `tests/drums.test.mjs` (recipes) and `tests/instruments.test.mjs` (hit cache).
+- `src/instruments.js`: one node graph per song (`prepare`, `instruments`, `redirectable`). Tested in `tests/instruments.test.mjs`.
+- `src/audio.js`: Web Audio player: scheduler, track changes, unlocking, sleep. Tested in `tests/audio.test.mjs` (stubbed `AudioContext`).
 - `src/palette.js`: `PALETTES` (standard and colour-blind tile colours) and `paletteFor`, pure. Tested in `tests/palette.test.mjs`.
 - `lang/`: all visible text. `languages.json` maps codes to own-language names (only `en` now);
   `<code>.json` holds flat `"key": "text"` pairs with `{placeholders}`. `tests/lang.test.mjs` checks them.
