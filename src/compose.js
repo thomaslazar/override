@@ -45,8 +45,8 @@ const STYLE = {
   darkelectro: {
     bpm: [94, 112], scales: ['phrygian', 'harmonic', 'phrygian'], roots: [36, 42], few: 1, many: 3, shapes: ['long', 'riff', 'call', 'stairs', 'pedal', 'anthem'],
     progs: [[0, 0, 1, 0], [0, 5, 1, 0], [0, 0, 5, 4], [0, 3, 1, 0], [0, 1, 5, 4], [0, 0, 6, 5], [0, 5, 1, 5], [0, 2, 1, 0], [5, 0, 1, 0]],
-    kick: ['X..x ..X. ..x. ....', 'X... ..X. .xX. ....', 'X.x. .... X.x. ..x.', 'X..X ..X. X... ..x.'],
-    snare: ['.... X... .... X...', '.... X..o .o.. X...', '.... X... .... X.xo'], hat: ['x.o. x.o. x.o. x.oo', 'xoox ooxo oxoo xoxo', '..x. ..x. ..x. ..x.'], bass: null,
+    kick: ['X..x ..X. ..x. ....', 'X... ..X. .xX. ....', 'X.x. .... X.x. ..x.', 'X..X ..X. X... ..x.', 'X... X... X... X...', 'X... X... X... X.x.'],
+    snare: ['.... X... .... X...', '.... .... X... ....'], hat: ['x.o. x.o. x.o. x.oo', 'xoox ooxo oxoo xoxo', '..x. ..x. ..x. ..x.'], bass: null,
     beds: ['dark', 'cold', 'strings'], arps: ['musicbox', 'zap'],
     metal: ['.... ..x. .... .x..', '...x .... ..x. ...o', '.... .... .x.x ....'],
     forms: [
@@ -75,6 +75,7 @@ const STYLE = {
     kick: ['X..x ..X. X..x ....', 'X... X.x. X... X...', 'X... ..X. X.X. ....'], snare: ['.... X... .... X...', '.... X... ..o. X...', '.... X..o .... X.o.'], hat: ['x.x. x.x. x.x. x.x.', 'xoxo xoxo xoxo xoxo', '..x. ..x. ..x. ..xo', 'x.xx .xx. x.xx .xx.'],
     bass: ['X.x. X.x. X.x. X.x.', 'X..x ..x. X..x ..x.', 'X.xx X.xx X.xx X.xx', 'X.x. .xX. X.x. .xX.', 'Xx.x x.X. Xx.x x.X.'], legato: 1, fig: [4, 6, 8], every: 2,
     beds: ['dark', 'cold'], arps: ['zap', 'spiccato'],
+    half: { kick: ['X... ..x. .... ..x.', 'X..x .... .... X...'], snare: ['.... .... X... ....'] },
     stab: ['X... .... ..X. ....', 'X..X .... .... ....'], metal: ['.... ..x. .... ..x.', '..x. .... ..x. ....'],
     forms: [
       [['intro', 4, 'kick hat pad', [.4, .6]], ['machine', 8, 'kick snare hat bass metal', .65], ['pressure', 8, 'kick snare hat bass metal stab', .8], ['chorus', 8, 'kick snare hat open bass pad lead', .95],
@@ -96,6 +97,15 @@ const STYLE = {
   },
 };
 export const STYLES = Object.keys(STYLE);
+
+// the fill that hands a section over, as [instrument, step, note, level]; noir has none
+const SNARES = [0, 1, 2, 3].map(k => ['snare', 12 + k, 57 - 3 * k, .55 + .12 * k]);
+const FILLS = {
+  futurepop: SNARES, ebm: SNARES,
+  darkelectro: [['tom', 12, 50, .8], ['tom', 14, 45, 1]],
+  darksynth: [0, 1, 2, 3, 4, 5].map(k => ['tom', 10 + k, 62 - 3 * k, .5 + .09 * k]),
+  industrial: [['metal', 12, 0, .8], ['metal', 14, 0, 1], ['snare', 15, 0, .8]],
+};
 
 // which lead sounds (src/voice.js) and drum hits (src/drums.js) each style deals to its songs
 export const LEADS = { futurepop: ['trance', 'octave', 'tight'], ebm: ['tight', 'driven', 'trance'], darkelectro: ['dusk', 'driven', 'tight'], darksynth: ['trance', 'hard', 'driven'], industrial: ['hard', 'driven', 'tight'], noir: ['dusk', 'trance', 'driven'] };
@@ -135,6 +145,13 @@ export function compose(style, seed) {   // seed: the song's number in its style
   const bpm = Math.round(between(r, ...S.bpm)), scale = pick(r, S.scales), root = Math.round(between(r, ...S.roots));
   const D = (k, l) => deal(style, seed, k, l), prog = D('progs', S.progs);
   const P = {}; for (const k of ['kick', 'snare', 'hat', 'stab', 'metal']) if (S[k]) P[k] = pattern(D(k, S[k]));
+  // every second industrial song is half-time, dealt by its own count so that its two kicks take turns
+  const half = !!S.half && seed % 2 === 0;
+  if (half) for (const k of ['kick', 'snare']) P[k] = pattern(deal(style, seed / 2, k, S.half[k]));
+  const hat = D('hat', S.hat);
+  P.hat2 = pattern(D('hat2', S.hat.filter(x => x !== hat)));   // the hats under the lead
+  let swing = .5;
+  if (style === 'noir') { const w = mulberry32(seed * 3571 + 11); for (let i = 0; i < 5; i++) w(); swing = .54 + .04 * w(); }
   P.open = pattern(['darkelectro', 'noir'].includes(style) ? '.... .... .... ..X.' : '..X. ..X. ..X. ..X.');
   // bass: scale degrees above the chord root per step, null a rest; the second bar answers the first
   let b1;
@@ -174,7 +191,7 @@ export function compose(style, seed) {   // seed: the song's number in its style
   const shape = D('shapes', S.shapes), other = D('air', ['long', 'call', 'riff', 'anthem'].filter(x => x !== shape)), tune = mulberry32(seed * 5003 + STYLES.indexOf(style) * 331 + 3);
   for (let i = 0; i < 5; i++) tune();
   const hook = melody(tune, prog, shape, S), air = melody(tune, prog, other, { few: 1, many: 2 });
-  return { low, legato: S.legato || style === 'darkelectro', quiet: S.quiet, style, seed, bpm, scale, root, key: KEYS[root % 12], prog, P, bass: [b1, b2], arp, hook, air, shape, lead: D('voices', LEADS[style]), kit: Object.fromEntries(Object.entries(KITS[style]).map(([k, l]) => [k, D('kit-' + k, l)])), sections: form,
+  return { swing, half, low, legato: S.legato || style === 'darkelectro', quiet: S.quiet, style, seed, bpm, scale, root, key: KEYS[root % 12], prog, P, bass: [b1, b2], arp, hook, air, shape, lead: D('voices', LEADS[style]), kit: Object.fromEntries(Object.entries(KITS[style]).map(([k, l]) => [k, D('kit-' + k, l)])), sections: form,
     patch: { bed: pick(r, S.beds), arp: S.arps[(seed - 1 + Math.floor((seed - 1) / 3)) % S.arps.length] },   // arps in turn, shifted by one every third song
     knob: { bright: between(r, .7, 1.4), detune: between(r, .7, 1.5), drive: r(), kick: between(r, .9, 1.12), snare: between(r, .8, 1.25), verb: between(r, .7, 1.3), echo: pick(r, [3, 3, 4, 6]) },
     bars: form.reduce((a, x) => a + x.bars, 0) };
@@ -210,15 +227,18 @@ export function events(song, bar) {
   const aside = i => { const k = ASIDE[song.style][song.patch[i]] ?? 1; return on.lead ? k : (next.on.lead && b >= X.bars - 2) || (prev?.on.lead && b < 2) ? (1 + k) / 2 : 1; };   // steady under the melody, halfway in the bars around it
   const L = { hat: lv('hat'), metal: lv('metal'), arp: (on.lead ? 1 : lv('arp')) * aside('arp'), pad: lv('pad') * (on.lead ? .83 : 1) * aside('bed') };
   const lift = last && !song.quiet && next.on.kick && !(X.on.lead && X.bars < 8);   // the section's last bar hands over with a fill
+  const fill = lift ? FILLS[song.style] : [], from = fill[0]?.[1] ?? STEPS, hats = on.lead ? P.hat2 : P.hat;
   for (let s = 0; s < STEPS; s++) {
-    const fill = lift && s >= 12;
-    if (on.kick && P.kick[s] && !fill) add('kick', s, 1, 0, P.kick[s]);
+    const rest = s >= from;   // the pattern's own kick, snare and metal make room for the fill
+    const r = song.style === 'noir' && mulberry32(song.seed * 100003 + bar * STEPS + s), human = v => r ? v * (.8 + .2 * r()) : v;   // noir is played by hand
+    const hv = hats[s] || (song.style === 'futurepop' && on.lead === 2 ? .2 : 0);
+    if (on.kick && P.kick[s] && !rest) add('kick', s, 1, 0, P.kick[s]);
     if (on.snare && !on.kick && s % 8 === 0) add('kick', s, 1, 0, .8);   // a roll needs a beat to land on, or the bar opens with a hole
-    if (on.snare && P.snare[s] && !fill) add('snare', s, 1, 0, P.snare[s]);
-    if (L.hat && P.hat[s]) add('hat', s, 1, 0, P.hat[s] * L.hat);
+    if (on.snare && P.snare[s] && !rest) add('snare', s, 1, 0, human(P.snare[s]));
+    if (L.hat && hv) add('hat', s, 1, 0, human(hv * L.hat));
     if (on.open && P.open[s]) add('open', s, 1, 0, .7);
-    if (L.metal && P.metal?.[s]) add('metal', s, 1, 0, P.metal[s] * L.metal);
-    if (fill && !on.roll) add(song.style === 'futurepop' ? 'snare' : 'tom', s, 1, 57 - 3 * (s - 12), (.55 + .12 * (s - 12)) * (prev ? 1 : .6));
+    if (L.metal && P.metal?.[s] && !rest) add('metal', s, 1, 0, P.metal[s] * L.metal);
+    if (!on.roll) for (const [i, at, n, v] of fill) if (at === s) add(i, s, 1, n, v * (prev ? 1 : .6));
     if (on.roll && (s % (b < X.bars / 2 ? 4 : b < X.bars - 1 ? 2 : 1) === 0)) add('snare', s, 1, 0, .25 + .6 * (b * 16 + s) / (X.bars * 16));
     const bs = on.bass && song.bass[b % 2][s];
     if (bs) add('bass', s, song.legato ? hold(song.bass[b % 2], s) - .15 : .9, song.low[b % 4] + note(song, c + bs.d) - note(song, c), bs.v);

@@ -4,7 +4,7 @@ const mod = (a, n) => ((a % n) + n) % n, clamp = d => Math.max(-1, Math.min(11, 
 const pick = (r, a) => a[Math.floor(r() * a.length)];
 const isTone = (d, chord) => [0, 2, 4].includes(mod(d - chord, 7)), strong = n => n.s % 8 === 0 || n.len >= 4;
 const snap = (d, chord) => [0, 1, -1, 2, -2].map(k => clamp(d + k)).find(x => isTone(x, chord)) ?? d;
-// half-bar rhythm cells as [step, length]; with rests, unlike the old ones. The key is how many notes they hold
+// half-bar rhythm cells as [step, length]; with rests. The key is how many notes they hold
 const CELLS = {
   1: [[[0, 8]], [[0, 4]], [[4, 4]], [[2, 6]], [[0, 6]]],
   2: [[[0, 6], [6, 2]], [[0, 3], [3, 5]], [[0, 4], [4, 4]], [[2, 2], [4, 4]], [[0, 2], [6, 2]], [[0, 2], [2, 6]], [[0, 2], [4, 3]]],

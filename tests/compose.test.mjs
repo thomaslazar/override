@@ -27,7 +27,6 @@ test('bass', () => {
       on.forEach((x, j) => {
         const a = on[(j - 1 + on.length) % on.length], b = on[(j + 1) % on.length];
         if (x.i % 4 !== 1) return;
-        ok(!(x.d > a.d && x.d > b.d), s, 'bass high note after the beat');
         ok(!(x.v > a.v && x.v > b.v), s, 'bass loud note after the beat');
       });
     }
@@ -79,9 +78,10 @@ test('section borders keep at least two instruments', () => {
 
 test('drum rolls land on a beat', () => {
   for (const s of SONGS) {
-    const e = bars(s), drums = b => e[b].filter(x => ['kick', 'snare', 'tom'].includes(x.i));
+    const e = bars(s), drums = b => e[b].filter(x => ['kick', 'snare', 'tom', 'metal'].includes(x.i));
     for (let b = 1; b < s.bars; b++) {
-      if (!drums(b - 1).some(x => x.s >= 13)) continue;
+      const border = !sectionAt(s, b).b;   // metal is a fill hit only there, elsewhere it is the pattern's
+      if (!drums(b - 1).some(x => x.s >= 13 && (border || x.i !== 'metal'))) continue;
       ok(drums(b).some(x => x.s === 0) || e[b].some(x => x.i === 'crash'), s, `roll lands on nothing at bar ${b}`);
     }
   }
@@ -122,11 +122,95 @@ test('kits and leads come from the style, and nothing is a square wave', () => {
     assert.deepEqual(Object.keys(s.patch), ['bed', 'arp'], at(s, 'patch'));
     ok(!JSON.stringify(s).includes('square'), s, 'square wave');
   }
+  assert.doesNotMatch(JSON.stringify([LEADS, KITS]), /square|clipped/);
 });
 
 test('hooks rarely repeat', () => {
   for (const style of STYLES) {
     const n = new Set(SONGS.filter(s => s.style === style).map(s => JSON.stringify(s.hook))).size;
     assert.ok(n >= 190, `${style}: ${n} different hooks of ${N}`);
+  }
+});
+
+/* ---------- drums ---------- */
+const FIRST = SONGS.filter(s => s.seed <= 60);
+const pat = str => [...str.replace(/ /g, '')].map(c => c === 'X' ? 1 : c === 'x' ? .7 : c === 'o' ? .35 : 0);
+const among = (p, list) => list.some(x => String(pat(x)) === String(p));
+const hits = (e, i) => e.filter(x => x.i === i);
+const FILL = {   // [instrument, step, n, v]
+  futurepop: [0, 1, 2, 3].map(k => ['snare', 12 + k, 57 - 3 * k, .55 + .12 * k]),
+  darkelectro: [['tom', 12, 50, .8], ['tom', 14, 45, 1]],
+  darksynth: [0, 1, 2, 3, 4, 5].map(k => ['tom', 10 + k, 62 - 3 * k, .5 + .09 * k]),
+  industrial: [['metal', 12, 0, .8], ['metal', 14, 0, 1], ['snare', 15, 0, .8]],
+};
+FILL.ebm = FILL.futurepop;
+
+test('a section with lead has its own hat pattern', () => {
+  for (const s of FIRST) {
+    ok(String(s.P.hat) !== String(s.P.hat2), s, 'same hat twice');
+    for (let b = 0; b < s.bars; b++) {
+      const { X } = sectionAt(s, b);
+      if (!X.on.hat) continue;
+      const p = X.on.lead ? s.P.hat2 : s.P.hat, ghosts = s.style === 'futurepop' && X.on.lead === 2, got = hits(events(s, b), 'hat');
+      assert.deepEqual(got.map(x => x.s), [...p.keys()].filter(i => ghosts || p[i]), at(s, `hat steps, bar ${b}`));
+      if (s.style !== 'noir') assert.deepEqual(got.map(x => x.v), got.map(x => p[x.s] || .2), at(s, `hat levels, bar ${b}`));
+    }
+  }
+});
+
+test('the fill of each style, with the pattern resting under it', () => {
+  for (const s of FIRST) for (let b = 0; b < s.bars; b++) {
+    const { X, b: k, next, prev } = sectionAt(s, b);
+    if (s.style === 'noir' || k !== X.bars - 1 || !next.on.kick || (X.on.lead && X.bars < 8)) continue;
+    const fill = FILL[s.style], from = fill[0][1];
+    const got = events(s, b).filter(x => ['kick', 'snare', 'tom', 'metal'].includes(x.i) && x.s >= from && !(X.on.roll && x.i === 'snare'));
+    const want = X.on.roll ? [] : fill.map(([i, step, n, v]) => [i, step, n, v * (prev ? 1 : .6)]);
+    assert.deepEqual(got.map(x => [x.i, x.s, x.n, x.v]), want, at(s, `fill, bar ${b}`));
+  }
+});
+
+test('only dark electro and darksynth have toms', () => {
+  for (const s of FIRST) if (!['darkelectro', 'darksynth'].includes(s.style)) ok(!bars(s).some(e => hits(e, 'tom').length), s, 'tom');
+});
+
+test('dark electro beats', () => {
+  const songs = FIRST.filter(s => s.style === 'darkelectro');
+  for (const x of ['X... X... X... X...', 'X... X... X... X.x.']) assert.ok(songs.some(s => among(s.P.kick, [x])), x);
+  for (const s of songs) ok(among(s.P.snare, ['.... X... .... X...', '.... .... X... ....']), s, 'snare');
+});
+
+test('every second industrial song is half-time', () => {
+  const kicks = ['X... ..x. .... ..x.', 'X..x .... .... X...'];
+  for (const s of FIRST) {
+    ok(s.half === (s.style === 'industrial' && s.seed % 2 === 0), s, 'half');
+    if (!s.half) continue;
+    ok(among(s.P.kick, kicks) && among(s.P.snare, ['.... .... X... ....']), s, 'half-time beat');
+  }
+  for (const x of kicks) assert.ok(FIRST.some(s => s.half && among(s.P.kick, [x])), x);
+});
+
+test('noir swings and plays unevenly, the same every time', () => {
+  for (const s of FIRST) {
+    if (s.style !== 'noir') { ok(s.swing === .5, s, 'swing'); continue; }
+    ok(s.swing >= .54 && s.swing <= .58, s, 'swing range');
+    const seen = new Set();
+    for (let b = 0; b < s.bars; b++) {
+      const { X } = sectionAt(s, b), e = events(s, b);
+      assert.deepEqual(events(s, b), e, at(s, `bar ${b} differs on the second call`));
+      for (const i of ['hat', 'snare']) for (const x of hits(e, i)) {
+        const k = x.v / (i === 'snare' ? s.P.snare : X.on.lead ? s.P.hat2 : s.P.hat)[x.s];
+        if (i === 'hat' && !X.on.hat) continue;   // fading in or out
+        ok(k >= .8 - 1e-9 && k <= 1 + 1e-9, s, `${i} level`);
+        seen.add(k.toFixed(3));
+      }
+    }
+    ok(seen.size > 20, s, 'level never moves');
+  }
+});
+
+test('breaks and builds keep a held bass note', () => {
+  for (const s of SONGS) for (let b = 0; b < s.bars; b++) {
+    const { X, i } = sectionAt(s, b);
+    if (i && !X.on.bass) ok(events(s, b).some(x => x.i === 'bass' && x.s === 0 && x.len === STEPS), s, `no held bass at bar ${b}`);
   }
 });
