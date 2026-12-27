@@ -6,13 +6,13 @@ import { songFor } from '../src/music.js';
 const RATE = 4000, real = { setTimeout, clearTimeout, setInterval, clearInterval };
 const turn = () => new Promise(go => setImmediate(go));
 const param = () => { const p = { value: 0 }; for (const k of ['setValueAtTime', 'setTargetAtTime', 'linearRampToValueAtTime', 'exponentialRampToValueAtTime', 'cancelScheduledValues']) p[k] = () => p; return p; };
-const buffer = (ch, n) => { const d = Array.from({ length: ch }, () => new Float32Array(n).fill(.1)); return { getChannelData: c => d[c], copyToChannel() {} }; };
+const buffer = (ch, n) => { const d = Array.from({ length: ch }, () => new Float32Array(n).fill(.1)); return { duration: n / RATE, getChannelData: c => d[c], copyToChannel() {} }; };
 const node = () => ({ connect: x => x, disconnect() {}, start() {}, stop() {}, ...Object.fromEntries(['gain', 'frequency', 'detune', 'offset', 'Q', 'pan', 'delayTime', 'playbackRate', 'threshold', 'ratio', 'attack', 'release', 'knee'].map(k => [k, param()])) });
 
 let copies = 0;
 async function setup(t) {
   let zero = 0, now = 0, id = 0, pump = null, ctx = null;
-  const later = new Map(), world = { made: 0, open: new Set(), failing: false };
+  const later = new Map(), world = { made: 0, open: new Set(), failing: false, broken: false };
   class Base {
     sampleRate = RATE; currentTime = 0; destination = node();
     createBuffer(ch, n) { return buffer(ch, n); }
@@ -20,6 +20,7 @@ async function setup(t) {
   for (const k of ['Gain', 'BiquadFilter', 'StereoPanner', 'WaveShaper', 'Delay', 'Convolver', 'Oscillator', 'BufferSource', 'ConstantSource']) Base.prototype['create' + k] = node;
   class Live extends Base {
     state = 'running';
+    createBufferSource() { if (world.broken) throw new Error('broken'); return node(); }
     constructor() { super(); ctx = this; }
     createDynamicsCompressor() {   // every graph has exactly one, its limiter
       const n = node(); n.disconnect = () => world.open.delete(n);
@@ -97,4 +98,13 @@ test('ten tracks in a row in the Music tab: one graph, the last track', async t 
   for (let n = 2; n <= 11; n++) { w.snd.playSong(songFor(n), true); w.run(.1); if (n % 3 === 0) await w.ready(); }
   await w.ready(); w.run(2);
   only(w, 11);
+});
+test('steps that throw are left out, not repeated: the song keeps its time', async t => {
+  const a = await setup(t); await a.begin(1);
+  const steps = w => { const p = w.snd.position(); return p.total * 16 + p.step; }, from = steps(a);
+  a.broken = true; let thrown = 0;
+  for (let i = 0; i < 80; i++) try { a.run(.025); } catch { thrown++; }
+  const went = steps(a) - from, due = 2 / (15 / songFor(1).bpm);
+  assert.ok(thrown > 5 && thrown <= due + 3, `${thrown} errors`); assert.ok(Math.abs(went - due) <= 1, `${went} steps, not ${due}`);
+  a.broken = false; a.run(2); only(a, 1);
 });

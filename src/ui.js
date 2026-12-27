@@ -82,7 +82,12 @@ let music = store.get('override-music') !== '0', volume = 100;   // volume: perc
 { const v = parseInt(store.get('override-volume'), 10); if (v >= 0 && v <= 100) volume = v }
 SND.setOn(music); SND.setVolume(volume / 100);
 for (const ev of ['pointerup', 'touchend', 'keydown', 'pointerdown']) addEventListener(ev, SND.unlock, { capture: true, passive: true });
-const playLevel = () => { if (music && S) SND.playSong(songFor(trackOf(S.level))) };   // one track per block: the next level in it keeps the song
+let tune = null;   // the level's song, composed again only when the track changes
+const playLevel = () => {   // one track per block: the next level in it keeps the song
+  if (!music || !S) return;
+  const n = trackOf(S.level); if (tune?.id !== n) tune = songFor(n);
+  SND.playSong(tune);
+};
 let plog; try { plog = logFrom(JSON.parse(store.get('override-plays'))) } catch { plog = logFrom(null) }
 let t0 = Date.now(), base = 0;   // seconds played: base from before a reload, plus time since t0 (page visible)
 const secs = () => Math.round(base + (document.hidden ? 0 : (Date.now() - t0) / 1000));
@@ -914,12 +919,14 @@ function musicTab(body){
   const mine = () => { const p = SND.position(); return p.state !== 'idle' && p.song.id === song().id ? p : null };   // the chosen track, playing or still being prepared
   const live = () => { const p = mine(); return p?.state === 'play' ? p : null };
   let pressed = null;   // what the button said when the finger came down: leaving the field starts a typed track before the click arrives
-  const play = btn('', () => {
-    const stop = pressed ?? !!mine(); pressed = null;
+  const play = btn('', e => {
+    const stop = (e.detail ? pressed : null) ?? !!mine(); pressed = null;   // detail 0: a key, not a pointer
     SND.unlock(); juked = true;
     if (stop) SND.stopSong(); else { SND.setOn(true); SND.playSong(song(), true) }
   });
   play.onpointerdown = () => { pressed = !!mine() };
+  play.onpointercancel = () => { pressed = null };
+  play.onpointerleave = e => { if (e.buttons) pressed = null };   // dragged off; a lifted finger also leaves, just before its click
   let last, shown, quiet = new Set();   // quiet: lanes with nothing to play this bar (greyed); shown: the playing bar the grid shows
   const draw = (bar = null) => {
     shown = bar; const g = song(), R = lanes(g, bar ?? g.bars - g.sections.at(-1).bars);   // idle: the first bar of the last chorus

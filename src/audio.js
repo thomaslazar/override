@@ -48,8 +48,8 @@ async function load() {
   }
   if (busy === c) busy = null;
 }
-function play({ song, graph, step, at }) {
-  const s = step % STEPS, bar = Math.floor(step / STEPS);
+function play(step, at) {
+  const { song, graph } = cur, s = step % STEPS, bar = Math.floor(step / STEPS);
   if (!s) { cur.bar = events(song, bar); graph.cut(at, sectionAt(song, bar)); }
   for (const e of cur.bar) if (e.s === s) graph.play(e, at);
 }
@@ -80,7 +80,9 @@ function pump() {
   if (next) change(now);
   while (cur.at < now + LOOK) {
     if (cur.swap && cur.step === cur.swap) { gone.push([cur.graph, cur.at]); start(cur.at); }   // the next track takes over on the bar line
-    play(cur); cur.at += sp(cur.song); cur.step++;
+    const { step, at } = cur;
+    cur.step++; cur.at += sp(cur.song);   // first, so that a step that throws is not played again and again
+    play(step, at);
   }
 }
 function wake() {

@@ -171,7 +171,8 @@ export function instruments(ctx, song, { hits, verb, hiss, leadVerb, r }, out, {
   const osc = (type, f, t, end) => { const o = keep(ctx.createOscillator()); o.type = type; o.frequency.setValueAtTime(f, t); o.start(t); o.stop(end); return o; };
   const noise = (t, len, to) => { const s = keep(ctx.createBufferSource()); s.buffer = hiss; s.loop = true; s.connect(to); s.start(t, r() * 1.5); s.stop(t + len); };
   const fade = (t, v, a, d, to) => { const g = gain(0), p = g.gain; p.setValueAtTime(0, t); p.linearRampToValueAtTime(v, t + a); p.exponentialRampToValueAtTime(.0001, t + a + d); g.connect(to); return g; };
-  const over = [];   // [end, gain] of the notes, unplugged once finished so that their filters stop costing
+  const over = [];   // [end, gain] of every sound, unplugged (from its sends too) once finished so that its nodes stop costing
+  const unplug = (end, g) => over.push([end + .1, g]);
 
   function note(t, m, len, P, to, v) {
     const f = hz(m), [a, d, s, rel] = P.amp, hold = Math.max(len, a + .01), ring = P.ring ?? 0, g = gain(0), p = g.gain;
@@ -200,7 +201,7 @@ export function instruments(ctx, song, { hits, verb, hiss, leadVerb, r }, out, {
       o.connect(og);
       (x ? og.connect(pan(x)) : og).connect(into);
     }
-    over.push([end + .1, g]);
+    unplug(end, g);
   }
   const chord = (t, len, notes, name, to, v) => { for (const m of notes) note(t, m, len, PATCH[name], to, v * (LEVEL[name] ?? 1)); };
 
@@ -218,7 +219,7 @@ export function instruments(ctx, song, { hits, verb, hiss, leadVerb, r }, out, {
     const s = keep(ctx.createBufferSource()), g = gain(v * HIT_LV[style][kind]);
     s.buffer = hits[kind]; s.playbackRate.value = rate;
     chain(s, ...dull ? [filt('lowpass', dull)] : [], g, drums);
-    s.start(t);
+    s.start(t); unplug(t + s.buffer.duration / rate, g);
     return g;
   };
   const push = t => {   // a loud kick makes room for itself
@@ -236,13 +237,13 @@ export function instruments(ctx, song, { hits, verb, hiss, leadVerb, r }, out, {
     open(t, v) { strike('open', t, v); },
     metal(t, v) { chain(strike('metal', t, v * (v > .75 * trim.metal ? FILL_METAL : 1)), gain(.2), verb); },   // patterns stay at .7 and under, fills start at .8
     tom(t, v, len, m) { strike('tom', t, v, hz(m - 12) / 130); },
-    crash(t, v) { const f = filt('highpass', 4500); noise(t, 1.8, f); f.connect(fade(t, v * .5, .002, 1.6, fx)); },
-    impact(t, v, len, m) { const o = osc('sine', hz(m) * 2, t, t + 1); o.frequency.exponentialRampToValueAtTime(hz(m) / 2, t + .5); o.connect(fade(t, 1, .002, .9, fx)); },
+    crash(t, v) { const f = filt('highpass', 4500), g = fade(t, v * .5, .002, 1.6, fx); noise(t, 1.8, f); f.connect(g); unplug(t + 1.8, g); },
+    impact(t, v, len, m) { const o = osc('sine', hz(m) * 2, t, t + 1), g = fade(t, 1, .002, .9, fx); o.frequency.exponentialRampToValueAtTime(hz(m) / 2, t + .5); o.connect(g); unplug(t + 1, g); },
     riser(t, v, len) {
       const b = filt('bandpass', 400, 1.5), g = gain(0);
       b.frequency.setValueAtTime(400, t); b.frequency.exponentialRampToValueAtTime(7000, t + len);
       g.gain.setValueAtTime(.001, t); g.gain.exponentialRampToValueAtTime(.7, t + len - .02); g.gain.linearRampToValueAtTime(0, t + len);
-      noise(t, len, b); chain(b, g, fx);
+      noise(t, len, b); chain(b, g, fx); unplug(t + len, g);
     },
     bass(t, v, len, m) { note(t, m, len, BASS[style], bass, v * .7); },
     arp(t, v, len, m) { chord(t, len, [m], song.patch.arp, arp, v); },

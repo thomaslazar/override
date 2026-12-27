@@ -562,7 +562,7 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   tutorial's line) with Got it, marked seen and saved when shown, while the draw loop outlines its cells (pulsing; reduced motion
   steady) and `blocked()` holds the board's input. `brief()` and `tutorial()` clear the queue. Copy is `card_<id>` and
   `card_<id>_text` in `lang/`. Start over clears `override-seen` with `override-tutorial`.
-  The NPE files `src/tutorial.js` and `src/seen.js` are in `SHELL`; `CACHE` is `override-12`.
+  The NPE files `src/tutorial.js` and `src/seen.js` are in `SHELL`; `CACHE` is `override-13`.
 - Patrol warnings: at 25 % of the limit or fewer the move count turns amber and larger and the board canvas
   glows amber (`#board.warn`); at 3 or fewer both turn red and pulse (`.low`; reduced motion: steady). Crossing
   the 25 % line during a move flashes `#alert` once, centred ("Patrol closing in"); from 3 left every move
