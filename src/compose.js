@@ -229,7 +229,7 @@ export function events(song, bar) {
   const lift = last && !song.quiet && next.on.kick && !(X.on.lead && X.bars < 8);   // the section's last bar hands over with a fill
   const fill = lift ? FILLS[song.style] : [], from = fill[0]?.[1] ?? STEPS, hats = on.lead ? P.hat2 : P.hat;
   for (let s = 0; s < STEPS; s++) {
-    const rest = s >= from;   // the pattern's own kick, snare and metal make room for the fill
+    const rest = s >= (lift && on.roll ? 12 : from);   // the pattern's own kick, snare and metal make room for the fill
     const r = song.style === 'noir' && mulberry32(song.seed * 100003 + bar * STEPS + s), human = v => r ? v * (.8 + .2 * r()) : v;   // noir is played by hand
     const hv = hats[s] || (song.style === 'futurepop' && on.lead === 2 ? .2 : 0);
     if (on.kick && P.kick[s] && !rest) add('kick', s, 1, 0, P.kick[s]);

@@ -159,14 +159,17 @@ test('a section with lead has its own hat pattern', () => {
 });
 
 test('the fill of each style, with the pattern resting under it', () => {
+  let builds = 0;
   for (const s of FIRST) for (let b = 0; b < s.bars; b++) {
     const { X, b: k, next, prev } = sectionAt(s, b);
     if (s.style === 'noir' || k !== X.bars - 1 || !next.on.kick || (X.on.lead && X.bars < 8)) continue;
-    const fill = FILL[s.style], from = fill[0][1];
+    const fill = FILL[s.style], from = X.on.roll ? 12 : fill[0][1];   // a build has no fill: its drums play up to step 12
     const got = events(s, b).filter(x => ['kick', 'snare', 'tom', 'metal'].includes(x.i) && x.s >= from && !(X.on.roll && x.i === 'snare'));
     const want = X.on.roll ? [] : fill.map(([i, step, n, v]) => [i, step, n, v * (prev ? 1 : .6)]);
     assert.deepEqual(got.map(x => [x.i, x.s, x.n, x.v]), want, at(s, `fill, bar ${b}`));
+    if (s.style === 'darksynth' && X.on.roll && X.on.kick && s.P.kick[10]) { ok(hits(events(s, b), 'kick').some(x => x.s === 10), s, `no step-10 kick in the build, bar ${b}`); builds++; }
   }
+  assert.ok(builds, 'no darksynth build with a step-10 kick');
 });
 
 test('only dark electro and darksynth have toms', () => {
