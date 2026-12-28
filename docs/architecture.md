@@ -433,8 +433,11 @@ save with `drops` but no `entry` (from before drop entries) every spawner as an 
   game always plays, a salt then takes the finished runs it has, a template stops trying salts, and fewer deals set
   `need`. Cascade-heavy levels (2-colour overload on big boards: up to 110 s before) stay under about 3 s; on levels
   1 to 300 six needs moved by one move. `{salt, drop, fb, need, deals}` is memoised (last 8 levels). An
-  attempt plays `deals[pick % deals.length]` on board `fb` with `limitFor(need, fails, difficulty(level))` (plus `OVER_SPARE` on an overload level), so the move count only changes by the fail
-  easing. The bot plays with `nice` off.
+  attempt plays `deals[pick % deals.length]` on board `fb` with `limitFor(need, fails, difficulty(level))` (plus `OVER_SPARE` on an overload level, or
+  `FOUR_SPARE` (2) on a normal 4-colour level, where the bot sees chain reactions people miss; its tile goals are
+  cut to `FOUR_TILES` (7) per move of the first try's limit), so the move count only changes by the fail
+  easing. `prepare(level, fails, pick, help)` with `help` false (Settings, No help after losses, `override-no-help`) eases nothing:
+  no extra moves, no colour fewer; `S.fails` still counts. The bot plays with `nice` off.
 
 
 ## Economy (`src/deck.js`)
@@ -571,7 +574,7 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   bumps `S.cont` (saved, `validSave` checks 0 to 99), charges the deck, reopens the log attempt) and
   the confirmations. The menu has tabs Run (level picker up to the best level, or `MAX_LEVEL` 9999 on
   a local build, via `clampLevel` in `src/levels.js`; best level; Restart level; Replay tutorial; Start over, a full reset that removes `override-v1`, `override-run`, `override-best`, `override-deck`, `override-seen` and `override-tutorial` and reloads, so the tutorial runs next; settings and the play log stay), Settings
-  (language, colours standard/colour-blind, Balance marker: on/off, `override-balance`, a red dot after the level number on the start screen and in the log line when `balance(level, S.need)` in `src/levels.js` says the bot needs over 140 % of the target 8 + 14 d, green under 70 %, the sim's band; Play log: on/off, attempts count, Download log, Clear log;
+  (language, colours standard/colour-blind, No help after losses: on/off, `override-no-help`, off by default, Balance marker: on/off, `override-balance`, a red dot after the level number on the start screen and in the log line when `balance(level, S.need)` in `src/levels.js` says the bot needs over 140 % of the target 8 + 14 d, green under 70 %, the sim's band; Play log: on/off, attempts count, Download log, Clear log;
   `override-plays`, opt-in, `src/plays.js`; an attempt records the board name and its goals, with `t` for a tile
   goal and `d` for a drop goal, `gear` (applied ids), `limit` (the bot's, `S.base`) and `extra` (moves gear added), `cont` (continues bought; the attempt reopens, `left` null, until it ends again),
   money: `wallet` (`{cred, items}` after gear is paid, nonzero stock), `bought` (gear paid with cred), `shop` (shop buys since

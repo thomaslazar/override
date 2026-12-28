@@ -35,15 +35,16 @@ const ready = new Map(), waiting = new Map(), asked = new Set();
 const PICKS = 10, planned = new Map();
 const randomPick = () => crypto.getRandomValues(new Uint32Array(1))[0] % PICKS;
 const pickFor = level => planned.get(level) ?? (S?.level === level && Number.isInteger(S.pick) ? (S.pick + 1) % PICKS : randomPick());
-const keyOf = (level, fails, pick) => `${level}:${fails}:${pick}`;
+const helpOn = () => store.get('override-no-help') !== '1';   // help after losses (Settings)
+const keyOf = (level, fails, pick, help = helpOn()) => `${level}:${fails}:${pick}:${help}`;
 worker.onmessage = e => {
-  const { level, fails, pick, S } = e.data, k = keyOf(level, fails, pick);
+  const { level, fails, pick, help, S } = e.data, k = keyOf(level, fails, pick, help);
   S.pick = pick; ready.set(k, S);
   waiting.get(k)?.(S); waiting.delete(k);
 };
 const failed = () => { showSheet(t('loadFailed'), '', [[t('reload'), () => location.reload(), true]]) };
 worker.onerror = worker.onmessageerror = failed;
-function ask(level, fails, pick){ const k = keyOf(level, fails, pick); if (!ready.has(k) && !asked.has(k)) { asked.add(k); worker.postMessage({ level, fails, pick }) } }
+function ask(level, fails, pick){ const k = keyOf(level, fails, pick); if (!ready.has(k) && !asked.has(k)) { asked.add(k); worker.postMessage({ level, fails, pick, help: helpOn() }) } }
 // Resolves with a fresh copy of the attempt; only the latest want() is delivered.
 let wantKey = null;
 function want(level, fails, pick){
@@ -1001,7 +1002,10 @@ function renderMenu(){
     }, on === music ? 'on' : ''));
     const vol = el('input'); Object.assign(vol, { type: 'range', min: 0, max: 100, step: 5, value: volume }); vol.setAttribute('aria-label', t('volume'));
     vol.oninput = () => { volume = +vol.value; SND.setVolume(volume / 100); store.set('override-volume', String(volume)) };
-    body.append(mseg, el('label', t('volume')), vol, el('label', t('playLog')), el('p', t('playLogText')));
+    body.append(mseg, el('label', t('volume')), vol, el('label', t('noHelp')), el('p', t('noHelpText')));
+    const hseg = el('div', null, 'seg');
+    for (const [on, l] of [[false, t('off')], [true, t('on')]]) hseg.append(btn(l, () => { store.set('override-no-help', on ? '1' : '0'); renderMenu() }, on === !helpOn() ? 'on' : ''));
+    body.append(hseg, el('label', t('playLog')), el('p', t('playLogText')));
     const lseg = el('div', null, 'seg');
     for (const [on, l] of [[false, t('off')], [true, t('on')]]) lseg.append(btn(l, () => {
       if (on === plog.on) return;
