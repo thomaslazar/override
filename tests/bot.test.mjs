@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { solve, pick, limitFor, prepare, search, forget, workDone, CAP, OVER_SPARE, PREP_WORK } from '../src/bot.js';
+import { solve, pick, limitFor, prepare, search, forget, workDone, CAP, OVER_SPARE, FOUR_SPARE, PREP_WORK } from '../src/bot.js';
 import { makeAttempt, boardFor, difficulty, forceBoard } from '../src/levels.js';
 import { validSave, rngFor } from '../src/core.js';
 import { TEMPLATES } from '../src/layouts.js';
@@ -55,6 +55,31 @@ test('an overload level gets OVER_SPARE moves on top', () => {
   const S = prepare(11, 0);
   assert.equal(S.over, true);
   assert.equal(S.limit, limitFor(S.need, 0, difficulty(11)) + OVER_SPARE);
+});
+
+test('a normal 4-colour level gets FOUR_SPARE moves on top, other levels none', () => {
+  let four = 0, other = 0;
+  for (let l = 1; l <= 25; l++) {
+    const S = prepare(l, 0);
+    if (S.over) continue;
+    assert.equal(S.limit, limitFor(S.need, 0, difficulty(l)) + (S.k === 4 ? FOUR_SPARE : 0), `level ${l}`);
+    if (S.k === 4) four++; else other++;
+  }
+  assert.ok(four && other);
+  const l = 19, S = prepare(l, 6);   // easing to 3 colours keeps the spare moves
+  assert.equal(S.k, 3);
+  assert.equal(S.limit, limitFor(S.need, 6, difficulty(l)) + FOUR_SPARE);
+});
+
+test('without help a retry never gets easier, but the losses still count', () => {
+  for (const l of [3, 19]) {
+    const first = prepare(l, 0);
+    for (const f of [3, 6, 12]) {
+      const S = prepare(l, f, 1, false);
+      assert.equal(S.limit, first.limit); assert.equal(S.k, first.k); assert.equal(S.fails, f);
+      assert.ok(prepare(l, f, 1).limit > S.limit);
+    }
+  }
 });
 
 test('a retry keeps the level layout and goals', () => {
