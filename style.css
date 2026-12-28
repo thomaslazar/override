@@ -17,6 +17,8 @@ body{
   display:flex; flex-direction:column; height:100dvh; touch-action:none; user-select:none; -webkit-user-select:none;
   padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
 }
+/* iOS 26 blurs the top edge of the page unless something opaque, fixed and as wide as the page lies there (above the menu, under sheets) */
+#topbar{position:fixed;z-index:9;top:0;left:0;right:0;height:calc(env(safe-area-inset-top) + 8px);background:var(--bg);pointer-events:none}
 /* the obstacle, close enough to touch */
 #strip{flex:none;height:clamp(60px,10dvh,84px);position:relative;background:var(--bg) url(art/lock-closed.webp) 96% calc(-34px + env(safe-area-inset-top))/155% auto no-repeat}
 #strip::before{content:"";position:absolute;inset:env(safe-area-inset-top) 0 auto 0;height:16px;background:linear-gradient(var(--bg),transparent)}

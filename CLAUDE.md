@@ -55,6 +55,7 @@ Read before changing behaviour:
 ## Files
 
 - `index.html`: markup (thin strip with the obstacle plate, deck with image pieces and stickers, screen with two log lines, HUD, board canvas, soft keys, sheet (also the level start screen), menu; no rain). `style.css`: all styles, dark only (terminal windows; the whole log hides below 620 px height).
+  `#topbar` keeps iOS 26 from blurring the top edge: it must stay opaque, fixed and full width; never use the status bar style `black-translucent`.
 - `src/core.js`: rules, pure (no DOM, no storage). Tested in `tests/core.test.mjs`, `tests/refill.test.mjs`,
   `tests/score.test.mjs`, `tests/finale.test.mjs`, `tests/layout-core.test.mjs` (holes, blocks, spawners, teleporters)
   and `tests/drops.test.mjs` (drop tiles and drop goals).
