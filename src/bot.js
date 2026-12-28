@@ -72,6 +72,8 @@ export const OVER_SPARE = 3;
 // Spare moves on a normal 4-colour level: the bot sees chain reactions people miss (play logs of 2026-12-28: 43 % of
 // first tries lost there, 18 % elsewhere).
 export const FOUR_SPARE = 2;
+// Most goal tiles per move there: on boards where the bot sets off huge chains its need alone allows far more (244 in 12).
+export const FOUR_TILES = 7;
 export const limitFor = (need, fails, d = 0) => Math.ceil(Math.max(MIN_LIMIT, Math.ceil(need * (K - K_HARD * d) + C)) * (1 + Math.min(.4, Math.max(0, fails - 2) * .1)));
 // Ready-to-play attempt. First for a level: on the level's own board, tries salts on deal 0, then lowers difficulty in
 // steps of 0.1 (to 0.5 on a template, 1 on a square), until all RUNS bot runs finish (layout and goals); a template that
@@ -114,6 +116,11 @@ function base(level){
 export function prepare(level, fails = 0, pick = 0, help = true){
   const f = base(level), eased = help ? fails : Math.min(fails, 2), S = makeAttempt(level, eased, f.salt, f.drop, f.deals[pick % f.deals.length], f.fb);
   S.fails = fails;
-  S.need = f.need; S.limit = S.moves = limitFor(f.need, eased, difficulty(level)) + (S.over ? OVER_SPARE : paramsFor(level, 0, f.drop).k === 4 ? FOUR_SPARE : 0);
+  const d = difficulty(level), four = !S.over && paramsFor(level, 0, f.drop).k === 4, spare = S.over ? OVER_SPARE : four ? FOUR_SPARE : 0;
+  S.need = f.need; S.limit = S.moves = limitFor(f.need, eased, d) + spare;
+  if (four) {   // from the first try's limit, so retries keep the goal
+    const tiles = S.goals.filter(g => g.kind === 'tiles'), sum = tiles.reduce((n, g) => n + g.need, 0), most = FOUR_TILES * (limitFor(f.need, 0, d) + spare);
+    if (sum > most) for (const g of tiles) g.need = Math.floor(g.need * most / sum);
+  }
   return S;
 }

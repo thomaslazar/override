@@ -434,7 +434,8 @@ save with `drops` but no `entry` (from before drop entries) every spawner as an 
   `need`. Cascade-heavy levels (2-colour overload on big boards: up to 110 s before) stay under about 3 s; on levels
   1 to 300 six needs moved by one move. `{salt, drop, fb, need, deals}` is memoised (last 8 levels). An
   attempt plays `deals[pick % deals.length]` on board `fb` with `limitFor(need, fails, difficulty(level))` (plus `OVER_SPARE` on an overload level, or
-  `FOUR_SPARE` (2) on a normal 4-colour level, where the bot sees chain reactions people miss), so the move count only changes by the fail
+  `FOUR_SPARE` (2) on a normal 4-colour level, where the bot sees chain reactions people miss; its tile goals are
+  cut to `FOUR_TILES` (7) per move of the first try's limit), so the move count only changes by the fail
   easing. `prepare(level, fails, pick, help)` with `help` false (Settings, No help after losses, `override-no-help`) eases nothing:
   no extra moves, no colour fewer; `S.fails` still counts. The bot plays with `nice` off.
 

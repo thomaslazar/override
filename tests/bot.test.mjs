@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { solve, pick, limitFor, prepare, search, forget, workDone, CAP, OVER_SPARE, FOUR_SPARE, PREP_WORK } from '../src/bot.js';
+import { solve, pick, limitFor, prepare, search, forget, workDone, CAP, OVER_SPARE, FOUR_SPARE, FOUR_TILES, PREP_WORK } from '../src/bot.js';
 import { makeAttempt, boardFor, difficulty, forceBoard } from '../src/levels.js';
 import { validSave, rngFor } from '../src/core.js';
 import { TEMPLATES } from '../src/layouts.js';
@@ -69,6 +69,14 @@ test('a normal 4-colour level gets FOUR_SPARE moves on top, other levels none', 
   const l = 19, S = prepare(l, 6);   // easing to 3 colours keeps the spare moves
   assert.equal(S.k, 3);
   assert.equal(S.limit, limitFor(S.need, 6, difficulty(l)) + FOUR_SPARE);
+});
+
+test('a normal 4-colour level asks for at most FOUR_TILES goal tiles per move, the same on every retry', () => {
+  const tiles = S => S.goals.filter(g => g.kind === 'tiles').map(g => g.need), sum = a => a.reduce((x, y) => x + y, 0);
+  const S = prepare(111, 0);   // two goals, 244 tiles before the cap
+  assert.ok(sum(tiles(S)) <= FOUR_TILES * S.limit && sum(tiles(S)) > FOUR_TILES * S.limit - 3);
+  assert.deepEqual(tiles(prepare(111, 4)), tiles(S));
+  assert.deepEqual(tiles(prepare(19, 0)), [76]);   // under the cap: unchanged
 });
 
 test('without help a retry never gets easier, but the losses still count', () => {
