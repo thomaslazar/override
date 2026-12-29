@@ -1,5 +1,5 @@
 // The tracks: one song per block of five levels (breather to spike). Pure: no DOM, no audio. compose.js writes the notes,
-// audio.js plays them, lanes() is what the Music tab draws.
+// audio.js plays them, lanes() is what the Music page draws.
 import { rngFor } from './core.js';
 import { compose, events, STEPS } from './compose.js';
 
@@ -21,7 +21,7 @@ export function styleFor(track) {
 }
 export const songFor = track => ({ ...compose(styleFor(track), Math.ceil(track / 6)), level: track, id: track });
 
-// One bar for the Music tab: how loud each lane plays on each step, 0 to 1. lead2 only doubles the lead, effects have no lane.
+// One bar for the Music page: how loud each lane plays on each step, 0 to 1. lead2 only doubles the lead, effects have no lane.
 export const LANES = ['kick', 'snare', 'hat', 'open', 'metal', 'bass', 'arp', 'chords', 'lead'];
 const LANE = { ...Object.fromEntries(LANES.map(k => [k, k])), tom: 'snare', stab: 'chords', pad: 'chords', choir: 'chords', soft: 'lead' };
 export function lanes(song, bar) {

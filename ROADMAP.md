@@ -35,7 +35,7 @@ Box fields: 154 tuned fields (150 generated plus 36 pure checker fields, 32 drop
      made, each goal kind, and later mechanics (drops, teleporters). A short terminal window with the
      piece drawn as on the board, one or two lines of what it does and how to beat it, and OK.
    - Shown once per player (seen list in a new `override-` key), with a way to see them again from
-     the Info tab. Never costs a move; the board waits under it.
+     How to play in the menu. Never costs a move; the board waits under it.
    - Today only the comms line mentions encrypted cells (level 4), firewalls (level 7) and drops
      (level 21); the cards replace that.
    - The idle hint exists (the swap wriggles after 10 s when only one or two exist); open whether it
@@ -86,7 +86,7 @@ Box fields: 154 tuned fields (150 generated plus 36 pure checker fields, 32 drop
   +5 moves at 300 cred, doubling each time.
 - **Music** (2026-11-19, revamped 2026-12-27). Spec: `docs/superpowers/specs/2026-12-27-music-revamp-design.md`.
   A generated track per block of five levels, looping across the block, in six styles (futurepop, EBM, dark electro,
-  darksynth, industrial, noir), a Music tab to play any track and see its patterns, and Music and Volume in Settings.
+  darksynth, industrial, noir), a Music page in the menu to play any track and see its patterns, and Music and Volume in Settings.
 - **Funds, gear and shop, and rockets** (2026-11-18). Spec:
   `docs/superpowers/specs/2026-11-18-cred-gear-rockets-design.md`. Cred from the level score (paid once per best),
   a shop with fixed prices, loot on first wins, gear on the level start screen (worm, bomb, rocket, zero-day, extra
