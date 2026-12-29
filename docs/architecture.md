@@ -544,7 +544,7 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   moves, sheets and the menu reset the wait.
 - Tutorial (`tutorial(back)`, boards and swaps from `src/tutorial.js`): a mode flag `tut` (`{ step, count, back }`).
   Boot runs it with `back = () => brief(1, 0)` when `override-tutorial` and `override-run` are both missing (not with
-  a local `?level=N`); Menu, Run tab, Replay tutorial runs it with `back = enter` (reloads the saved game: its board,
+  a local `?level=N`); Menu, How to play, Replay tutorial runs it with `back = enter` (reloads the saved game: its board,
   or its start screen). While `tut` is set `save()` is a no-op and `play` logs nothing, so its level 0 states are never
   stored; the HUD hides the tools and the menu button, and the goals and patrol until step `e` (`visibility`, so
   nothing moves). `#coach` (between the HUD and the board, taking its own room, so it never covers a tile) shows the
@@ -580,15 +580,32 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   fn)`: the action in red over Cancel, dismissable. One sheet for win ("Door’s open" with a note at a new chapter),
   loss (what is still missing, `openGoals(S)` in `core.js`; +5 moves for `continuePrice(S.cont ?? 0)` cred over Try again, disabled when short: it adds 5 to `S.moves` and `S.limit`,
   bumps `S.cont` (saved, `validSave` checks 0 to 99), charges the deck, reopens the log attempt) and
-  the confirmations. The menu has tabs Run (level picker up to the best level, or `MAX_LEVEL` 9999 on
-  a local build, via `clampLevel` in `src/levels.js`; best level; Restart level; Replay tutorial; Start over, a full reset that removes `override-v1`, `override-run`, `override-best`, `override-deck`, `override-seen` and `override-tutorial` and reloads, so the tutorial runs next; settings and the play log stay), Settings
-  (language, colours standard/colour-blind, No help after losses: on/off, `override-no-help`, off by default, Balance marker: on/off, `override-balance`, a red dot after the level number on the start screen and in the log line when `balance(level, S.need)` in `src/levels.js` says the bot needs over 140 % of the target 8 + 14 d, green under 70 %, the sim's band; Play log: on/off, attempts count, Download log, Clear log;
-  `override-plays`, opt-in, `src/plays.js`; an attempt records the board name and its goals, with `t` for a tile
+  the confirmations, which over the menu leave it dimmed behind them.
+- Menu (`renderMenu`): a pause screen (`page` `home`) with a page per topic (`level`, `music`, `settings`, `help`), each a
+  `.scroll` over a fixed `.foot` (shared CSS with full-page sheets): Keep playing on `home`, Back elsewhere. The Menu key
+  always opens `home`; Escape closes an open window first, then goes back to `home`, then closes. Redrawing the page on
+  screen (a switch) keeps the scroll position and the focus (the n-th control); another page starts at the top. `go(p)`
+  leaves the Music page through `dropTrack()`, as `closeMenu` does.
+  - `home`: chapter, level and moves left; Restart level (asks first); Go to level, Music, Settings, How to play.
+  - `level`: level picker up to the best level, or `MAX_LEVEL` 9999 on a local build, via `clampLevel` in
+    `src/levels.js`; best level.
+  - `settings`: switches (`toggle`: the row is a button with `role="switch"` and `aria-checked`) in groups Sound (Music,
+    Volume), Look (Colour-blind tiles, `override-palette` `colourblind`/`standard`), Difficulty (No help after losses,
+    `override-no-help`, off by default), Testing (Balance marker, `override-balance`: a red dot after the level number on
+    the start screen and in the log line when `balance(level, S.need)` in `src/levels.js` says the bot needs over 140 % of
+    the target 8 + 14 d, green under 70 %, the sim's band; Play log, with attempts count, Download log, Clear log),
+    Language, Reset (Start over, a full reset that removes `override-v1`, `override-run`, `override-best`, `override-deck`,
+    `override-seen` and `override-tutorial` and reloads, so the tutorial runs next; settings and the play log stay).
+  - `help`: The basics (Replay tutorial), Specials, On the board, Tools, When you lose, About (Share, GitHub, licence,
+    font). Each entry has a 32 px `paint` picture (hidden from screen readers) from the board's own drawing functions:
+    `itemIcon`, and `BOARD_PICS` (`drawEnc`, `drawFw`, `drawDrop`, `drawPortal`, `drawBlock`, `spawnMark`, and `piece`: a
+    small board from `drawPanel` and `drawCell`). Board entries reuse the `card_<id>` texts (all but `field`).
+  - The play log: `override-plays`, opt-in, `src/plays.js`; an attempt records the board name and its goals, with `t` for a tile
   goal and `d` for a drop goal, `gear` (applied ids), `limit` (the bot's, `S.base`) and `extra` (moves gear added), `cont` (continues bought; the attempt reopens, `left` null, until it ends again),
   money: `wallet` (`{cred, items}` after gear is paid, nonzero stock), `bought` (gear paid with cred), `shop` (shop buys since
   the last attempt, held in the log's `shop` until then), and on a win `got` (payout), `loot` and `cred` (after the payout);
   `left` is the moves used (`S.limit - (S.spare ?? S.moves)`; on a loss all of them); a tool use is a move entry with `tool`, which `tools/plays.mjs` leaves out of used moves and per-move stats and
-  counts in its `tools` column) and Info (how to play, Share, GitHub, licence, font).
+  counts in its `tools` column).
 - Look: dark only, a hacker terminal. The strip (a thin band, `clamp(60px,10dvh,84px)`) shows the obstacle plate (locked; `unlockScene`
   toggles `#strip.open` for the open plate on a win). The canvas draws tiles as glowing
   characters (`GLYPHS` ロ ハ メ ト Ξ ミ ム, one per slot) so colour is never the only cue; specials are `drawWorm`
@@ -601,10 +618,10 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   a corner the loop turns inward, so each hole keeps its own loop), each corner moves out 4.5/44 of a cell and is
   rounded 0.055 of a cell (outer) or 0.02 (inner), the panel is filled dark with a faint radial phosphor gradient
   (.06 to .015) and scanlines, and its edge glows. It is drawn once per board and canvas size to an offscreen
-  canvas and copied each frame. Dead cells: a hole is not drawn at all (the canvas stays transparent and the
+  canvas and copied each frame (`drawPanel` draws it, `drawCell` an empty cell's faint square). Dead cells: a hole is not drawn at all (the canvas stays transparent and the
   screen's dots show through); a block is `drawBlock` (a dark riveted steel plate with faint hatching, no
   glow). `spawnMark` draws a small down chevron on the top edge of every spawning cell (`isSpawner`), top row
-  included; a drop entry (`S.entry`) gets a larger one in the accent colour. `tpMark` draws a
+  included; a drop entry (`S.entry`) gets a larger one in the accent colour. `tpMark` (through `drawPortal`) draws a
   teleporter end as a small port bracket with the pair's letter (A, B, ... by pair order), open to the
   bottom edge on the ingress and to the top edge on the egress, in the pair's colour (`TP_COL`), under the tiles.
   `exitMark` draws a drop point as an amber slot along the cell's bottom edge with two chevrons pointing out of
@@ -631,7 +648,7 @@ Every sound is made in code. Design: `docs/superpowers/specs/2026-12-27-music-re
 Modules:
 
 - `music.js` (pure): the tracks. Exports `BLOCK` (5), `trackOf`, `styleFor`, `songFor`, `LANES`, `lanes(song, bar)`
-  (per lane, how loud each of 16 steps plays, for the Music tab), `STEPS`.
+  (per lane, how loud each of 16 steps plays, for the Music page), `STEPS`.
 - `compose.js` (pure): `compose(style, n)` makes a song, `events(song, bar)` its notes (`{ i, s, len, n, v }`),
   `sectionAt`; `STYLES`, `SCALES`, `LEADS`, `KITS`, `STEPS`.
 - `melody.js` (pure): `melody(r, prog, shape, taste)`, eight bars of notes; `SHAPE_NAMES`.
@@ -703,7 +720,7 @@ Player (`audio.js`):
   are not computed) and takes over on the bar line 1.5 to 2.5 bars on. Once it is ready, the old graph fades out and
   closes its filter, silent 30 ms before the line, and is then closed with its echoes. The new one starts at full
   level. Nothing is shared, so nothing can jump: there is no blip. Not ready .3 s before the line: the line moves on
-  a bar and the old track stays. `playSong(s, true)` (Music tab) fades the old one in 80 ms instead.
+  a bar and the old track stays. `playSong(s, true)` (Music page) fades the old one in 80 ms instead.
 - A failed `prepare` leaves the old track playing; the next request or gesture tries again.
 - iOS: the audio session is `ambient` (silent switch respected, mixes with other audio). A tab that was left can
   report 'running' and stay silent, so on iOS (`IOS`) the first gesture after a hidden spell builds a fresh context;
@@ -722,12 +739,12 @@ UI (`ui.js`):
 - Window capture listeners (pointerup, touchend, keydown, pointerdown) call `unlock`. `start()` calls `playLevel()`
   (`playSong` with the song of `trackOf(S.level)` when music is on; the song is kept and composed again only when the
   track changes), so retries and the next level in the same block keep the track looping. `visibilitychange` calls `setHidden`, `pageshow` too.
-- Music tab (`musicTab`): track picker (up to the track of `run.best`, any when `DEV`; it moves a track playing from
-  the tab), play and stop (works with music off), style, BPM, key, scale and levels, section and bar (and the context
+- Music page (`musicPage`): track picker (up to the track of `run.best`, any when `DEV`; it moves a track playing from
+  the page), play and stop (works with music off), style, BPM, key, scale and levels, section and bar (and the context
   state when not running), and a grid of the nine `LANES` lit from `position()` on `requestAnimationFrame`. It is
   redrawn every bar and shows the last chorus's first bar when idle; a lane with nothing in the playing bar greys out.
-  `closeMenu` returns to the level's track, or stops it if music is off.
-- Settings: Music off/on and Volume (0 to 100, step 5). Keys: `override-music` (`'0'` off), `override-volume`.
+  Leaving the page or closing the menu (`dropTrack`) returns to the level's track, or stops it if music is off.
+- Settings, Sound: Music off/on and Volume (0 to 100, step 5). Keys: `override-music` (`'0'` off), `override-volume`.
 
 Drop share: `pickBoard` makes a template slot from `DROP_FROM` a drop slot with chance `DROP_SHARE` (own rng stream
 `rngFor(level, 32)`, not on an overload level), forcing the `drop` tag; other template slots draw no drop board, so drop levels

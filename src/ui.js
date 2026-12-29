@@ -436,9 +436,16 @@ function fit(){
 function panelImage(){
   if (panel && panel.cell === S.cell && panel.w === S.w && panel.h === S.h && panel.c.width === cv.width && panel.c.height === cv.height) return panel.c;
   const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height;
-  const x = c.getContext('2d'), p = new Path2D(), off = cs * 4.5 / 44, W = S.w * cs, H = S.h * cs;
+  const x = c.getContext('2d');
   x.setTransform(dpr, 0, 0, dpr, M * dpr, M * dpr);
-  for (const L of outline(S.cell, S.w, S.h, S.n)) {
+  drawPanel(x, S.cell, S.w, S.h, S.n);
+  panel = { cell: S.cell, w: S.w, h: S.h, c };
+  return c;
+}
+// the panel itself, for any cell map, from x's origin (How to play draws small pieces of it)
+function drawPanel(x, cells, w, h, n){
+  const p = new Path2D(), off = cs * 4.5 / 44, W = w * cs, H = h * cs;
+  for (const L of outline(cells, w, h, n)) {
     const n = L.length, V = L.map((q, i) => {
       const a = L[(i + n - 1) % n], b = L[(i + 1) % n], d1 = [Math.sign(q[0] - a[0]), Math.sign(q[1] - a[1])], d2 = [Math.sign(b[0] - q[0]), Math.sign(b[1] - q[1])];
       return { x: q[0] * cs + off * (d1[1] + d2[1]), y: q[1] * cs + off * (-d1[0] - d2[0]), r: cs * (q[2] === 'out' ? .055 : .02) };
@@ -455,9 +462,9 @@ function panelImage(){
   x.fillStyle = 'rgba(0,0,0,.22)'; for (let y = -M; y < H + M; y += 3) x.fillRect(-M, y, W + 2 * M, 1);
   x.restore();
   x.strokeStyle = 'rgba(125,255,176,.45)'; x.lineWidth = 1; x.stroke(p);
-  panel = { cell: S.cell, w: S.w, h: S.h, c };
-  return c;
 }
+// an empty cell's faint square, from its top left corner
+function drawCell(x, y){ g.fillStyle = PAL.cell; g.beginPath(); g.roundRect(x + cs * .04, y + cs * .04, cs * .92, cs * .92, cs * .1); g.fill() }
 const GLYPHS = ['ロ', 'ハ', 'メ', 'ト', 'Ξ', 'ミ', 'ム'];   // one character per glyph slot (types)
 const MONO = getComputedStyle(document.documentElement).getPropertyValue('--mono');
 const tint = (c, a) => { const n = parseInt(c.slice(1), 16); return `rgba(${n >> 16},${n >> 8 & 255},${n & 255},${a})` };
@@ -612,8 +619,9 @@ const marked = i => !!isSpawner(S, i);
 // teleporter mark: a port bracket with the pair's letter, open to the cell's bottom edge on the ingress and to
 // its top edge on the egress; both ends of a pair share letter and colour (letters are marks, not text)
 const TP_COL = ['#5ad1ff', '#ffb347', '#c792ff', '#7dffb0', '#ff7aa8', '#ffe066', '#e9f0ff', '#7fa8ff'];
-function tpMark(i, k, egress){
-  const x = (i % S.n + .5) * cs, y = (row(i) + (egress ? .04 : .96)) * cs, h = Math.max(cs * .22, 8), w = h * 1.6, s = egress ? 1 : -1;
+const tpMark = (i, k, egress) => drawPortal((i % S.n + .5) * cs, (row(i) + (egress ? .04 : .96)) * cs, k, egress);
+function drawPortal(x, y, k, egress){
+  const h = Math.max(cs * .22, 8), w = h * 1.6, s = egress ? 1 : -1;
   g.save(); g.strokeStyle = g.fillStyle = TP_COL[k % TP_COL.length]; g.lineWidth = Math.max(1.2, cs * .035); g.lineJoin = 'round';
   g.beginPath(); g.moveTo(x - w / 2, y); g.lineTo(x - w / 2, y + s * h); g.lineTo(x + w / 2, y + s * h); g.lineTo(x + w / 2, y); g.stroke();
   // centre the glyph's ink inside the bracket (a 'middle' baseline sits capitals high, touching the ingress roof)
@@ -703,7 +711,7 @@ function frame(ts){
       if (c >= S.w || r >= S.h) continue;   // padding of the n x n grid
       if (d === 1) continue;   // a hole: not drawn
       if (d === 2) { drawBlock(c * cs + cs / 2, r * cs + cs / 2); continue }
-      g.fillStyle = PAL.cell; g.beginPath(); g.roundRect(c * cs + cs * .04, r * cs + cs * .04, cs * .92, cs * .92, cs * .1); g.fill();
+      drawCell(c * cs, r * cs);
       if (vEnc[i]) drawEnc(c * cs + cs / 2, r * cs + cs / 2, vEnc[i]);
       if (marked(i)) spawnMark(c * cs + cs / 2, r * cs + cs * .04, S.entry?.includes(i));
     }
@@ -855,7 +863,9 @@ let toastTimer; function toast(s){ const el = $('#toast'); el.textContent = s; e
 let dismissable = false;
 let artTimer;
 const closeSheet = () => { $('#sheet').classList.remove('on'); clearInterval(artTimer); grace = performance.now() + 400 };
-const closeMenu = () => { $('#menu').hidden = true; grace = performance.now() + 400; if (juked) { juked = false; SND.setOn(music); if (music) playLevel(); else SND.stopSong() } };
+// a track picked on the Music page ends when the page or the menu is left: back to the level's own music, or silence
+const dropTrack = () => { if (juked) { juked = false; SND.setOn(music); if (music) playLevel(); else SND.stopSong() } };
+const closeMenu = () => { $('#menu').hidden = true; grace = performance.now() + 400; dropTrack() };
 const closeSheets = () => { closeSheet(); closeMenu() };
 // buttons: [label, fn, kind] with kind 'main', 'pay', 'bad' or none. dismiss: tap outside the card or Escape closes it (win
 // and loss sheets never dismiss). page: a full page, content scrolls over fixed buttons. Returns where callers add content.
@@ -899,16 +909,18 @@ $('#sheet').onclick = e => { if (e.target === $('#sheet') && dismissable) closeS
 addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   if ($('#sheet').classList.contains('on')) { if (dismissable) closeSheet() }
-  else if (!$('#menu').hidden) closeMenu();
+  else if (!$('#menu').hidden) page === 'home' ? closeMenu() : go('home');
 });
 
 /* ---------- menu ---------- */
-let tab = 0;
+// A pause screen ('home') with a page per topic. drawn: the page on screen (null: the menu just opened).
+let page = 'home', drawn = null;
+const go = p => { if (page === 'music') dropTrack(); page = p; renderMenu() };
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e };
 const btn = (label, fn, cls = 'btn') => { const b = el('button', label, cls); b.onclick = fn; return b };
 const confirmSheet = (title, text, action, fn) => showSheet(title, text, [[action, fn, 'bad'], [t('cancel'), () => {}, 'main']], { dismiss: true });
-// Music tab: any level's track (up to the best reached; every level on a local build), its facts and patterns lit as it plays.
-// It plays even with music off; closing the menu goes back to the level's own track (or silence).
+// Music page: any level's track (up to the best reached; every level on a local build), its facts and patterns lit as it plays.
+// It plays even with music off; leaving the page goes back to the level's own track (or silence).
 let juked = false;
 const MNAME = {
   futurepop: () => t('style_futurepop'), ebm: () => t('style_ebm'), darkelectro: () => t('style_darkelectro'),
@@ -922,7 +934,7 @@ const MNAME = {
   machine: () => t('sec_machine'), pressure: () => t('sec_pressure'), street: () => t('sec_street'), break: () => t('sec_break'), build: () => t('sec_build'),
 };
 const mn = k => MNAME[k]();
-function musicTab(body){
+function musicPage(body){
   const max = trackOf(DEV ? MAX_LEVEL : run.best), here = trackOf(S.level), inp = el('input'), facts = el('p'), where = el('p', null, 'where'), grid = el('div', null, 'mgrid');
   Object.assign(inp, { type: 'number', min: 1, max, value: juked && SND.position().song ? SND.position().song.level : here, inputMode: 'numeric' }); inp.setAttribute('aria-label', t('pickTrack'));
   const lv = () => clampLevel(inp.value, max, here), cached = [0, null], song = () => { const n = lv(); return cached[0] === n ? cached[1] : (cached[0] = n, cached[1] = songFor(n)) };
@@ -957,8 +969,8 @@ function musicTab(body){
   const dn = btn('−', () => step(-1)), up = btn('+', () => step(1));
   dn.setAttribute('aria-label', t('trackDown')); up.setAttribute('aria-label', t('trackUp'));
   inp.onchange = follow; inp.onkeydown = e => { if (e.key === 'Enter') inp.blur() };
-  const row = el('div', null, 'seg pick'); row.append(dn, inp, up);
-  const frame = () => {   // light the step that sounds now; stops with the tab or the menu
+  const row = el('div', null, 'pick'); row.append(dn, inp, up);
+  const frame = () => {   // light the step that sounds now; stops with the page or the menu
     if ($('#menu').hidden || !where.isConnected) return;
     const p = live(), key = (p ? p.total + ':' + p.step : mine() ? 'load' : '') + SND.audioState();
     if ((p?.total ?? null) !== shown) draw(p?.total);
@@ -973,68 +985,112 @@ function musicTab(body){
   };
   body.append(el('label', t('pickTrack')), row, play, facts, where, grid); draw(); requestAnimationFrame(frame);
 }
-function renderMenu(){
-  const m = $('#menu'); m.textContent = '';
-  const tabs = el('div', null, 'tabs');
-  [t('tabRun'), t('tabMusic'), t('tabSettings'), t('tabInfo')].forEach((l, i) => { const b = btn(l, () => { tab = i; renderMenu() }, i === tab ? 'on' : ''); tabs.append(b) });
-  const body = el('div', null, 'menu-body');
-  if (tab === 0) {
-    // level picker: up to the best level reached, any level on a local build
-    const max = DEV ? MAX_LEVEL : run.best, inp = el('input'), go = btn('', () => { closeMenu(); brief(clampLevel(inp.value, max, S.level), 0) });
-    Object.assign(inp, { type: 'number', min: 1, max, value: S.level, inputMode: 'numeric' }); inp.setAttribute('aria-label', t('pickLevel'));
-    const show = () => { go.textContent = t('playLevel', { n: clampLevel(inp.value, max, S.level) }) };
-    const step = d => { inp.value = clampLevel(+clampLevel(inp.value, max, S.level) + d, max, S.level); show() };
-    const dn = btn('\u2212', () => step(-1)), up = btn('+', () => step(1));
-    dn.setAttribute('aria-label', t('levelDown')); up.setAttribute('aria-label', t('levelUp'));
-    inp.oninput = show; inp.onchange = () => { inp.value = clampLevel(inp.value, max, S.level); show() };
-    inp.onkeydown = e => { if (e.key === 'Enter') go.click() };
-    const row = el('div', null, 'seg pick'); row.append(dn, inp, up); show();
-    body.append(el('label', t('pickLevel')), row, go);
-  }
-  if (tab === 0) body.append(
-    el('p', t('bestLevel', { n: run.best })),
-    btn(t('restart'), () => confirmSheet(t('restartTitle', { n: S.level }), t('restartText', { n: S.moves }), t('restartAction'), () => brief(S.level, S.fails))),
-    btn(t('tutReplay'), () => { closeMenu(); tutorial(enter) }),
-    btn(t('startOver'), () => confirmSheet(t('startOverTitle'), t('startOverText', { n: run.best }), t('deleteAll'), () => { for (const k of ['override-v1', 'override-run', 'override-best', 'override-deck', 'override-seen', 'override-tutorial']) try { localStorage.removeItem(k) } catch {} location.reload() })));
-  if (tab === 1) musicTab(body);
-  if (tab === 2) {
-    const sel = el('select'); for (const [c, n] of Object.entries(LANGS)) { const o = el('option', n); o.value = c; o.selected = c === document.documentElement.lang; sel.append(o) }
-    sel.onchange = async () => { store.set('override-lang', sel.value); await setLang(sel.value); hud(); renderMenu() };
-    body.append(el('label', t('language')), sel, el('label', t('palette')));
-    const cur = store.get('override-palette') === 'colourblind' ? 'colourblind' : 'standard', seg = el('div', null, 'seg');
-    for (const [k, l] of [['standard', t('paletteStandard')], ['colourblind', t('paletteColourblind')]]) seg.append(btn(l, () => { store.set('override-palette', k); readPal(); hud(); renderMenu() }, k === cur ? 'on' : ''));
-    body.append(seg, el('label', t('music')));
-    const mseg = el('div', null, 'seg');
-    for (const [on, l] of [[false, t('off')], [true, t('on')]]) mseg.append(btn(l, () => {
-      if (on === music) return;
-      music = on; store.set('override-music', on ? '1' : '0'); SND.setOn(on); if (on) playLevel(); else SND.stopSong(); renderMenu();
-    }, on === music ? 'on' : ''));
-    const vol = el('input'); Object.assign(vol, { type: 'range', min: 0, max: 100, step: 5, value: volume }); vol.setAttribute('aria-label', t('volume'));
-    vol.oninput = () => { volume = +vol.value; SND.setVolume(volume / 100); store.set('override-volume', String(volume)) };
-    body.append(mseg, el('label', t('volume')), vol, el('label', t('noHelp')), el('p', t('noHelpText')));
-    const hseg = el('div', null, 'seg');
-    for (const [on, l] of [[false, t('off')], [true, t('on')]]) hseg.append(btn(l, () => { store.set('override-no-help', on ? '1' : '0'); renderMenu() }, on === !helpOn() ? 'on' : ''));
-    body.append(hseg, el('label', t('playLog')), el('p', t('playLogText')));
-    const lseg = el('div', null, 'seg');
-    for (const [on, l] of [[false, t('off')], [true, t('on')]]) lseg.append(btn(l, () => {
-      if (on === plog.on) return;
+function homePage(body){
+  const line = t('level', { c: chapterOf(S.level).n, n: S.level }) + ' · ' + (S.moves === 1 ? t('alertLast') : t('alertLeft', { n: S.moves }));
+  const list = el('div', null, 'list');
+  list.append(btn(t('restart'), () => confirmSheet(t('restartTitle', { n: S.level }), t('restartText', { n: S.moves }), t('restartAction'), () => brief(S.level, S.fails))));
+  for (const [p, label] of [['level', t('pickLevel')], ['music', t('music')], ['settings', t('settings')], ['help', t('howTitle')]]) list.append(btn(label, () => go(p), 'btn nav'));
+  body.append(el('p', line), list);
+}
+// level picker: up to the best level reached, any level on a local build
+function levelPage(body){
+  const max = DEV ? MAX_LEVEL : run.best, inp = el('input'), play = btn('', () => { closeMenu(); brief(clampLevel(inp.value, max, S.level), 0) });
+  Object.assign(inp, { type: 'number', min: 1, max, value: S.level, inputMode: 'numeric' }); inp.setAttribute('aria-label', t('pickLevel'));
+  const show = () => { play.textContent = t('playLevel', { n: clampLevel(inp.value, max, S.level) }) };
+  const step = d => { inp.value = clampLevel(+clampLevel(inp.value, max, S.level) + d, max, S.level); show() };
+  const dn = btn('\u2212', () => step(-1)), up = btn('+', () => step(1));
+  dn.setAttribute('aria-label', t('levelDown')); up.setAttribute('aria-label', t('levelUp'));
+  inp.oninput = show; inp.onchange = () => { inp.value = clampLevel(inp.value, max, S.level); show() };
+  inp.onkeydown = e => { if (e.key === 'Enter') play.click() };
+  const row = el('div', null, 'pick'); row.append(dn, inp, up); show();
+  body.append(row, play, el('p', t('bestLevel', { n: run.best })));
+}
+// a settings row: the whole row is the switch, name and short text left, the switch drawn right
+function toggle(name, text, on, fn){
+  const b = btn('', fn, 'set'), label = el('span'), knob = el('span', null, 'sw');
+  b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', String(on)); knob.setAttribute('aria-hidden', 'true');
+  label.append(el('span', name)); if (text) label.append(el('small', text));
+  b.append(label, knob); return b;
+}
+function settingsPage(body){
+  const group = (title, ...rows) => body.append(el('h3', title), ...rows);
+  const vol = el('input'), volRow = el('label', t('volume')); Object.assign(vol, { type: 'range', min: 0, max: 100, step: 5, value: volume });
+  vol.oninput = () => { volume = +vol.value; SND.setVolume(volume / 100); store.set('override-volume', String(volume)) };
+  volRow.append(vol);
+  group(t('setSound'), toggle(t('music'), '', music, () => {
+    music = !music; store.set('override-music', music ? '1' : '0'); SND.setOn(music); if (music) playLevel(); else SND.stopSong(); renderMenu();
+  }), volRow);
+  const blind = store.get('override-palette') === 'colourblind';
+  group(t('setLook'), toggle(t('colourblind'), t('colourblindText'), blind, () => { store.set('override-palette', blind ? 'standard' : 'colourblind'); readPal(); hud(); renderMenu() }));
+  group(t('setDifficulty'), toggle(t('noHelp'), t('noHelpText'), !helpOn(), () => { store.set('override-no-help', helpOn() ? '1' : '0'); renderMenu() }));
+  const marked = store.get('override-balance') === '1';
+  group(t('setTesting'), toggle(t('balanceMarker'), t('balanceMarkerText'), marked, () => { store.set('override-balance', marked ? '0' : '1'); hud(); renderMenu() }),
+    toggle(t('playLog'), t('playLogText'), plog.on, () => {
+      const on = !plog.on;
       if (on && !plog.id) plog.id = [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join('');
       setOn(plog, on); if (on) logStart(true); savePlays(); renderMenu();
-    }, on === plog.on ? 'on' : ''));
-    body.append(lseg, el('label', t('balanceMarker')), el('p', t('balanceMarkerText')));
-    const bseg = el('div', null, 'seg'), bon = store.get('override-balance') === '1';
-    for (const [on, l] of [[false, t('off')], [true, t('on')]]) bseg.append(btn(l, () => { store.set('override-balance', on ? '1' : '0'); hud(); renderMenu() }, on === bon ? 'on' : ''));
-    body.append(bseg);
-    if (plog.on) body.append(el('p', t('playLogCount', { n: plog.attempts.length })), btn(t('playLogDownload'), downloadLog));
-    if (plog.attempts.length) body.append(btn(t('playLogClear'), () => confirmSheet(t('playLogClearAsk'), '', t('playLogClear'), () => { plog.attempts = plog.attempts.filter(x => plog.on && x === openAttempt()); savePlays(); renderMenu() })));
-  }
-  if (tab === 3) {
-    const a = el('a', t('github')); a.href = 'https://github.com/thomaslazar/override'; a.target = '_blank'; a.rel = 'noopener';
-    body.append(el('h2', 'Override'), el('h3', t('howTitle')), el('p', t('howText')), el('p', t('fair')), btn(t('share'), share, 'btn main'), a, el('p', t('licence')), el('p', t('font')));
-  }
-  m.append(tabs, body, btn(t('keepPlaying'), closeMenu, 'btn main'));
+    }));
+  if (plog.on) body.append(el('p', t('playLogCount', { n: plog.attempts.length })), btn(t('playLogDownload'), downloadLog));
+  if (plog.attempts.length) body.append(btn(t('playLogClear'), () => confirmSheet(t('playLogClearAsk'), '', t('playLogClear'), () => { plog.attempts = plog.attempts.filter(x => plog.on && x === openAttempt()); savePlays(); renderMenu() }), 'btn bad'));
+  const sel = el('select'); for (const [c, n] of Object.entries(LANGS)) { const o = el('option', n); o.value = c; o.selected = c === document.documentElement.lang; sel.append(o) }
+  sel.setAttribute('aria-label', t('language'));
+  sel.onchange = async () => { store.set('override-lang', sel.value); await setLang(sel.value); hud(); renderMenu() };
+  group(t('language'), sel);
+  group(t('setReset'), btn(t('startOver'), () => confirmSheet(t('startOverTitle'), t('startOverText', { n: run.best }), t('deleteAll'), () => { for (const k of ['override-v1', 'override-run', 'override-best', 'override-deck', 'override-seen', 'override-tutorial']) try { localStorage.removeItem(k) } catch {} location.reload() }), 'btn bad'));
 }
-$('#menuBtn').onclick = () => { if (busy || !S || tut) return; renderMenu(); $('#menu').hidden = false };
+// How to play's pictures of board things, 32 px, drawn by the board's own functions (paint sets cs to the size and
+// puts it back, so a picture may pick another cell size)
+const PIC = 32;
+// a lit piece of the board, w x h cells with `cells` as its map, centred in the picture
+function piece(cells, w, h, size){
+  cs = size; const x = (PIC - w * cs) / 2, y = (PIC - h * cs) / 2;
+  g.translate(x, y); drawPanel(g, cells, w, h, w);
+  for (let i = 0; i < w * h; i++) if (!cells[i]) drawCell(i % w * cs, Math.floor(i / w) * cs);
+}
+const BOARD_PICS = {
+  crack: () => drawEnc(PIC / 2, PIC / 2, 2, PIC),
+  firewall: () => drawFw(PIC / 2, PIC * .56, PIC * .86),   // lower and smaller: the flames stand above the frame
+  drop: () => drawDrop(0, PIC / 2, PIC / 2, PIC * 1.15),
+  teleport: () => { cs = PIC * 2; drawPortal(PIC / 2, PIC * .72, 0, false) },
+  hole: () => piece([0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0], 4, 4, 7.5),
+  wall: () => drawBlock(PIC / 2, PIC / 2),
+  spawn: () => { piece([0], 1, 1, 26); spawnMark(cs / 2, cs * .04, false) },
+};
+function helpPage(body){
+  const group = title => body.append(el('h3', title)), say = text => body.append(el('p', text));
+  const entry = (pic, name, text) => {
+    const row = el('div', null, 'it'), words = el('p'); pic.setAttribute('aria-hidden', 'true');
+    words.append(el('b', name), text); row.append(pic, words); body.append(row);
+  };
+  group(t('howBasicsTitle')); say(t('howBasics'));
+  body.append(btn(t('tutReplay'), () => { closeMenu(); tutorial(enter) }));
+  group(t('howSpecials'));
+  for (const [id, text] of [['worm', t('howWorm')], ['bomb', t('howBomb')], ['rocket', t('howRocket')], ['zero', t('howZero')]]) entry(itemIcon(id, PIC), itemName(id), text);
+  say(t('howSwap'));
+  group(t('howBoard'));
+  for (const id in BOARD_PICS) entry(paint(PIC, BOARD_PICS[id]), t(`card_${id}`), t(`card_${id}_text`));
+  group(t('howTools'));
+  for (const id of TOOLS) entry(itemIcon(id, PIC), itemName(id), itemText(id));
+  group(t('howLoseTitle')); say(t('howLose'));
+  const a = el('a', t('github')); a.href = 'https://github.com/thomaslazar/override'; a.target = '_blank'; a.rel = 'noopener';
+  group(t('howAbout')); say(t('howPrivacy'));
+  body.append(btn(t('share'), share), a, el('p', t('licence')), el('p', t('font')));
+}
+const PAGES = {
+  home: [() => t('paused'), homePage], level: [() => t('pickLevel'), levelPage], music: [() => t('music'), musicPage],
+  settings: [() => t('settings'), settingsPage], help: [() => t('howTitle'), helpPage],
+};
+// Redrawing the page on screen (a switch, a button on it) keeps the scroll position and the focus.
+function renderMenu(){
+  const m = $('#menu'), same = drawn === page, keys = () => [...m.querySelectorAll('button,input,select,a')];
+  const top = same ? m.firstChild.scrollTop : 0, at = same ? keys().indexOf(document.activeElement) : -1;
+  const body = el('div', null, 'scroll'), foot = el('div', null, 'foot'), [title, fill] = PAGES[page];
+  m.replaceChildren(body, foot); drawn = page;
+  body.append(el('h2', title())); fill(body);
+  foot.append(page === 'home' ? btn(t('keepPlaying'), closeMenu, 'btn main') : btn(t('back'), () => go('home')));
+  body.scrollTop = top; keys()[at]?.focus({ preventScroll: true });
+}
+$('#menuBtn').onclick = () => { if (busy || !S || tut) return; page = 'home'; drawn = null; $('#menu').hidden = false; renderMenu() };
 async function downloadLog(){
   const ua = navigator.userAgent, first = l => l.find(n => ua.includes(n)), device = [first(['Android', 'iPhone', 'iPad', 'Windows', 'Mac OS', 'Linux']), first(['Firefox', 'Edg', 'Chrome', 'Safari'])].filter(Boolean).join(' ');
   const f = fileOf(plog, device, new Date()), file = new File([f.text], f.name, { type: 'application/json' });

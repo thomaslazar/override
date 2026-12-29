@@ -93,7 +93,7 @@ test('stopped while a song is prepared: nothing plays', async t => {
   await w.ready(); w.run(3);
   assert.equal(w.at(), 'idle -'); assert.equal(w.open.size, 0); assert.equal(w.made, 1);
 });
-test('ten tracks in a row in the Music tab: one graph, the last track', async t => {
+test('ten tracks in a row in the Music page: one graph, the last track', async t => {
   const w = await setup(t); await w.begin(1);
   for (let n = 2; n <= 11; n++) { w.snd.playSong(songFor(n), true); w.run(.1); if (n % 3 === 0) await w.ready(); }
   await w.ready(); w.run(2);
