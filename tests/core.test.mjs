@@ -184,6 +184,28 @@ test('zero-day + worm turns every tile of the worm colour into a special', () =>
   assert.equal(conv.cells.length, 4, 'four plain C tiles converted');
   assert.ok(conv.cells.every(x => x.s === 'h' || x.s === 'v'));
 });
+test('two specials swapped into a match: the combo fires and the match counts too', () => {
+  // the dragged rocket lands in a column of four D
+  const { S, steps, cleared } = comboCase(['A B D C E', 'B C D E A', 'C Dr Er A B', 'A E D B C', 'E A B C D'], 11, 12);
+  assert.equal(steps.find(s => s.k === 'combo').kind, 'rr');
+  for (const i of [2, 7, 11, 12, 17]) assert.ok(cleared.has(i), `cell ${i}`);
+  const w = wave(steps), made = w.created;
+  assert.deepEqual(made.map(c => [c.i, c.tile.t, c.tile.s]), [[12, 3, 'h']]);
+  assert.ok(!w.cleared.some(c => c.id === made[0].tile.id));
+  assert.ok(!w.rockets.some(r => [2, 7, 17].includes(r.to)), 'rockets skip what the match clears');
+  assert.equal(S.moves, 29);
+});
+test('a match inside a combo cracks the encrypted cells beside it', () => {
+  // the cross clears row 2 and column 2 only; cell 1 is beside the match in column 2
+  const { steps } = comboCase(['A #1 D C E', 'B C D E A', 'C Dh Ev A B', 'A E C B C', 'E A B C D'], 11, 12);
+  assert.equal(steps.find(s => s.k === 'combo').kind, 'ww');
+  assert.deepEqual(wave(steps).cracked.map(c => c.i), [1]);
+});
+test('a zero-day combo keeps the special its match makes', () => {
+  const { steps } = comboCase(['A B D C E', 'B C D E A', 'C Db Z A B', 'A E D B C', 'E A B C D'], 12, 11);
+  assert.equal(steps.find(s => s.k === 'combo').kind, 'zb');
+  assert.deepEqual(wave(steps).created.map(c => [c.i, c.tile.s]), [[12, 'h']]);
+});
 
 test('specials hit by a blast fire too (chain)', () => {
   // the worm lands on (0,1) and fires row 0, which holds a bomb

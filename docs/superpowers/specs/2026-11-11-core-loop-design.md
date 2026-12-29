@@ -86,6 +86,8 @@ look, translations beyond English, an "easier retries" switch.
 - Zero-day swapped with a normal tile: clears every tile of that tile's colour. When the tile it swapped with
   lands in a match, the zero-day fires as part of that match, like a lone worm or bomb, so the match still makes
   its special (owner, 2026-11-25). Fired by a blast: clears a random colour still on the board.
+- Two specials swapped so that one of them lands in a match: the combo fires and the match counts in the same
+  wave: it clears its tiles, cracks what is beside it and makes its special, placed after the clear (owner, 2026-12-29).
 - Chains: every special hit by a blast fires once.
 
 | Combo (swap two specials) | Effect, centred on the cell the dragged tile landed on |

@@ -70,6 +70,8 @@ save with `drops` but no `entry` (from before drop entries) every spawner as an 
   `rr` fires 8 rockets from the dragged tile's cell, `rw`/`rb` fire 3 and set off a worm (h or v by
   `rngFor(S.seed, 23, S.spawns, target)`) or a 3x3 blast at each target; each of their flights carries `s`
   (`h`, `v` or `b`), what goes off there. Zero-day with a plain tile clears that colour.
+  When two swapped specials also land in a match, `combo` adds the match to its wave through `collect` (shared with
+  `cascade`): it clears, cracks its neighbours and makes its special, which is placed after the clear.
   A zero-day fired by a blast clears a random colour still on the board (seeded by its id).
 - **wave**: fires specials in a chain (each id once), cracks encrypted cells (one hit per fired
   area covering it, plus one if it neighbours matched cells or a zero-day's tiles; `cracked` holds one entry per hit

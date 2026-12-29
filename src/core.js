@@ -473,11 +473,7 @@ function cascade(S, steps, prefer = [], swipe = null, fire = [], chain = 1, calm
     const gs = findGroups(S);
     if (!gs.length) return;
     const cells = new Set(fire), matched = new Set(), creates = [];
-    for (const g of gs) {
-      for (const i of g.cells) { cells.add(i); matched.add(i) }
-      const s = specialOf(g, swipe);
-      if (s && make) { const i = spotOf(g, s, prefer); creates.push({ i, s, t: s === 'z' ? -1 : S.grid[i].t }) }
-    }
+    collect(S, gs, cells, matched, creates, prefer, swipe, make);
     steps.push(wave(S, cells, matched, creates, new Set(), chain++));
     S.late = waves + 1 >= WAVE_CAP;
     gravity(S, steps, calm);
@@ -520,15 +516,25 @@ export function finale(S){
   }
   return { steps };
 }
-// A swap with at least one special. A is the dragged tile (now at pa), B the other (now at pb).
+// What the groups on the board clear and make, added to `cells`, `matched` and `creates`.
+function collect(S, gs, cells, matched, creates, prefer, swipe, make = true){
+  for (const g of gs) {
+    for (const i of g.cells) { cells.add(i); matched.add(i) }
+    const s = specialOf(g, swipe);
+    if (s && make) { const i = spotOf(g, s, prefer); creates.push({ i, s, t: s === 'z' ? -1 : S.grid[i].t }) }
+  }
+}
+// A swap with at least one special. A is the dragged tile (now at pa), B the other (now at pb). When two specials
+// also land in a match, the match resolves in the combo's wave: it clears, cracks and makes its special as usual.
 function combo(S, A, pa, B, pb, steps){
-  const cells = new Set(), fired = new Set(), [r, c] = rc(S, pa), n = S.n, flights = [];
+  const cells = new Set(), fired = new Set(), [r, c] = rc(S, pa), n = S.n, flights = [], matched = new Set(), creates = [];
   if (!A.s || !B.s) {
     const [sp, p, other, q] = A.s ? [A, pa, B, pb] : [B, pb, A, pa];
     cells.add(p);
     if (sp.s === 'z') { sp.target = other.t; cells.add(q) }
   } else {
     cells.add(pa); cells.add(pb);
+    collect(S, findGroups(S), cells, matched, creates, [pa, pb], r === rc(S, pb)[0] ? 'h' : 'v');
     const z = A.s === 'z' ? A : B.s === 'z' ? B : null, o = z === A ? B : A;
     if (z && o.s === 'z') { fired.add(A.id); fired.add(B.id); range(0, n * n).forEach(i => cells.add(i)); steps.push({ k: 'combo', i: pa, kind: 'zz' }) }
     else if (z) {
@@ -560,7 +566,7 @@ function combo(S, A, pa, B, pb, steps){
       steps.push({ k: 'combo', i: pa, kind });
     }
   }
-  const w = wave(S, cells, new Set(), [], fired);
+  const w = wave(S, cells, matched, creates, fired);
   if (flights.length) w.rockets = [...flights, ...w.rockets ?? []];
   steps.push(w);
   gravity(S, steps);
