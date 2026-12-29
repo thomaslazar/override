@@ -126,7 +126,7 @@ body{
 @media (orientation:landscape) and (max-height:500px){#turn{display:flex;position:fixed;inset:0;z-index:9;background:#0b0c0e;font:14px var(--mono);color:var(--term);align-items:center;justify-content:center}}
 #turnText::before{content:"> "}
 /* full pages (level start, shop, the menu): content scrolls, the buttons stay at the bottom */
-#sheet.page{padding:0;background:#040906}
+#sheet.page{z-index:8;padding:0;background:#040906}   /* under #topbar */
 #sheet.page #card{max-width:480px;height:100%;padding:0;gap:0;border:0;box-shadow:none;background:none;overflow:hidden}
 :is(#sheet.page,#menu) .scroll{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:calc(16px + env(safe-area-inset-top)) 16px 16px}
 :is(#sheet.page,#menu) .scroll>*{flex:none}
@@ -171,6 +171,7 @@ body{
 #menu .pick{display:grid;grid-template-columns:56px 1fr 56px;gap:8px}
 #menu .pick input{width:100%;min-width:0;font:18px var(--mono);text-align:center;background:#06100a;color:var(--ink);border:1px solid rgba(125,255,176,.45);border-radius:0;padding:6px}
 #menu .set{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:2px 0;text-align:left;font:14px/1.4 var(--mono);color:var(--ink);background:none;border:0;cursor:pointer}
+#menu .set:active .sw{background:rgba(125,255,176,.35)}
 #menu .set small{display:block;font-size:12px;line-height:1.35;color:var(--dim)}
 #menu .sw{flex:none;width:56px;height:30px;border:1px solid rgba(125,255,176,.45);position:relative}
 #menu .sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;background:var(--dim)}

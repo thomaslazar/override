@@ -575,8 +575,10 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
 - Sheets: `showSheet(title, text, buttons, { dismiss, art, page })`, buttons as `[label, fn, kind]`: `main` (green
   filled, the way forward, last), `pay` (spends cred), `bad` (deletes or gives up) or none (outlined). Window and menu
   buttons share these `.btn` styles (at least 48 px tall, buy buttons 44). `page` makes a full page: `.scroll` over a
-  fixed `.foot`; it returns `.scroll`, where callers add content above the buttons. For 400 ms after a window opens,
-  pointer clicks in it do nothing (a tap meant for the board); keys work at once. `confirmSheet(title, text, action,
+  fixed `.foot`; it returns `.scroll`, where callers add content above the buttons. A full page lies at z-index 8, under
+  `#topbar` (9, else iOS 26 blurs the scrolling content); a small window at 9. For 400 ms after a window opens, or the
+  menu opens or changes page (not on a redraw), pointer clicks there, backdrop included, do nothing (`guard`: a tap meant
+  for the board, or a double tap); keys work at once. `confirmSheet(title, text, action,
   fn)`: the action in red over Cancel, dismissable. One sheet for win ("Door’s open" with a note at a new chapter),
   loss (what is still missing, `openGoals(S)` in `core.js`; +5 moves for `continuePrice(S.cont ?? 0)` cred over Try again, disabled when short: it adds 5 to `S.moves` and `S.limit`,
   bumps `S.cont` (saved, `validSave` checks 0 to 99), charges the deck, reopens the log attempt) and

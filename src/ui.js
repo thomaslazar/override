@@ -880,9 +880,11 @@ function showSheet(title, text, buttons, { dismiss, art, page } = {}){
   opened = performance.now(); $('#sheet').classList.add('on');
   return body;
 }
-// A tap meant for the board can land on a window that has just opened: pointer clicks wait 400 ms, so it buys and
-// restarts nothing. Keys (detail 0) work at once.
-$('#card').addEventListener('click', e => { if (e.detail && performance.now() - opened < 400) e.stopPropagation() }, true);
+// A tap meant for the board, or the second of a double tap, can land on a window or menu page that has just opened:
+// pointer clicks (the windows' backdrop too) wait 400 ms, so it buys, restarts, switches and closes nothing. Keys
+// (detail 0) work at once.
+const guard = e => { if (e.detail && performance.now() - opened < 400) { e.stopImmediatePropagation(); e.preventDefault() } };
+for (const q of ['#sheet', '#menu']) $(q).addEventListener('click', guard, true);
 // win art: an ASCII padlock that clicks open and colour-cycling block letters (art, not text: no translation)
 const PWNED = [' ██████  ██     ██ ███    ██ ███████ ██████  ', ' ██   ██ ██     ██ ████   ██ ██      ██   ██ ', ' ██████  ██  █  ██ ██ ██  ██ █████   ██   ██ ', ' ██      ██ ███ ██ ██  ██ ██ ██      ██   ██ ', ' ██       ███ ███  ██   ████ ███████ ██████  '];
 const PADLOCK = [['', '     .---.', '    / .-. \\', '    | | | |', " .--'-'-'-'--.", ' |    [ ]    |', ' |    ( )    |', " '-----------'"],
@@ -1086,6 +1088,7 @@ function renderMenu(){
   const top = same ? m.firstChild.scrollTop : 0, at = same ? keys().indexOf(document.activeElement) : -1;
   const body = el('div', null, 'scroll'), foot = el('div', null, 'foot'), [title, fill] = PAGES[page];
   m.replaceChildren(body, foot); drawn = page;
+  if (!same) opened = performance.now();   // another page under the finger (see guard); a redraw is not one
   body.append(el('h2', title())); fill(body);
   foot.append(page === 'home' ? btn(t('keepPlaying'), closeMenu, 'btn main') : btn(t('back'), () => go('home')));
   body.scrollTop = top; keys()[at]?.focus({ preventScroll: true });
