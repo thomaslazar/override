@@ -90,6 +90,8 @@ body{
 :is(#card,#menu) .btn.bad{color:#ff6b5e;border-color:rgba(255,107,94,.6);background:#140705}
 :is(#card,#menu) .btn:active{background:rgba(125,255,176,.35)}
 :is(#card,#menu) .btn.main:active{background:#d5ffe5}
+:is(#card,#menu) .btn.pay:active{background:rgba(242,194,48,.35)}
+:is(#card,#menu) .btn.bad:active{background:rgba(255,107,94,.35)}
 :is(#card,#menu) .btn:disabled{opacity:.4;cursor:default}
 .btn small{display:block;font-size:12px;opacity:.8}
 .btn .cred{color:inherit}
@@ -145,6 +147,7 @@ body{
 #card .slot .name{color:var(--term);text-align:center}
 #card .slot .what{font-size:11px;color:var(--dim)}
 #card .slot.on{background:rgba(125,255,176,.22);border-color:var(--term);outline:0}
+#card .slot:focus-visible{outline:2px solid var(--sel);outline-offset:2px}
 #card .slot:disabled{opacity:.4;cursor:default}
 #card .loot{color:var(--acc)}
 #card .scores .loot{grid-column:1/-1;text-align:right}

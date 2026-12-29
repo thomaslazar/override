@@ -778,12 +778,17 @@ function paint(s, draw){
   try { draw(s) } finally { g = g2; cs = cs2 }
   return c;
 }
-const icon = (goal, types = S.types) => paint(22, s => {
-  if (goal.kind === 'crack') drawEnc(s / 2, s / 2, 2, s);
-  else if (goal.kind === 'firewall') drawFw(s / 2, s / 2, s);
-  else if (goal.kind === 'drop') drawDrop(goal.d, s / 2, s / 2, s * 1.15);
-  else glyph(types[goal.t], s / 2, s / 2, s * .8);
-});
+const icon = (goal, types = S.types) => {
+  const c = paint(22, s => {
+    if (goal.kind === 'crack') drawEnc(s / 2, s / 2, 2, s);
+    else if (goal.kind === 'firewall') drawFw(s / 2, s / 2, s);
+    else if (goal.kind === 'drop') drawDrop(goal.d, s / 2, s / 2, s * 1.15);
+    else glyph(types[goal.t], s / 2, s / 2, s * .8);
+  });
+  c.setAttribute('role', 'img');   // else only the number beside it is read out
+  c.setAttribute('aria-label', goal.kind === 'crack' ? t('card_crack') : goal.kind === 'firewall' ? t('card_firewall') : goal.kind === 'drop' ? t('card_drop') : t('goalTiles'));
+  return c;
+};
 // Item icons: gear as the special on the board (fixed colours), tools as simple terminal line icons.
 export const itemIcon = (id, s = 22) => paint(s, sz => {
   const c = sz / 2;
