@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hash, mulberry32, findGroups, specialOf, spotOf, lineAt, validMoves, hasMove, fillBoard, rngFor } from '../src/core.js';
+import { hash, mulberry32, findGroups, specialOf, spotOf, lineAt, validMoves, hasMove, fillBoard, rngFor, openGoals } from '../src/core.js';
 import { mk } from './helpers.mjs';
 
 test('random is deterministic', () => {
@@ -433,4 +433,9 @@ test('the finale of a 2-colour board ends and leaves no match', () => {
     const r = finale(S);
     assert.equal(fg(S).length, 0);
   }
+});
+test('openGoals lists the goals not met yet with what is left', () => {
+  const S = { goals: [{ kind: 'crack', need: 10, got: 7 }, { kind: 'firewall', need: 2, got: 2 }, { kind: 'tiles', t: 3, need: 63, got: 45 }] };
+  assert.deepEqual(openGoals(S).map(g => [g.kind, g.left]), [['crack', 3], ['tiles', 18]]);
+  assert.deepEqual(openGoals({ goals: [{ kind: 'tiles', t: 1, need: 5, got: 9 }] }), []);
 });

@@ -463,6 +463,7 @@ function damp(S, spawned, steps){
 export const nextTo = (S, a, b) => { const [r1, c1] = rc(S, a), [r2, c2] = rc(S, b); return Math.abs(r1 - r2) + Math.abs(c1 - c2) === 1 };
 export const won = S => S.goals.every(g => g.got >= g.need);
 export const lost = S => !won(S) && S.moves <= 0;
+export const openGoals = S => S.goals.flatMap(g => g.got < g.need ? [{ ...g, left: g.need - g.got }] : []);   // for the lost window
 
 // `fire` holds cells that join the first wave even without a match (a swapped special).
 // After WAVE_CAP waves in one resolve, settle-time damping always recolours (no survival chance), so few-colour boards stop matching.

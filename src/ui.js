@@ -1,5 +1,5 @@
 // Override UI: language, worker client, rendering, step animation, input, sheets, saving.
-import { move, tool, finale, won, lost, fromSave, toSave, hash, mulberry32, validMoves, dead, isDrop, applyGear, isSpawner } from './core.js';
+import { move, tool, finale, won, lost, fromSave, toSave, hash, mulberry32, validMoves, dead, isDrop, applyGear, isSpawner, openGoals } from './core.js';
 import { outline } from './layouts.js';
 import { ITEMS, CONTINUE_MOVES, continuePrice, deckFrom, payout, lootFor, gearFor, buy, take, add } from './deck.js';
 import { paletteFor } from './palette.js';
@@ -42,7 +42,7 @@ worker.onmessage = e => {
   S.pick = pick; ready.set(k, S);
   waiting.get(k)?.(S); waiting.delete(k);
 };
-const failed = () => { showSheet(t('loadFailed'), '', [[t('reload'), () => location.reload(), true]]) };
+const failed = () => { showSheet(t('loadFailed'), '', [[t('reload'), () => location.reload(), 'main']]) };
 worker.onerror = worker.onmessageerror = failed;
 function ask(level, fails, pick){ const k = keyOf(level, fails, pick); if (!ready.has(k) && !asked.has(k)) { asked.add(k); worker.postMessage({ level, fails, pick, help: helpOn() }) } }
 // Resolves with a fresh copy of the attempt; only the latest want() is delivered.
@@ -142,19 +142,18 @@ async function brief(level, fails, saved){
     logStart(true); if (plog.on) { logWallet(plog, deck, bought); savePlays() } run.best = Math.max(run.best, level); run.fails = fails; saveRun(); save(); start();
   };
   const show = () => {
-    const c = commsLine({ level }), info = el('div', null, 'brief'), say = el('p', null, 'comms');
+    const c = commsLine({ level }), say = el('p', null, 'comms');
     say.append(el('b', c.who), ' ' + c.line);
-    showSheet(t('level', { c: chapterOf(level).n, n: level }), '', [[t('start'), go, true]]);
-    $('#sheet').classList.add('brief');
-    const goB = $('#card .btn'); $('#card').insertBefore(info, goB);
-    if (!s) { info.append(el('p', t('preparing'), 'preparing')); goB.disabled = true; return }
-    const mark = el('span'); balMark(mark, level, s.need); $('#card h2').append(' ', mark);
+    const body = showSheet(t('level', { c: chapterOf(level).n, n: level }), '', [[t('start'), go, 'main']], { page: true });
+    body.classList.add('mid');
+    if (!s) { body.append(el('p', t('preparing'), 'preparing')); $('#card .foot .btn').disabled = true; return }
+    const mark = el('span'); balMark(mark, level, s.need); body.querySelector('h2').append(' ', mark);
     const goals = el('div', null, 'goals');
     for (const goal of s.goals) { const d = el('span', null, 'goal'); d.append(icon(goal, s.types), String(goal.need)); goals.append(d) }
-    info.append(goals, el('p', t('briefMoves', { n: s.moves })), gearBox(gear, on, show));
+    body.append(goals, el('p', t('briefMoves', { n: s.moves }), 'movecount'), gearBox(gear, on, show));
     const loot = lootFor(level);
-    if (loot && bestOf(level) === null) info.append(el('p', t('loot', { item: itemName(loot) }), 'loot'));
-    info.append(say);
+    if (loot && bestOf(level) === null) body.append(el('p', t('loot', { item: itemName(loot) }), 'loot'));
+    body.append(say);
   };
   show();
   stuck = setTimeout(failed, 20000);   // never hang on the start screen: offer a reload instead
@@ -164,46 +163,43 @@ async function brief(level, fails, saved){
 // The three gear slots: tap to switch on or off. A slot not in stock shows its price and switches on only while
 // the cred covers every switched-on slot that must be paid.
 function gearBox(gear, on, back){
-  const box = el('div', null, 'gear'), head = el('div', null, 'gearhead'), have = el('span'), slots = el('div', null, 'slots');
-  head.append(el('span', t('gear')), have, btn(t('shop'), () => shop(back)));
+  const box = el('div', null, 'gear'), slots = el('div', null, 'slots'), shopB = btn('', () => shop(back), 'btn pay');
   const owned = k => deck.items[gear[k].id] > 0, owe = () => [...on].reduce((a, k) => a + (owned(k) ? 0 : priceOf(gear[k].id)), 0);
   const views = gear.map((x, k) => {
-    const b = el('button', null, 'slot'), what = el('span', null, 'what'), state = el('span', null, 'state');
-    b.append(itemIcon(x.id, 30), el('span', x.id === 'moves' ? t('gearMoves', { n: x.n }) : itemName(x.id), 'name'), what, state);
+    const b = el('button', null, 'slot'), what = el('span', null, 'what');
+    b.append(itemIcon(x.id, 34), el('span', x.id === 'moves' ? t('gearMoves', { n: x.n }) : itemName(x.id), 'name'), what);
     b.onclick = () => { on.has(k) ? on.delete(k) : on.add(k); refresh() };
-    slots.append(b); return { b, what, state };
+    slots.append(b); return { b, what };
   });
   const refresh = () => {
     for (const k of [...on]) if (!owned(k) && owe() > deck.cred) on.delete(k);   // cred spent in the shop
-    have.replaceChildren(cred(deck.cred));
-    views.forEach(({ b, what, state }, k) => {
+    shopB.replaceChildren(t('shop') + ' · ', cred(deck.cred));
+    views.forEach(({ b, what }, k) => {
       const id = gear[k].id, n = deck.items[id], lit = on.has(k);
       b.classList.toggle('on', lit); b.setAttribute('aria-pressed', String(lit));
       b.disabled = !lit && !n && owe() + priceOf(id) > deck.cred;
       what.replaceChildren(n ? t('owned', { n }) : cred(priceOf(id)));
-      state.textContent = lit ? t('on') : t('off');
     });
   };
-  refresh(); box.append(head, slots); return box;
+  refresh(); box.append(el('p', t('gear')), slots, shopB); return box;
 }
 // Shop (from the start screen only): buy any item with cred; Back returns to the start screen as it was.
 function shop(back){
-  showSheet(t('shop'), '', [[t('back'), back, true]]);
-  $('#sheet').classList.add('brief');
+  const body = showSheet(t('shop'), '', [[t('back'), back]], { page: true });
   const have = el('p', null, 'credline'), list = el('div', null, 'shop');
   const rows = ITEMS.map(({ id, price }) => {
-    const text = el('div', null, 'about'), n = el('span', null, 'have'), buyB = btn('', () => { if (buy(deck, id)) { saveDeck(); logShop(plog, id); savePlays(); refresh() } }, 'btn buy');
-    text.append(el('b', itemName(id)), el('span', itemText(id)));
-    buyB.append(t('buy') + ' ', cred(price));
-    const right = el('div', null, 'deal'); right.append(n, buyB);
-    list.append(itemIcon(id, 30), text, right);
+    const text = el('div', null, 'about'), name = el('p'), n = el('span');
+    const buyB = btn('', () => { if (buy(deck, id)) { saveDeck(); logShop(plog, id); savePlays(); refresh() } }, 'btn pay buy');
+    name.append(el('b', itemName(id)), ' · ', n); text.append(name, el('small', itemText(id)));
+    buyB.append(cred(price)); buyB.setAttribute('aria-label', t('buyLabel', { item: itemName(id), n: price }));
+    list.append(itemIcon(id, 32), text, buyB);
     return { id, price, n, buyB };
   });
   const refresh = () => {
-    have.replaceChildren(cred(deck.cred));
-    for (const r of rows) { r.n.textContent = t('owned', { n: deck.items[r.id] }); r.buyB.disabled = deck.cred < r.price }
+    have.replaceChildren(t('youHave') + ' ', cred(deck.cred));
+    for (const r of rows) { r.n.textContent = deck.items[r.id]; r.buyB.disabled = deck.cred < r.price }
   };
-  refresh(); $('#card').insertBefore(have, $('#card .btn')); $('#card').insertBefore(list, $('#card .btn'));
+  refresh(); body.append(have, list);
 }
 function start(){
   busy = false; grace = performance.now() + 400; sel = -1; armed = null;
@@ -384,14 +380,14 @@ function win(){
 }
 function winSheet(got, loot, prev, end){
   const text = t('winText', { n: S.spare ?? S.moves }) + (chapterOf(S.level + 1).pos === 1 ? ' ' + t('winChapter', { n: chapterOf(S.level + 1).n }) : '');
-  showSheet(t('winTitle'), text, [[t('next'), () => { run.fails = 0; brief(S.level + 1, 0) }, true]], false, true);
+  const body = showSheet(t('winTitle'), text, [[t('next'), () => { run.fails = 0; brief(S.level + 1, 0) }, 'main']], { art: true });
   const rows = el('div', null, 'scores'), row = (label, n, cls) => { const r = el('div', null, cls); r.append(el('span', label), el('i'), el('b', fmt(n))); rows.append(r); return r.lastChild };
   const v = row(t('score'), RM ? end : 0, 'now');
   if (prev !== null) row(t('best'), prev, 'best');
   row(t('credLabel'), 0, 'paid').replaceChildren('+ ', cred(got));
   if (loot) rows.append(el('p', t('lootAdded', { item: itemName(loot) }), 'loot'));
-  $('#card').insertBefore(rows, $('#card .btn'));
-  if (prev !== null && end > prev) $('#card').insertBefore(el('div', t('newBest'), 'newbest'), $('#card .btn'));
+  body.append(rows);
+  if (prev !== null && end > prev) body.append(el('div', t('newBest'), 'newbest'));
   const stop = () => { countUp = null; v.textContent = fmt(end) };
   if (RM) return; countUp = stop;
   const t1 = performance.now(), tick = ts => {
@@ -407,12 +403,16 @@ function lose(){
 }
 function loseSheet(){
   const price = continuePrice(S.cont ?? 0);
-  showSheet(t('loseTitle'), t('loseText'), [[t('retry'), () => brief(S.level, S.fails + 1), true], [t('gearMoves', { n: CONTINUE_MOVES }), () => {
+  const body = showSheet(t('loseTitle'), '', [[t('continueMoves', { n: CONTINUE_MOVES }), () => {
     deck.cred -= price; S.cont = (S.cont ?? 0) + 1; S.moves += CONTINUE_MOVES; S.limit += CONTINUE_MOVES; save(); saveDeck();
     if (plog.on) { logContinue(plog, S.level); savePlays() }
     hud();
-  }]]);
-  const b = $('#card').lastElementChild; b.append(' ', cred(price)); b.disabled = deck.cred < price;
+  }, 'pay'], [t('retry'), () => brief(S.level, S.fails + 1), 'main']]);
+  const miss = el('div', null, 'goals');
+  for (const goal of openGoals(S)) { const d = el('span', null, 'goal'); d.append(icon(goal), String(goal.left)); miss.append(d) }
+  body.append(el('p', t('stillMissing')), miss);
+  const b = $('#card .btn.pay'), have = el('small', t('youHave') + ' '); have.append(cred(deck.cred));
+  b.append(' ', cred(price), have); b.disabled = deck.cred < price;
 }
 
 /* ---------- drawing ---------- */
@@ -852,18 +852,22 @@ let artTimer;
 const closeSheet = () => { $('#sheet').classList.remove('on'); clearInterval(artTimer); grace = performance.now() + 400 };
 const closeMenu = () => { $('#menu').hidden = true; grace = performance.now() + 400; if (juked) { juked = false; SND.setOn(music); if (music) playLevel(); else SND.stopSong() } };
 const closeSheets = () => { closeSheet(); closeMenu() };
-// buttons: [label, fn, main]. dismiss: tap outside the card or Escape closes it (win and loss sheets never dismiss).
-function showSheet(title, text, buttons, dismiss, art){
-  const card = $('#card'); card.textContent = ''; $('#sheet').classList.remove('brief'); dismissable = !!dismiss; clearInterval(artTimer);
-  if (art) { const l = document.createElement('pre'), w = document.createElement('canvas'); l.setAttribute('aria-hidden', 'true'); w.setAttribute('aria-hidden', 'true'); l.className = 'ascL'; w.className = 'ascW'; card.append(l, w); animateArt(l, w) }
-  const h = document.createElement('h2'); h.textContent = title; card.append(h);
-  if (text) { const p = document.createElement('p'); p.textContent = text; card.append(p) }
-  for (const [label, fn, main] of buttons) {
-    const b = document.createElement('button'); b.className = 'btn' + (main ? ' main' : ''); b.textContent = label;
-    b.onclick = () => { closeSheet(); fn() }; card.append(b);
-  }
-  $('#sheet').classList.add('on');
+// buttons: [label, fn, kind] with kind 'main', 'pay', 'bad' or none. dismiss: tap outside the card or Escape closes it (win
+// and loss sheets never dismiss). page: a full page, content scrolls over fixed buttons. Returns where callers add content.
+let opened = 0;
+function showSheet(title, text, buttons, { dismiss, art, page } = {}){
+  const card = $('#card'), body = el('div', null, 'scroll'), foot = el('div', null, 'foot');
+  card.textContent = ''; card.append(body, foot); $('#sheet').classList.toggle('page', !!page); dismissable = !!dismiss; clearInterval(artTimer);
+  if (art) { const l = document.createElement('pre'), w = document.createElement('canvas'); l.setAttribute('aria-hidden', 'true'); w.setAttribute('aria-hidden', 'true'); l.className = 'ascL'; w.className = 'ascW'; body.append(l, w); animateArt(l, w) }
+  body.append(el('h2', title));
+  if (text) body.append(el('p', text));
+  for (const [label, fn, kind] of buttons) foot.append(btn(label, () => { closeSheet(); fn() }, kind ? 'btn ' + kind : 'btn'));
+  opened = performance.now(); $('#sheet').classList.add('on');
+  return body;
 }
+// A tap meant for the board can land on a window that has just opened: pointer clicks wait 400 ms, so it buys and
+// restarts nothing. Keys (detail 0) work at once.
+$('#card').addEventListener('click', e => { if (e.detail && performance.now() - opened < 400) e.stopPropagation() }, true);
 // win art: an ASCII padlock that clicks open and colour-cycling block letters (art, not text: no translation)
 const PWNED = [' ██████  ██     ██ ███    ██ ███████ ██████  ', ' ██   ██ ██     ██ ████   ██ ██      ██   ██ ', ' ██████  ██  █  ██ ██ ██  ██ █████   ██   ██ ', ' ██      ██ ███ ██ ██  ██ ██ ██      ██   ██ ', ' ██       ███ ███  ██   ████ ███████ ██████  '];
 const PADLOCK = [['', '     .---.', '    / .-. \\', '    | | | |', " .--'-'-'-'--.", ' |    [ ]    |', ' |    ( )    |', " '-----------'"],
@@ -897,7 +901,7 @@ addEventListener('keydown', e => {
 let tab = 0;
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e };
 const btn = (label, fn, cls = 'btn') => { const b = el('button', label, cls); b.onclick = fn; return b };
-const confirmSheet = (text, fn) => showSheet(text, '', [[t('yes'), fn, true], [t('cancel'), () => {}]], true);
+const confirmSheet = (title, text, action, fn) => showSheet(title, text, [[action, fn, 'bad'], [t('cancel'), () => {}, 'main']], { dismiss: true });
 // Music tab: any level's track (up to the best reached; every level on a local build), its facts and patterns lit as it plays.
 // It plays even with music off; closing the menu goes back to the level's own track (or silence).
 let juked = false;
@@ -984,9 +988,9 @@ function renderMenu(){
   }
   if (tab === 0) body.append(
     el('p', t('bestLevel', { n: run.best })),
-    btn(t('restart'), () => confirmSheet(t('restartAsk'), () => brief(S.level, S.fails))),
+    btn(t('restart'), () => confirmSheet(t('restartTitle', { n: S.level }), t('restartText', { n: S.moves }), t('restartAction'), () => brief(S.level, S.fails))),
     btn(t('tutReplay'), () => { closeMenu(); tutorial(enter) }),
-    btn(t('startOver'), () => confirmSheet(t('startOverAsk'), () => { for (const k of ['override-v1', 'override-run', 'override-best', 'override-deck', 'override-seen', 'override-tutorial']) try { localStorage.removeItem(k) } catch {} location.reload() })));
+    btn(t('startOver'), () => confirmSheet(t('startOverTitle'), t('startOverText', { n: run.best }), t('deleteAll'), () => { for (const k of ['override-v1', 'override-run', 'override-best', 'override-deck', 'override-seen', 'override-tutorial']) try { localStorage.removeItem(k) } catch {} location.reload() })));
   if (tab === 1) musicTab(body);
   if (tab === 2) {
     const sel = el('select'); for (const [c, n] of Object.entries(LANGS)) { const o = el('option', n); o.value = c; o.selected = c === document.documentElement.lang; sel.append(o) }
@@ -1017,7 +1021,7 @@ function renderMenu(){
     for (const [on, l] of [[false, t('off')], [true, t('on')]]) bseg.append(btn(l, () => { store.set('override-balance', on ? '1' : '0'); hud(); renderMenu() }, on === bon ? 'on' : ''));
     body.append(bseg);
     if (plog.on) body.append(el('p', t('playLogCount', { n: plog.attempts.length })), btn(t('playLogDownload'), downloadLog));
-    if (plog.attempts.length) body.append(btn(t('playLogClear'), () => confirmSheet(t('playLogClearAsk'), () => { plog.attempts = plog.attempts.filter(x => plog.on && x === openAttempt()); savePlays(); renderMenu() })));
+    if (plog.attempts.length) body.append(btn(t('playLogClear'), () => confirmSheet(t('playLogClearAsk'), '', t('playLogClear'), () => { plog.attempts = plog.attempts.filter(x => plog.on && x === openAttempt()); savePlays(); renderMenu() })));
   }
   if (tab === 3) {
     const a = el('a', t('github')); a.href = 'https://github.com/thomaslazar/override'; a.target = '_blank'; a.rel = 'noopener';
@@ -1036,7 +1040,7 @@ async function share(){
   const url = location.origin + location.pathname;
   if (navigator.share) { try { await navigator.share({ title: 'Override', text: t('shareText'), url }) } catch {} return }
   try { await navigator.clipboard.writeText(url); toast(t('linkCopied')) }
-  catch { showSheet(t('share'), url, [[t('cancel'), () => {}]], true) }
+  catch { showSheet(t('share'), url, [[t('cancel'), () => {}, 'main']], { dismiss: true }) }
 }
 
 /* ---------- tutorial ---------- */

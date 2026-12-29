@@ -50,18 +50,18 @@ try {
   if (flag('--reduced-motion')) await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   await send('Page.navigate', { url }); await sleep(7000);
   if (flag('--won')) {
-    await ev(`document.querySelector('#sheet.brief .btn.main')?.click()`); await sleep(500);   // past the level start screen
+    await ev(`document.querySelector('#sheet.page .btn.main')?.click()`); await sleep(500);   // past the level start screen
     await ev(`(() => { const s = JSON.parse(localStorage['override-v1']); s.goals.forEach(g => g.got = g.need); localStorage['override-v1'] = JSON.stringify(s) })()`);
     await send('Page.navigate', { url: url.split('?')[0] }); await sleep(7000);
   }
   if (flag('--lost')) {   // zero moves and 1000 cred: the loss sheet shows on load
-    await ev(`document.querySelector('#sheet.brief .btn.main')?.click()`); await sleep(500);
+    await ev(`document.querySelector('#sheet.page .btn.main')?.click()`); await sleep(500);
     await ev(`(() => { const s = JSON.parse(localStorage['override-v1']); s.moves = 0; localStorage['override-v1'] = JSON.stringify(s);
       let d; try { d = JSON.parse(localStorage['override-deck']) } catch {} d = d && typeof d === 'object' ? d : {}; d.cred = 1000; localStorage['override-deck'] = JSON.stringify(d) })()`);
     await send('Page.navigate', { url: url.split('?')[0] }); await sleep(7000);
   }
   if (flag('--moves')) {   // N moves left: the low-moves warning shows on load
-    await ev(`document.querySelector('#sheet.brief .btn.main')?.click()`); await sleep(500);
+    await ev(`document.querySelector('#sheet.page .btn.main')?.click()`); await sleep(500);
     await ev(`(() => { const s = JSON.parse(localStorage['override-v1']); s.moves = ${+opt('--moves')}; localStorage['override-v1'] = JSON.stringify(s) })()`);
     await send('Page.navigate', { url: url.split('?')[0] }); await sleep(7000);
   }

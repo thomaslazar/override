@@ -463,20 +463,22 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   again `brief(S.level, S.fails + 1)`, Restart level (menu, asks first) `brief(S.level, S.fails)`, not a fail;
   the level picker, `?level=N`, and boot when no attempt is saved). Boot with a saved attempt resumes
   play without it. It picks the board, closes sheets, saves only `{ level, fails, pick }` to `override-v1` (a reload
-  shows the screen again, with the same deal) and opens the sheet (class `brief`: opaque backdrop, the board is not seen) with the
+  shows the screen again, with the same deal) and opens the sheet as a full page (class `page`: opaque, the board is not seen; content scrolls, Start stays at the bottom) with the
   chapter and level, a preparing line and a disabled Start. When `want` answers (at once if prefetched; after
   20 s the Reload sheet instead) it shows the goals (`icon(goal, types)`, full counts), the move limit, the gear box,
   "Loot on first win: {item}" (when `lootFor(level)` and no stored best) and DECKER's `commsLine({ level })`, and
   enables Start. The sheet is drawn by `show()`, which the shop's Back calls again, so switched-on slots survive the
-  shop. Gear box (`gearBox`): cred (`cred(n)`: the code-drawn ₡ mark, `credMark`, and the amount), a Shop button and
-  the three `gearFor(level)` slots (`itemIcon`, name or `+n moves`, owned count or price, On/Off). A slot not in
+  shop. Gear box (`gearBox`): the three `gearFor(level)` slots (`itemIcon`, name or `+n moves`, owned count or price;
+  switched on = filled with a bright border and `aria-pressed`) and a Shop button with the cred (`cred(n)`: the
+  code-drawn ₡ mark, `credMark`, and the amount). A slot not in
   stock switches on only while the cred covers every switched-on slot that must be paid; a paid slot the cred no
   longer covers after shopping switches off. Switched-on slots are per visit (retries included) and never saved.
   Start sets `S`, picks the switched-on slots stock or cred covers (slot order), `applyGear(S, chosen)` (always, so
   `S.gear` is set), then takes from stock or charges cred only for the ids it applied, `saveDeck()`, opens the play log attempt (`logStart(true)`, which records `gear`), sets
   `run.best` and `run.fails`, saves, then `start()`.
-- Shop (`shop(back)`, from the start screen only): one row per `ITEMS` entry (icon, name, one-line effect, owned,
-  Buy with the price, disabled when short). Buying calls `buy`, `saveDeck()` and updates the rows in place.
+- Shop (`shop(back)`, from the start screen only): a full page with the cred on top and Back at the bottom; one row
+  per `ITEMS` entry (icon, name, owned, one-line effect, a price button labelled for screen readers, disabled when
+  short). Buying calls `buy`, `saveDeck()` and updates the rows in place.
 - Deck: module state `deck` in `ui.js`, loaded once with `deckFrom(JSON.parse(override-deck))` (junk gives the
   starter set), saved with `saveDeck()` after every change. `itemIcon(id, s)` returns an `s` px canvas: gear is the
   special as on the board (fixed colours), tools are line icons (hammer, swap arrows, line cut: a horizontal bar with end ticks, turned 90 degrees when armed for a column); `paint(s, draw)`
@@ -570,7 +572,13 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
   glows amber (`#board.warn`); at 3 or fewer both turn red and pulse (`.low`; reduced motion: steady). Crossing
   the 25 % line during a move flashes `#alert` once, centred ("Patrol closing in"); from 3 left every move
   flashes a countdown ("3 moves left", "2 moves left", "Last move"). Never on the winning move, never on load.
-- Sheets: one sheet for win ("Door’s open" with a note at a new chapter), loss (Try again, and +5 moves for `continuePrice(S.cont ?? 0)` cred, disabled when short: it adds 5 to `S.moves` and `S.limit`,
+- Sheets: `showSheet(title, text, buttons, { dismiss, art, page })`, buttons as `[label, fn, kind]`: `main` (green
+  filled, the way forward, last), `pay` (spends cred), `bad` (deletes or gives up) or none (outlined). Window and menu
+  buttons share these `.btn` styles (at least 48 px tall, buy buttons 44). `page` makes a full page: `.scroll` over a
+  fixed `.foot`; it returns `.scroll`, where callers add content above the buttons. For 400 ms after a window opens,
+  pointer clicks in it do nothing (a tap meant for the board); keys work at once. `confirmSheet(title, text, action,
+  fn)`: the action in red over Cancel, dismissable. One sheet for win ("Door’s open" with a note at a new chapter),
+  loss (what is still missing, `openGoals(S)` in `core.js`; +5 moves for `continuePrice(S.cont ?? 0)` cred over Try again, disabled when short: it adds 5 to `S.moves` and `S.limit`,
   bumps `S.cont` (saved, `validSave` checks 0 to 99), charges the deck, reopens the log attempt) and
   the confirmations. The menu has tabs Run (level picker up to the best level, or `MAX_LEVEL` 9999 on
   a local build, via `clampLevel` in `src/levels.js`; best level; Restart level; Replay tutorial; Start over, a full reset that removes `override-v1`, `override-run`, `override-best`, `override-deck`, `override-seen` and `override-tutorial` and reloads, so the tutorial runs next; settings and the play log stay), Settings
