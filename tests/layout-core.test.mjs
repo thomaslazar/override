@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findGroups, move, gravity, dead, above, isSpawner, validSave, fromSave, toSave } from '../src/core.js';
+import { findGroups, move, gravity, dead, above, isSpawner, validSave, fromSave, toSave, fillBoard, rngFor } from '../src/core.js';
+import { parse, TEMPLATES } from '../src/layouts.js';
 import { mk } from './helpers.mjs';
 
 // Rows of a match-free n x n board (colours A..E), with tokens replaced: edits = { 'r,c': token }.
@@ -256,4 +257,37 @@ test('a teleporter cut off from its spawners does not cycle tiles slid into its 
     'o o o o B C D E A'], { tp: [[66, 34], [65, 33], [64, 32], [63, 31]] });
   const steps = []; gravity(S, steps);
   assert.ok(steps.length < 40, `settles (${steps.length} steps)`);
+});
+
+test('tiles over a gap in a column without a spawner fall straight and keep their order', () => {
+  const S = mk(['AS BS #B DS ES', 'B C A E A', 'C D B A B', 'D E . B C', 'E A . C D']), a = S.grid[7].id, b = S.grid[12].id;
+  gravity(S, [], true);
+  assert.deepEqual([S.grid[17].id, S.grid[22].id], [a, b]);
+  assert.ok(S.grid.every((x, i) => x || i === 2));
+});
+test('a tile that can fall straight is not taken sideways', () => {
+  const S = mk(['A B C D', 'E! F A B', '. . C D', 'E . F A']), f = S.grid[5].id;
+  gravity(S, [], true);
+  assert.equal(S.grid[13].id, f);
+  assert.ok(S.grid.every(x => x));
+});
+test('waiting for the column never leaves a fillable cell empty: a roofed column fills from the side', () => {
+  const S = mk(['A B C! D E', 'B C . E A', 'C D . A B', 'D E . B C', 'E A . C D']);
+  gravity(S, [], true);
+  assert.ok(S.grid.every(x => x));
+});
+test('every library layout settles below the pass cap', () => {
+  for (const t of TEMPLATES) {
+    const L = parse(t), { n } = L, rnd = rngFor(1);
+    const S = { n, k: 6, types: [0, 1, 2, 3, 4, 5, 6], grid: Array(n * n).fill(null), enc: Array(n * n).fill(0),
+      goals: [], seed: 1, spawns: 0, ids: 0, nice: false, cell: L.cell, spawn: L.spawn, tp: L.tp };
+    fillBoard(S, rnd);
+    for (let i = 0; i < n * n; i++) if (S.grid[i] && rnd() < 1 / 3) S.grid[i] = null;
+    const steps = [];
+    gravity(S, steps, true);
+    assert.ok(steps.length < 8 * n * n, t.name);
+    const settled = steps.length;
+    gravity(S, steps, true);
+    assert.equal(steps.length, settled, t.name);
+  }
 });

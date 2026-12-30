@@ -300,3 +300,29 @@ test('several drops at once: with max 3, three drops are on the board together',
   assert.equal(Math.max(...Array.from({ length: 8 }, () => play(T))), 2);
   assert.ok(validSave(S));
 });
+
+const nine = { goals: [{ kind: 'drop', d: 0, need: 9, got: 0 }] };
+
+test('a drop in a column without a spawner falls through every cell cleared under it', () => {
+  const S = mk(['AS BS C DS ES', 'B C D0 E A', 'C D . A B', 'D E . B C', 'E A . C D'], nine);
+  gravity(S, [], true);
+  assert.equal(S.grid.findIndex(isDrop), 22);
+  assert.ok(S.grid.every((x, i) => x || i === 2), 'the column refills from the sides, up to its top cell');
+});
+test('a drop under a firewalled tile or an encrypted cell falls through every cell cleared under it', () => {
+  for (const roof of ['C!', '#2']) {
+    const S = mk([`A B ${roof} D E`, 'B C D0 E A', 'C D . A B', 'D E . B C', 'E A . C D'], nine);
+    gravity(S, [], true);
+    assert.equal(S.grid.findIndex(isDrop), 22, roof);
+  }
+});
+test('a drop that can fall straight is not taken sideways', () => {
+  const S = mk(['A B C D', 'E! D0 A B', '. . C D', 'E . F A'], nine);
+  gravity(S, [], true);
+  assert.equal(S.grid.findIndex(isDrop), 13);
+});
+test('a drop with a tile under it falls with it through a gap', () => {
+  const S = mk(['AS BS #B DS ES', 'B C D0 E A', 'C D A A B', 'D E . B C', 'E A . C D'], nine), a = S.grid[12].id;
+  gravity(S, [], true);
+  assert.deepEqual([S.grid.findIndex(isDrop), S.grid[22].id], [17, a]);
+});

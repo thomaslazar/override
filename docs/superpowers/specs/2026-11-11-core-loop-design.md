@@ -109,9 +109,10 @@ look, translations beyond English, an "easier retries" switch.
 
 ### Gravity and refill
 
-- After each wave, tiles fall straight down. A cell with no straight feed (an encrypted cell or
-  a firewalled tile somewhere above it) fills diagonally from the upper left or right, preferring
-  tiles that cannot fall straight themselves. A cell roofed over so that nothing can reach it
+- After each wave, tiles fall straight down. A cell that nothing in its own column can still fall
+  into (an encrypted cell or a firewalled tile above it, or no spawner) fills diagonally from the
+  upper left or right, never with a tile that can fall straight itself
+  (`2026-12-30-gravity-design.md`). A cell roofed over so that nothing can reach it
   stays empty (a pocket) until the blocker above breaks. Spike: 900 random moves, no other
   empty cells.
 - New tiles enter at the top. Their colours come from the refill (see Refill).
