@@ -64,6 +64,8 @@ Box fields: 154 tuned fields (150 generated plus 36 pure checker fields, 32 drop
 
 ## Done
 
+- **Gravity: straight falls first** (2026-12-30, issue #10). Spec: `docs/superpowers/specs/2026-12-30-gravity-design.md`. Drops and
+  tiles fall straight down their column before side tiles fill what is left.
 - **Level variety** (2026-12-22, issue #8). Spec: `docs/superpowers/specs/2026-12-21-level-variety-design.md`. Drops
   enter only at drop entries (spawners whose straight fall reaches an exit), 3 to 8 drops a level, up to 2 or 3 on the
   board at once, on about 1 level in 8; teleporters on about 1 in 5, many of them journeys (sections joined only by

@@ -19,7 +19,7 @@ Optional static layout (absent on square boards and old saves): `cell` (per cell
 without `spawn` means every live cell in the top row or straight under a hole). A dead cell never holds a tile, never fills and is
 never matched; blasts pass over it. A hole is a wall: nothing falls through it (`above` is `-1` under one, without marked spawners the cell under it spawns); with marked spawners a hole
 separates regions, each fed by its own spawners or teleporters. `tp` (`[[ingress, egress]]`): one-way teleporters; `above(S, egress)`
-is the ingress and `above` of the cell below an ingress is `-1`, so gravity and its fed test follow them while
+is the ingress and `above` of the cell below an ingress is `-1`, so `gravity` with `pending` and `canFall` follow them while
 diagonal slides, matches and blasts keep to board adjacency. `validSave` checks all three when present
 (a dead cell must be empty; spawners and teleporter cells are live, a spawner cell appears once, a
 teleporter cell once across all pairs, pairs are complete). `exit` (drop point cells, live, each once) and
