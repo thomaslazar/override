@@ -95,11 +95,12 @@ save with `drops` but no `entry` (from before drop entries) every spawner as an 
   rockets carries `rockets: [{ from, to }]` (combo flights first), for the UI.
 - **gravity** (exported): passes until stable, bottom row first: an empty live cell takes the tile from
   `above(S, i)` if movable, else spawns with `spawnColour` if it is a spawner, else fills diagonally
-  unless fed (going up via `above` reaches a spawner without a dead cell, encrypted cell or
-  firewalled tile; `reaches`, memoised per cell, a cell marked unfed while its own walk runs, so a
-  teleporter loop counts as unfed). Dead cells count as occupied when choosing a diagonal source, and a tie alternates sides by pass and row (no side bias); a source downstream of the empty cell is skipped: a tile leaving that cell could come back round to it (falling straight, through teleporters or sliding diagonally), so taking from it would cycle the same tiles through a teleporter forever. Without teleporters everything flows down and nothing is skipped. At most
+  once nothing in its own column can still fall into it (straight falls first; `pending`: going up via `above`
+  through empty cells and teleporters, the first thing met is neither a movable tile nor an empty spawner,
+  a walk bounded by `n n` steps so a teleporter loop ends it). A source that can fall straight itself (the
+  cell that pulls from it is empty, `canFall`) is never taken sideways. Dead cells count as occupied when choosing a diagonal source, and a tie alternates sides by pass and row (no side bias); a source downstream of the empty cell is skipped: a tile leaving that cell could come back round to it (falling straight, through teleporters or sliding diagonally), so taking from it would cycle the same tiles through a teleporter forever. Without teleporters everything flows down and nothing is skipped. At most
   `8 n n` passes, so a teleporter loop (templates must not have one) cannot cycle a gap forever.
-  Per settle it caches `above`, the spawner test and fed per cell (they cannot change while tiles
+  Per settle it caches `above` and the spawner test per cell (they cannot change while tiles
   fall), which keeps long teleporter chains (the snake) cheap. Drops fall like tiles (diagonal slides too).
   After every pass that moved something, and again when a pass settles (gravity not calm), every drop on a
   drop point leaves, so a drop goes the moment it lands: an

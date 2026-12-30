@@ -328,21 +328,26 @@ function wave(S, cells, matched, creates, fired = new Set(), chain = 1){
 /* ---------- gravity ---------- */
 const occupied = (S, i) => S.grid[i] || S.enc[i] || dead(S, i) ? 1 : 0;
 function shift(S, from, to, step){ const x = S.grid[from]; S.grid[to] = x; S.grid[from] = null; step.moves.push({ id: x.id, from, to }) }
-// Passes until stable: straight down from `above`, else spawn at a spawner, else diagonal fill for unfed cells.
+// Passes until stable: straight down from `above`, else spawn at a spawner, else diagonal fill once nothing in
+// the cell's own column can still fall into it.
 // Roofed pockets stay empty; dead cells never fill.
 export function gravity(S, steps, calm = false){
-  // cached per settle: what a cell pulls from, whether it spawns and whether it is fed stay fixed while
+  // cached per settle: what a cell pulls from and whether it spawns stay fixed while
   // tiles fall (dead, encrypted and firewalled cells do not change during gravity)
-  const n = S.n, spawned = [], up = [], spawns = [], reach = [];
-  // A cell i is fed when going up from above(i), following teleporters up, meets a spawner before anything
-  // fixed (dead cell, encrypted cell, firewalled tile). A cell is marked unfed while its own walk runs,
-  // so a teleporter loop (which never reaches a spawner) counts as unfed.
-  const reaches = j => {
-    if (j < 0) return false;
-    if (reach[j] !== undefined) return reach[j];
-    reach[j] = false;
-    return reach[j] = !(dead(S, j) || S.enc[j] || S.grid[j]?.lock) && ((spawns[j] ??= !!isSpawner(S, j)) || reaches(up[j] ??= above(S, j)));
+  const n = S.n, spawned = [], up = [], spawns = [];
+  // Something can still fall into the empty cell i down its own column: going up from it through empty cells
+  // (teleporters too) meets a tile that can move or an empty spawner before anything fixed (dead cell, encrypted
+  // cell, firewalled tile). The walk is bounded, so a teleporter loop ends it.
+  const pending = i => {
+    for (let j = up[i] ??= above(S, i), k = 0; j >= 0 && k < n * n; j = up[j] ??= above(S, j), k++) {
+      if (dead(S, j) || S.enc[j]) return false;
+      if (S.grid[j]) return !S.grid[j].lock;
+      if (spawns[j] ??= !!isSpawner(S, j)) return true;
+    }
+    return false;
   };
+  // a tile at s can fall straight: the cell that pulls from it (below, or its teleporter's egress) is empty
+  const canFall = s => { const j = S.tp?.find(p => p[0] === s)?.[1] ?? s + n; return j < n * n && (up[j] ??= above(S, j)) === s && !S.grid[j] && !S.enc[j] && !dead(S, j) };
   // whether a tile leaving i can come back round to j: falling (straight, through teleporters) or sliding
   // diagonally down; without teleporters everything flows down, so a cell above i is never downstream
   const flow = [], downstream = (i, j) => {
@@ -372,10 +377,10 @@ export function gravity(S, steps, calm = false){
         if (d < 0) spawned.push([x, step.spawns[step.spawns.length - 1]]);
         continue;
       }
-      if (r === 0 || reaches(a)) continue;
-      // prefer a tile that cannot fall straight itself; never take from a cell fed (through a teleporter)
+      if (r === 0 || pending(i)) continue;   // straight falls first: the column's own tiles land before a side tile slides in
+      // never take a tile that can fall straight itself, nor one from a cell fed (through a teleporter)
       // from this cell's own column, or the same tiles would cycle between the two columns forever
-      const ds = [c - 1, c + 1].filter(cc => cc >= 0 && cc < n && movable(S, (r - 1) * n + cc) && !downstream(i, (r - 1) * n + cc))
+      const ds = [c - 1, c + 1].filter(cc => cc >= 0 && cc < n && movable(S, (r - 1) * n + cc) && !canFall((r - 1) * n + cc) && !downstream(i, (r - 1) * n + cc))
         .sort((a, b) => occupied(S, r * n + b) - occupied(S, r * n + a) || (pass + r) % 2 * 2 - 1);   // ties: sides alternate
       if (ds.length) shift(S, (r - 1) * n + ds[0], i, step);
     }

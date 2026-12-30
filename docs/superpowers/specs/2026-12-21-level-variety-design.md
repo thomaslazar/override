@@ -44,7 +44,8 @@ from the bot), except overload levels, which are easy on purpose.
 
 - **Belts** (conveyors that move tiles each move). Parked for later, possibly as chaos on normal levels.
 - **Per-type exits** (`X0`..`X2`). The owner declined them: board shape does the sorting.
-- **Gravity changes.** Tiles sliding in diagonally under a drop are issue #10, separate work.
+- **Gravity changes.** Tiles sliding in diagonally under a drop are issue #10, separate work
+  (`2026-12-30-gravity-design.md`).
 - Wider boards (width stays 9). New tools, items or loot changes. Music (#7).
 
 ## Anti-goals (would make it a failure even if it works)
