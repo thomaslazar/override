@@ -11,6 +11,8 @@ Read before changing behaviour:
 - `docs/superpowers/specs/2026-11-11-core-loop-design.md`: rules, levels, fairness.
   Where the architecture notes and the spec disagree, the spec wins.
 - `docs/HANDOVER.md`: setting, role, fairness rules, later ideas.
+- `docs/music.md`: the music system, for reuse in other games, new styles and sound faults. Read it before touching
+  any music file; update it with new findings.
 - `CONTRIBUTING.md`: code, copy and commit conventions. Follow them.
 
 ## Commands
@@ -97,7 +99,7 @@ Read before changing behaviour:
   to its copy step and, if needed offline, to `SHELL` in `sw.js`. `.github/pull_request_template.md`: PR checklist.
 - `README.md`, `ROADMAP.md`, `CONTRIBUTING.md`, `LICENSE.md` (PolyForm Noncommercial 1.0.0).
 - `spike/`: the throwaway prototype. Not part of the game.
-- `docs/`: `architecture.md` (how the code works); `HANDOVER.md`; `art.md` (image workflow); `research/`; `superpowers/` holds the specs and plans (the visual overhaul spec wins on looks).
+- `docs/`: `architecture.md` (how the code works); `music.md` (music guide); `HANDOVER.md`; `art.md` (image workflow); `research/`; `superpowers/` holds the specs and plans (the visual overhaul spec wins on looks).
 
 ## Working rules
 

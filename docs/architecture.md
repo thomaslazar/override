@@ -648,7 +648,8 @@ win, the gain over the best on a replay. `lootFor(level)` (seed channel 47) is t
 
 ## Music (`src/music.js` to `src/audio.js`)
 
-Every sound is made in code. Design: `docs/superpowers/specs/2026-12-27-music-revamp-design.md`.
+Every sound is made in code. Design: `docs/superpowers/specs/2026-12-27-music-revamp-design.md`. How to reuse it in
+another game, add a style or find a sound fault: `docs/music.md`.
 
 Modules:
 
